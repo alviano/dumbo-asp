@@ -2,7 +2,7 @@ import base64
 import dataclasses
 from collections import defaultdict
 from dataclasses import InitVar
-from functools import cached_property, cache
+from functools import cached_property
 from typing import Optional, Iterable, Dict, List
 
 import clingo
@@ -44,8 +44,11 @@ class SymbolicProgram:
 
     @staticmethod
     def parse(string: str) -> "SymbolicProgram":
-        rules = tuple(SymbolicRule.parse(utils.extract_parsed_string(string, rule.location))
-                      for rule in Parser.parse_program(string))
+        """Parse a program: rules keep their source text; other statements (weak constraints, #minimize and
+        #maximize elements, directives) are stored as clingo prints them."""
+        rules = tuple(SymbolicRule.parse(utils.extract_parsed_string(string, statement.location))
+                      if statement.ast_type == clingo.ast.ASTType.Rule else SymbolicRule.of(statement)
+                      for statement in Parser.parse_program(string))
         return SymbolicProgram(rules, string, key=SymbolicProgram.__key)
 
     def __str__(self):
@@ -85,7 +88,7 @@ class SymbolicProgram:
         control = clingo.Control()
         control.add(
             '\n'.join(f"{atom} :- {rule.body_as_string(drop_negative_literals=True)}."
-                      for rule in self for atom in rule.head_elements)
+                      for rule in self if rule.is_rule for atom in rule.head_elements)
         )
         control.ground([("base", [])])
         return Model.of_atoms(atom.symbol for atom in control.symbolic_atoms)
@@ -125,8 +128,12 @@ class SymbolicProgram:
             res.update(rule.predicates)
         return tuple(res)
 
-    @cache
     def process_constants(self) -> "SymbolicProgram":
+        return self.__processed_constants
+
+    # cached in the instance (functools.cache on methods would keep every program alive)
+    @cached_property
+    def __processed_constants(self) -> "SymbolicProgram":
         rules = []
         constants = {}
         for rule in self:
@@ -142,8 +149,11 @@ class SymbolicProgram:
 
         return SymbolicProgram.of(rules)
 
-    @cache
     def process_with_statements(self) -> "SymbolicProgram":
+        return self.__processed_with_statements
+
+    @cached_property
+    def __processed_with_statements(self) -> "SymbolicProgram":
         rules = []
         statements_queue = []
         for rule in self:
@@ -159,9 +169,10 @@ class SymbolicProgram:
                     statements_queue.pop()
                     rules.append(rule.disable())
                     continue
-            for statement in statements_queue:
-                for literal in statement:
-                    rule = rule.with_extended_body(literal)
+            if rule.is_rule or rule.is_weak_constraint:
+                for statement in statements_queue:
+                    for literal in statement:
+                        rule = rule.with_extended_body(literal)
             rules.append(rule)
         validate("all __with__ are terminated", statements_queue, length=0,
                  help_msg=f"{len(statements_queue)} unterminated __with__ statements")
@@ -175,7 +186,7 @@ class SymbolicProgram:
                                      herbrand_base: Optional[Model] = None) -> "SymbolicProgram":
         rules = []
         for __rule in self.__rules:
-            if rule != __rule:
+            if rule != __rule or not __rule.is_rule:
                 rules.append(__rule)
             else:
                 rules.extend(__rule.expand_global_safe_variables(
@@ -193,7 +204,7 @@ class SymbolicProgram:
             return self
         rules = []
         for __rule in self.__rules:
-            if __rule in rules_to_variables.keys():
+            if __rule in rules_to_variables.keys() and __rule.is_rule:
                 rules.extend(__rule.expand_global_safe_variables(
                     variables=rules_to_variables[__rule],
                     herbrand_base=self.herbrand_base if herbrand_base is None else herbrand_base,
@@ -206,7 +217,7 @@ class SymbolicProgram:
                                           herbrand_base: Optional[Model] = None) -> "SymbolicProgram":
         rules = []
         for rule in self.__rules:
-            if not rule.disabled or expand_also_disabled_rules:
+            if rule.is_rule and (not rule.disabled or expand_also_disabled_rules):
                 rules.extend(
                     rule.expand_global_and_local_variables(
                         herbrand_base=self.herbrand_base if herbrand_base is None else herbrand_base
@@ -225,7 +236,7 @@ class SymbolicProgram:
                                        compact=False) -> "SymbolicProgram":
         false_predicate = Predicate.false().name
         return SymbolicProgram.of(
-            [rule.to_zero_simplification_version(compact=compact) for rule in self],
+            [rule.to_zero_simplification_version(compact=compact) if rule.is_rule else rule for rule in self],
             SymbolicRule.parse('{' + '; '.join(str(atom) for atom in extra_atoms) + f"}} :- {false_predicate}.")
             if extra_atoms else [],
             SymbolicRule.parse(f"{{{false_predicate}}}."),

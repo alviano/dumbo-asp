@@ -34,7 +34,7 @@ class SymbolicTerm:
         try:
             program = Parser.parse_program(rule)
         except Parser.Error as error:
-            raise error.drop(first=5, last=2)
+            raise error.drop(first=5, last=2) from None
 
         validate("one rule", program, length=1,
                  help_msg=f"Unexpected sequence of {len(program)} rules in {utils.one_line(string)}")

@@ -315,3 +315,15 @@ rule("YigxLDIpLg==").
 def test_program_with_named_anonymous_variables():
     assert (str(SymbolicProgram.parse("a :- b(_).").with_named_anonymous_variables) ==
             str(SymbolicProgram.parse(f"a :- b({ANONYMOUS_VARIABLE_PREFIX}_1).")))
+
+
+def test_processed_programs_are_cached_in_the_instance_only():
+    import gc
+    import weakref
+    program = SymbolicProgram.parse("__const__(x, 10).\na(x).")
+    assert program.process_constants() is program.process_constants()
+    assert program.process_with_statements() is program.process_with_statements()
+    reference = weakref.ref(program)
+    del program
+    gc.collect()
+    assert reference() is None

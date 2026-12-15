@@ -41,24 +41,48 @@ class Model:
 
     @staticmethod
     def of_control(control: clingo.Control, *, sort: bool = True) -> "Model":
+        """The unique (optimal) stable model of the grounded program in the control.
+
+        Raise `Model.NoModelError` if there is no stable model, and `Model.MultipleModelsError` if there are several
+        (optimal) stable models with different shown atoms. To detect them, the control must compute two models
+        projected on the shown atoms (`--models=2 --project`) and, with optimization, enumerate optimal models
+        (`--opt-mode=optN`), as `Model.of_program` does; otherwise, the first model (or the last, best model found by
+        optimization) is returned.
+        """
+        models = []
+        optimal_models = []
+
         def on_model(model):
-            if on_model.cost is not None and on_model.cost <= model.cost:
-                on_model.exception = True
-            on_model.cost = model.cost
-            on_model.res = Model.of_elements(*model.symbols(shown=True), sort=sort)
-        on_model.cost = None
-        on_model.res = None
-        on_model.exception = False
+            symbols = model.symbols(shown=True)
+            if model.optimality_proven:
+                if all(set(symbols) != set(other) for _, other in optimal_models):
+                    optimal_models.append((tuple(model.cost), symbols))
+            elif all(set(symbols) != set(other) for _, other in models):
+                models.append((tuple(model.cost), symbols))
 
         control.solve(on_model=on_model)
-        if on_model.res is None:
+        if optimal_models:
+            if len(optimal_models) > 1:
+                raise Model.MultipleModelsError
+            symbols = optimal_models[0][1]
+        elif not models:
             raise Model.NoModelError
-        if on_model.exception:
-            raise Model.MultipleModelsError
-        return on_model.res
+        elif not models[-1][0]:  # no optimization
+            if len(models) > 1:
+                raise Model.MultipleModelsError
+            symbols = models[0][1]
+        else:  # optimization, without enumeration of optimal models: the last model is the best one found
+            symbols = models[-1][1]
+        return Model.of_elements(*symbols, sort=sort)
 
     @staticmethod
     def of_program(*args: Any | Iterable[Any], sort: bool = True) -> "Model":
+        """The unique (optimal) stable model of the program.
+
+        Raise `Model.NoModelError` if there is no stable model, and `Model.MultipleModelsError` if there are several
+        (optimal) stable models with different shown atoms (models are projected on the shown atoms, or on the
+        atoms of #project directives if any).
+        """
         program = []
 
         for arg in args:
@@ -69,7 +93,7 @@ class Model:
                     program.extend(str(elem) for elem in arg)
                 except TypeError:
                     program.append(str(arg))
-        control = clingo.Control()
+        control = clingo.Control(["--models=2", "--opt-mode=optN", "--project"])
         control.add('\n'.join(program))
         control.ground([("base", [])])
         return Model.of_control(control, sort=sort)
@@ -157,7 +181,7 @@ class Model:
             if type(element) is int:
                 return f"__number({element})."
             if type(element) is str:
-                return f"__string(\"{element}\")."
+                return f"__string({clingo.String(element)})."
             return f"{element}."
 
         return '\n'.join(build(element) for element in self)
@@ -168,7 +192,7 @@ class Model:
             if type(element) is int:
                 return f"{{__number({element})}}."
             if type(element) is str:
-                return f"{{__string(\"{element}\")}}."
+                return f"{{__string({clingo.String(element)})}}."
             return f"{{{element}}}."
 
         return '\n'.join(build(element) for element in self)
@@ -188,7 +212,10 @@ class Model:
         return Model(key=self.__key, value=tuple(atom for atom in self if when(atom)), is_sorted=self.is_sorted)
 
     def map(self, fun: Callable[[GroundAtom], GroundAtom]) -> 'Model':
-        return Model(key=self.__key, value=tuple(sorted(fun(atom) for atom in self)), is_sorted=self.is_sorted)
+        """Apply `fun` to the atoms of the model; numbers and strings are kept as they are."""
+        mapped = Model(key=self.__key, value=tuple(fun(element) if type(element) is GroundAtom else element
+                                                   for element in self), is_sorted=False)
+        return Model(key=self.__key, value=mapped.sorted.value, is_sorted=self.is_sorted)
 
     def rename(self, predicate: Predicate, new_name: Predicate) -> "Model":
         validate("same arity", predicate.arity == new_name.arity, equals=True,

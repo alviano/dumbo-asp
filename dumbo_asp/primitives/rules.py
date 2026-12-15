@@ -18,12 +18,16 @@ from dumbo_asp.primitives.models import Model
 from dumbo_asp.primitives.parsers import Parser
 from dumbo_asp.primitives.predicates import Predicate
 from dumbo_asp.primitives.terms import SymbolicTerm
-from dumbo_asp.utils import uuid, extract_parsed_string
+from dumbo_asp.utils import extract_parsed_string
 
 
 ANONYMOUS_VARIABLE_PREFIX: Final = "AnonVar_2837c0c3_fe3d_4b61_95f8_7c756a83c5dd"
 SUBSTITUTE_VARIABLE_PREFIX: Final = "§2837c0c3"
 SUBSTITUTE_VARIABLE_SUFFIX: Final = "§§2837c0c3"
+STATEMENT_TYPES: Final = tuple(ast_type for ast_type in clingo.ast.ASTType if ast_type.name in (
+    "Rule", "Minimize", "Definition", "ShowSignature", "ShowTerm", "ProjectAtom", "ProjectSignature", "Defined",
+    "External", "Edge", "Heuristic", "Script", "Program", "TheoryDefinition",
+))
 
 
 @typeguard.typechecked
@@ -38,19 +42,43 @@ class SymbolicRule:
 
     def __post_init__(self, key: PrivateKey):
         self.__key.validate(key)
-        validate("type", self.__value.ast_type, equals=clingo.ast.ASTType.Rule)
+        validate("type", self.__value.ast_type, is_in=STATEMENT_TYPES)
 
     @staticmethod
     def parse(string: str, disabled: bool = False) -> "SymbolicRule":
+        """Parse one statement: a rule, a weak constraint or a directive.
+
+        A `#minimize`/`#maximize` with several elements is several statements: use `SymbolicProgram.parse`.
+        """
         program = Parser.parse_program(string)
         validate("one rule", program, length=1,
-                 help_msg=f"Unexpected sequence of {len(program)} rules in {utils.one_line(string)}")
+                 help_msg=f"Unexpected sequence of {len(program)} statements in {utils.one_line(string)}")
+        if program[0].ast_type != clingo.ast.ASTType.Rule:
+            return SymbolicRule.of(program[0], disabled)
         return SymbolicRule(program[0], string, disabled=disabled, key=SymbolicRule.__key)
 
     @staticmethod
     def of(value: clingo.ast.AST, disabled: bool = False) -> "SymbolicRule":
-        validate("value", value.ast_type == clingo.ast.ASTType.Rule, equals=True)
+        validate("value", value.ast_type, is_in=STATEMENT_TYPES)
         return SymbolicRule(value, None, disabled=disabled, key=SymbolicRule.__key)
+
+    @property
+    def ast_type(self) -> clingo.ast.ASTType:
+        return self.__value.ast_type
+
+    @property
+    def is_rule(self) -> bool:
+        """True for rules (normal, choice, disjunctive, constraints), false for weak constraints and directives."""
+        return self.__value.ast_type == clingo.ast.ASTType.Rule
+
+    @property
+    def is_weak_constraint(self) -> bool:
+        """True for weak constraints, also from `#minimize` and `#maximize` (one statement per element)."""
+        return self.__value.ast_type == clingo.ast.ASTType.Minimize
+
+    def __require_rule(self, what: str) -> None:
+        if not self.is_rule:
+            raise ValueError(f"{what} is defined for rules only, not for {self.__value.ast_type.name}: {self}")
 
     def __str__(self):
         res = self.__parsed_string or str(self.__value)
@@ -61,27 +89,36 @@ class SymbolicRule:
 
     @property
     def is_fact(self) -> bool:
-        return len(self.__value.body) == 0 and self.is_normal_rule
+        return self.is_normal_rule and len(self.__value.body) == 0
 
     @property
     def is_normal_rule(self) -> bool:
-        return self.__value.head.ast_type == clingo.ast.ASTType.Literal and \
-            self.__value.head.sign == clingo.ast.Sign.NoSign
+        """True for rules whose head is a plain atom (no pool, no classical negation) or #false."""
+        if not self.is_rule:
+            return False
+        head = self.__value.head
+        if head.ast_type != clingo.ast.ASTType.Literal or head.sign != clingo.ast.Sign.NoSign:
+            return False
+        if head.atom.ast_type == clingo.ast.ASTType.BooleanConstant:
+            return head.atom.value == 0
+        return head.atom.ast_type == clingo.ast.ASTType.SymbolicAtom and \
+            head.atom.symbol.ast_type == clingo.ast.ASTType.Function
 
     @property
     def is_choice_rule(self) -> bool:
-        return self.__value.head.ast_type == clingo.ast.ASTType.Aggregate
+        return self.is_rule and self.__value.head.ast_type == clingo.ast.ASTType.Aggregate
 
     @property
     def is_disjunctive_rule(self) -> bool:
-        return self.__value.head.ast_type == clingo.ast.ASTType.Disjunction
+        return self.is_rule and self.__value.head.ast_type == clingo.ast.ASTType.Disjunction
 
     @property
     def is_constraint(self) -> bool:
-        return self.head_atom == SymbolicAtom.of_false()
+        return self.is_normal_rule and self.head_atom == SymbolicAtom.of_false()
 
     @property
     def head_atom(self) -> SymbolicAtom:
+        self.__require_rule("head_atom")
         if ("atom" in self.__value.head.keys()) and ("value" in self.__value.head.atom.keys()):
             validate("#false", self.__value.head.atom.value, equals=0)
             return SymbolicAtom.of_false()
@@ -89,6 +126,7 @@ class SymbolicRule:
 
     @property
     def head_elements(self) -> tuple[str, ...]:
+        self.__require_rule("head_elements")
         res = []
 
         class Transformer(clingo.ast.Transformer):
@@ -165,6 +203,7 @@ class SymbolicRule:
         def b64(s):
             return f'"{base64.b64encode(str(s).encode()).decode()}"' if base64_encode else \
                 str(clingo.String(str(s)))
+        self.__require_rule("serialize")
         rule = b64(self)
         res = [f'rule({rule})']
         if self.is_normal_rule:
@@ -174,23 +213,25 @@ class SymbolicRule:
             lb, ub = self.__compute_choice_bounds(self.__value.head)
             res.append(f"choice({rule}, {lb}, {ub})")
             for atom in self.__value.head.elements:
-                assert not atom.condition  # extend to conditional
+                if atom.condition:
+                    raise ValueError(f"Serialization of conditional heads is not supported: {self}")
                 res.append(f"head({rule}, {b64(atom)})")
         elif self.is_disjunctive_rule:
             for atom in self.__value.head.elements:
-                assert not atom.condition  # extend to conditional
+                if atom.condition:
+                    raise ValueError(f"Serialization of conditional heads is not supported: {self}")
                 res.append(f"head({rule}, {b64(atom)})")
         else:
-            assert False
+            raise ValueError(f"Serialization is not supported for this kind of rule: {self}")
         for literal in self.__value.body:
             if "atom" not in literal.keys():
-                assert False  # extend?
+                raise ValueError(f"Serialization of this body element is not supported: {literal}")
             if literal.sign == clingo.ast.Sign.NoSign:
                 predicate = "pos_body"
             elif literal.sign == clingo.ast.Sign.Negation:
                 predicate = "neg_body"
             else:
-                assert False  # extend
+                raise ValueError(f"Serialization of double negation is not supported: {literal}")
 
             if literal.atom.ast_type == clingo.ast.ASTType.Comparison:
                 if Model.empty().compute_substitutions(
@@ -285,19 +326,43 @@ class SymbolicRule:
 
     @cached_property
     def predicates(self) -> tuple[Predicate, ...]:
-        res = set()
+        """The predicates of the statement, in order of appearance.
+
+        They are the predicates of atoms anywhere (heads, bodies, aggregates, conditional literals, weak constraints,
+        #heuristic, #external, #project and #show directives), and of signatures in #show, #project and #defined.
+        Terms are not predicates: for example, `f` in `p(f(X))`, `X = f(1)`, `#count{f(X) : p(X)}` or `[1@1,f(X)]`.
+        """
+        res = {}
+
+        def add_symbol(symbol):
+            if symbol.ast_type == clingo.ast.ASTType.Function:
+                res[(symbol.name, len(symbol.arguments))] = None
+            elif symbol.ast_type == clingo.ast.ASTType.Pool:
+                for argument in symbol.arguments:
+                    add_symbol(argument)
+            elif symbol.ast_type == clingo.ast.ASTType.UnaryOperation:  # classical negation
+                add_symbol(symbol.argument)
 
         class Transformer(clingo.ast.Transformer):
-            def visit_Function(self, node):
-                res.add((node.name, len(node.arguments)))
+            def visit_SymbolicAtom(self, node):
+                add_symbol(node.symbol)
                 return node
 
-            def visit_Literal(self, node):
-                if "symbol" in node.atom.keys():
-                    res.add((node.atom.symbol.name, len(node.atom.symbol.arguments)))
-                elif "elements" in node.atom.keys():
-                    for element in node.atom.elements:
-                        self.visit(element.update(terms=[]))
+            def visit_ShowSignature(self, node):
+                if node.name:
+                    res[(node.name, node.arity)] = None
+                return node
+
+            def visit_ProjectSignature(self, node):
+                res[(node.name, node.arity)] = None
+                return node
+
+            def visit_Defined(self, node):
+                res[(node.name, node.arity)] = None
+                return node
+
+            def visit_TheoryAtom(self, node):
+                self.visit_sequence(node.elements)
                 return node
 
         Transformer().visit(self.__value)
@@ -310,6 +375,10 @@ class SymbolicRule:
         literal = f"{atom}" if sign == clingo.ast.Sign.NoSign else \
             f"not {atom}" if sign == clingo.ast.Sign.Negation else \
             f"not not {atom}"
+        if self.is_weak_constraint:
+            body_literal = Parser.parse_program(f":- {literal}.")[0].body[0]
+            return SymbolicRule.of(self.__value.update(body=[*self.__value.body, body_literal]), self.disabled)
+        self.__require_rule("with_extended_body")
         if self.__parsed_string is None:
             string = str(self)
             line = 1
@@ -325,6 +394,7 @@ class SymbolicRule:
 
     def with_chopped_body(self, *,
                           with_backward_search=False, backward_search_symbols=(';', ',', ' :-', ':-')) -> "SymbolicRule":
+        self.__require_rule("with_chopped_body")
         validate("body", self.__value.body, min_len=1, help_msg="Cannot chop on empty body")
         the_rule = SymbolicRule.parse(str(self.__value)) if self.__parsed_string is None else self
         string = the_rule.__parsed_string
@@ -349,6 +419,7 @@ class SymbolicRule:
         return self.parse(new_rule, self.disabled)
 
     def body_as_string(self, *, separator: str = "; ", drop_negative_literals: bool = False) -> str:
+        self.__require_rule("body_as_string")
         return separator.join(
             str(x) for x in self.__value.body
             if not drop_negative_literals or (
@@ -376,16 +447,39 @@ class SymbolicRule:
         return self.of(Transformer().visit(self.__value), self.disabled)
 
     def apply_predicate_renaming(self, **kwargs: Predicate) -> "SymbolicRule":
+        def renamed(name: str, arity: int) -> Optional[str]:
+            for key in [f"{name}/{arity}", name]:
+                if key in kwargs.keys():
+                    return kwargs[key].name
+            return None
+
         class Transformer(clingo.ast.Transformer):
             def visit_Function(self, node):
                 if node.name == '__debug__':
                     return node.update(**self.visit_children(node))
-                for key in [f"{node.name}/{len(node.arguments)}", node.name]:
-                    if key in kwargs.keys():
-                        return node.update(name=kwargs[key].name)
-                return node
+                name = renamed(node.name, len(node.arguments))
+                return node if name is None else node.update(name=name)
+
+            def visit_ShowSignature(self, node):
+                name = renamed(node.name, node.arity) if node.name else None
+                return node if name is None else node.update(name=name)
+
+            def visit_ProjectSignature(self, node):
+                name = renamed(node.name, node.arity)
+                return node if name is None else node.update(name=name)
+
+            def visit_Defined(self, node):
+                name = renamed(node.name, node.arity)
+                return node if name is None else node.update(name=name)
 
         return self.of(Transformer().visit(self.__value), self.disabled)
+
+    def with_cost_tuple_extended_by(self, term: SymbolicTerm) -> "SymbolicRule":
+        """Append a term to the tuple of a weak constraint (the terms after weight@priority)."""
+        validate("weak constraint", self.is_weak_constraint, equals=True,
+                 help_msg=f"Not a weak constraint: {self}")
+        return SymbolicRule.of(self.__value.update(terms=[*self.__value.terms, term.make_copy_of_value()]),
+                               self.disabled)
 
     def __expand_global_safe_variables(
             self,
@@ -510,6 +604,7 @@ class SymbolicRule:
         return Transformer.matched
 
     def to_zero_simplification_version(self, *, compact=False) -> "SymbolicRule":
+        self.__require_rule("to_zero_simplification_version")
         if compact:
             atom = Predicate.false().name
         else:

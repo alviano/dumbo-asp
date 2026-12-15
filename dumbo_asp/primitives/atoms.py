@@ -75,6 +75,8 @@ class GroundAtom:
                         return True
                     if s1 > s2:
                         return False
+            # same predicate and arguments: p(...) comes before -p(...)
+            return not self.value.negative and other.value.negative
         return False
 
 
@@ -108,7 +110,7 @@ class SymbolicAtom:
         try:
             program = Parser.parse_program(rule)
         except Parser.Error as error:
-            raise error.drop(first=3, last=1)
+            raise error.drop(first=3, last=1) from None
 
         validate("one rule", program, length=1,
                  help_msg=f"Unexpected sequence of {len(program)} rules in {utils.one_line(string)}")
@@ -157,7 +159,8 @@ class SymbolicAtom:
 
     @property
     def strongly_negated(self) -> bool:
-        return self.value.negative
+        # symbolic atoms are functions (classically negated atoms, -p(X), are not supported)
+        return False
 
     def match(self, *pattern: "SymbolicAtom") -> bool:
         for a_pattern in pattern:

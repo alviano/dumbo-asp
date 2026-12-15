@@ -11,7 +11,8 @@ from dumbo_utils.validation import validate
 
 @typeguard.typechecked
 class Parser:
-    @dataclasses.dataclass(frozen=True)
+    # not frozen: exceptions must accept attributes set by Python (e.g. by add_note); eq=False keeps them hashable
+    @dataclasses.dataclass(eq=False)
     class Error(ValueError):
         parsed_string: str
         line: int
@@ -25,6 +26,7 @@ class Parser:
 
         def __post_init__(self, key: PrivateKey):
             self.__key.validate(key)
+            super().__init__(self.message)
 
         @staticmethod
         def parse(error: str, parsed_string: str) -> "Parser.Error":
@@ -43,13 +45,19 @@ class Parser:
             )
 
         def drop(self, *, first: int = 0, last: int = 0) -> "Parser.Error":
+            """The same error on the parsed string without its first and last characters (e.g. a wrapper added
+            to parse a term or an atom); columns are moved accordingly and kept within the remaining string."""
             validate("one line", self.line, equals=1, help_msg="Can drop only from one line parsing")
+            parsed_string = self.parsed_string[first:len(self.parsed_string) - last]
+            begin = min(max(self.begin - first, 1), len(parsed_string) + 1)
+            end = min(max(self.end - first, begin), len(parsed_string) + 1)
             return Parser.Error(
-                parsed_string=self.parsed_string[first:len(self.parsed_string) - last],
+                parsed_string=parsed_string,
                 line=self.line,
-                begin=self.begin - first,
-                end=self.end - first,
+                begin=begin,
+                end=end,
                 message=self.message,
+                llm_message=Parser.Error.to_llm_str(self.line, begin, end, parsed_string, self.message),
                 key=Parser.Error.__key,
             )
 
@@ -109,7 +117,7 @@ class Parser:
         try:
             return clingo.parse_term(string)
         except RuntimeError as err:
-            raise Parser.Error.parse(str(err), string)
+            raise Parser.Error.parse(str(err), string) from None
 
     @staticmethod
     def parse_program(string: str) -> list[clingo.ast.AST]:
@@ -123,11 +131,11 @@ class Parser:
             validate("nonempty res", callback.res, min_len=1)
             validate("base program", callback.res[0].ast_type == clingo.ast.ASTType.Program and
                      callback.res[0].name == "base" and len(callback.res[0].parameters) == 0, equals=True)
-            res = [x for x in callback.res[1:] if x.ast_type != clingo.ast.ASTType.Comment]
-            validate("only rules", [x for x in res if x.ast_type != clingo.ast.ASTType.Rule], empty=True)
-            return res
+            return [x for x in callback.res[1:] if x.ast_type != clingo.ast.ASTType.Comment]
         except RuntimeError:
+            # clingo reports every syntax error (and possibly warnings): the first error is raised
             errors = [message[1] for message in messages if message[0] == clingo.MessageCode.RuntimeError]
-            validate("errors", messages, length=1)
-            raise Parser.Error.parse(errors[0], string)
+            if not errors:
+                raise ValueError("Parsing failed: " + '; '.join(message[1] for message in messages)) from None
+            raise Parser.Error.parse(errors[0], string) from None
 

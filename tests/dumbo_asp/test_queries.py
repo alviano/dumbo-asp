@@ -1,3 +1,5 @@
+import shutil
+
 import pytest
 from dumbo_utils.primitives import PositiveIntegerOrUnbounded
 
@@ -9,7 +11,13 @@ from dumbo_asp.queries import compute_minimal_unsatisfiable_subsets, validate_in
     validate_cannot_be_true_in_any_stable_model, validate_cannot_be_extended_to_stable_model, enumerate_models, \
     enumerate_counter_models, validate_in_all_models_of_the_reduct, explanation_graph
 
+requires_clingo_and_wasp = pytest.mark.skipif(
+    shutil.which("clingo") is None or shutil.which("wasp") is None,
+    reason="the clingo and wasp executables are required to compute minimal unsatisfiable subsets",
+)
 
+
+@requires_clingo_and_wasp
 def test_compute_minimal_unsatisfiable_subsets():
     program = SymbolicProgram.parse("""
 a.
@@ -23,6 +31,7 @@ c.
     assert len(res) == 3
 
 
+@requires_clingo_and_wasp
 def test_compute_minimal_unsatisfiable_subsets_over_ground_program():
     program = SymbolicProgram.parse("""
 a(1..3).
@@ -271,3 +280,72 @@ def test_with_named_anonymous_variables():
     graph = explanation_graph(program, answer_set, herbrand_base, query)
     assert '"a",true,(support,' in graph.as_facts
     assert 'link("a","b(0)"' in graph.as_facts
+
+
+@requires_clingo_and_wasp
+def test_compute_minimal_unsatisfiable_subsets_ignores_directives():
+    program = SymbolicProgram.parse("""
+#const n = 2.
+a(1..n).
+b.
+:- a(n).
+#show a/1.
+:~ b. [1@1]
+    """)
+    res = compute_minimal_unsatisfiable_subsets(program, PositiveIntegerOrUnbounded.of_unbounded())
+    assert [[str(rule) for rule in mus] for mus in res] == [["a(1..n).", ":- a(n)."]]
+
+
+def test_validate_in_all_models_of_program_without_models():
+    program = SymbolicProgram.parse("a. :- a.")
+    validate_in_all_models(program, true_atoms=(GroundAtom.parse("a"),), false_atoms=(GroundAtom.parse("a"),))
+    validate_cannot_be_true_in_any_stable_model(program, GroundAtom.parse("a"))
+
+
+def test_validate_in_all_models_of_the_reduct_without_models():
+    validate_in_all_models_of_the_reduct(SymbolicProgram.parse(":- a."), model=Model.of_atoms("a"),
+                                         true_atoms=(GroundAtom.parse("a"),))
+
+
+def test_explanation_graph_ignores_show_and_weak_constraints():
+    program = SymbolicProgram.parse("noo :- a. a :- b. b.\n#show a/0.\n:~ a. [1@1]")
+    answer_set = Model.of_program("b. a.")
+    herbrand_base = [GroundAtom.parse(atom) for atom in ["a", "b", "noo"]]
+    graph = explanation_graph(program, answer_set, herbrand_base, Model.of_program("a."))
+    assert 'link("a","b","a :- b' in graph.as_facts
+
+
+def test_explanation_graph_rejects_unsupported_directives():
+    program = SymbolicProgram.parse("a :- b. b.\n#external c.")
+    with pytest.raises(ValueError):
+        explanation_graph(program, Model.of_program("b. a."), [GroundAtom.parse("a")], Model.of_program("a."))
+
+
+@pytest.mark.parametrize("recipe", [
+    "https://asp-chef.alviano.net/#RECIPE",
+    "https://asp-chef.alviano.net/#OLD_INPUT;RECIPE",
+    "https://asp-chef.alviano.net/open#OLD_INPUT;RECIPE",
+])
+def test_pack_asp_chef_url_replaces_the_input(recipe):
+    from dumbo_asp.queries import pack_asp_chef_url
+    url = pack_asp_chef_url(recipe, "a.")
+    assert url.startswith("https://asp-chef.alviano.net/open#")
+    assert url.endswith(";RECIPE")
+    assert "OLD_INPUT" not in url
+    assert url.count(";") == 1
+
+
+@requires_clingo_and_wasp
+def test_compute_minimal_unsatisfiable_subsets_with_paths_containing_spaces(tmp_path):
+    directory = tmp_path / "dir with spaces"
+    directory.mkdir()
+    for name in ["clingo", "wasp"]:
+        (directory / name).symlink_to(shutil.which(name))
+    program = SymbolicProgram.parse("a. :- a.")
+    res = compute_minimal_unsatisfiable_subsets(program, clingo_path=directory / "clingo", wasp=directory / "wasp")
+    assert len(res) == 1
+
+
+def test_compute_minimal_unsatisfiable_subsets_reports_missing_executables(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        compute_minimal_unsatisfiable_subsets(SymbolicProgram.parse("a. :- a."), clingo_path=tmp_path / "no-clingo")

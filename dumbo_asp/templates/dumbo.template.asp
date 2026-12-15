@@ -1,10 +1,16 @@
 __template__("@dumbo/init").
     __doc__("Define symbols to avoid some clingo warnings.").
+    __topic__("debugging").
+    __example__("__apply_template__(\"@dumbo/init\").").
+    __test__("", "SAT").
     __debug_off__ :- #false.
 __end__.
 
 __template__("@dumbo/debug off").
     __doc__("Bodies of rules with atomic `__debug__/*` heads are injected with `not __debug_off__` so to essentially not evaluate them (in production) when this template is applied.").
+    __topic__("debugging").
+    __example__("__apply_template__(\"@dumbo/debug off\").").
+    __test__("__debug__(\"oops\"). __apply_template__(\"@dumbo/fail if debug messages\").", "SAT").
     __debug_off__.
 __end__.
 
@@ -43,6 +49,8 @@ __template__("@dumbo/collect arguments (arity {arity})").
 __template__("@dumbo/collect argument {index} of {arity}").
     output(X{index}) :- input({terms}).
 __end__.
+
+(Metadata of these templates -- topic, interface, example, test -- is given in dumbo_asp/primitives/templates.py.)
 
 *** TEMPLATES PRODUCED PROGRAMMATICALLY : END ***
 *%

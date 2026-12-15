@@ -1,3 +1,5 @@
+import pytest
+
 from dumbo_asp.primitives.models import Model
 from dumbo_asp.primitives.programs import SymbolicProgram
 from dumbo_asp.primitives.templates import Template
@@ -99,3 +101,37 @@ __apply_template__("@dumbo/condensation graph").
     program = Template.expand_program(program)
     model = [str(atom) for atom in Model.of_program(program) if not str(atom).startswith('__')]
     assert "scc_link(1,4)" in model
+
+
+def test_connected_graph_on_grid_coordinates():
+    program = SymbolicProgram.parse("""
+cell(1,1). cell(1,2). cell(2,2).
+node((R,C)) :- cell(R,C).
+link((R1,C1),(R2,C2)) :- cell(R1,C1), cell(R2,C2), |R1-R2| + |C1-C2| = 1.
+__apply_template__("@dumbo/connected graph").
+    """)
+    program = Template.expand_program(program)
+    assert Model.of_program(program)
+
+
+def test_connected_graph_checks_reachability_from_the_smallest_node_only():
+    # documented behavior: 1 reaches 2 and 3, although the directed graph is not strongly connected
+    program = Template.expand_program(SymbolicProgram.parse("""
+node(1). node(2). node(3). link(1,2). link(1,3). link(3,2).
+__apply_template__("@dumbo/connected graph").
+    """))
+    assert Model.of_program(program)
+
+
+def test_connected_undirected_graph_with_links_in_one_direction():
+    program = Template.expand_program(SymbolicProgram.parse("""
+node(1). node(2). node(3). link(2,1). link(3,2).
+__apply_template__("@dumbo/connected undirected graph").
+    """))
+    assert Model.of_program(program)
+    program = Template.expand_program(SymbolicProgram.parse("""
+node(1). node(2). node(3). link(2,1). link(3,2).
+__apply_template__("@dumbo/connected graph").
+    """))
+    with pytest.raises(Model.NoModelError):
+        Model.of_program(program)

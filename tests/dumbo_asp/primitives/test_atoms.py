@@ -45,3 +45,12 @@ def test_symbolic_atom_match_nested():
     atom2 = SymbolicAtom.parse("foo(bar(X))")
     assert atom1.match(atom2)
 
+
+
+def test_symbolic_atom_is_not_strongly_negated():
+    assert SymbolicAtom.parse("p(X)").strongly_negated is False
+
+
+def test_ground_atom_strongly_negated():
+    assert GroundAtom.parse("-p(1)").strongly_negated
+    assert not GroundAtom.parse("p(1)").strongly_negated

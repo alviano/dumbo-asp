@@ -1,0 +1,88 @@
+# Changelog
+
+## 0.5.0 (2026-12-15)
+
+### Changed (may change the optimum of existing programs)
+
+- **Weak constraints of different template applications no longer share cost tuples.** clingo pays the cost of
+  each tuple once; before, a template with a weak constraint (or `#minimize`/`#maximize`) applied twice, or two
+  templates penalizing the same tuple, paid the cost once instead of twice. Now every weak constraint produced by
+  an application gets the term `"__application_<id>"` at the end of its tuple (nested applications get their own
+  id, too), so costs add up. **Programs that apply a weak-constraint template more than once may get a different
+  optimum.** Weak constraints written in the program itself are unchanged. A template that is meant to merge
+  costs across its applications can contain `__shared_costs__.` to keep the previous behavior.
+- **`Model.of_program` returns the unique (optimal) stable model, as intended:** it raises
+  `Model.MultipleModelsError` if there are several stable models (or several optimal ones) with different shown
+  atoms. Before, it returned the first model found (or one of the optimal models) without warning, and
+  `MultipleModelsError` was never raised. Models are compared on their shown atoms (`#show`, or `#project` if
+  given). To get any model of a program with several, build a `clingo.Control` and use `Model.of_control`, which
+  keeps returning the first (or best found) model unless the control enumerates them (`--models=2 --project
+  --opt-mode=optN`).
+- `SymbolicRule.is_normal_rule` is false for rules whose head is a pool (`p(a;b).`) or a classically negated atom
+  (`-q(1).`); before, using them as normal rules failed (e.g. `head_atom`).
+- `SymbolicRule.predicates` reports the predicates of atoms only (also in aggregates, conditional literals,
+  weak constraints and directives) and of `#show`/`#project`/`#defined` signatures; terms such as `f` in
+  `#sum{1,f(X) : p(X)}` are no longer reported. It no longer fails on pools and classical negation.
+- Local predicates of templates nested in core templates are named `__x_dumbo_<n>` instead of `__x_<uuid>`
+  (they are still renamed with a unique id at each application).
+- `@dumbo/strict subsets` and `@dumbo/strict supersets` no longer report unrelated sets (e.g. `{2}` and `{1,3}`).
+
+### Fixed
+
+- Syntax errors in `SymbolicTerm.parse` and `SymbolicAtom.parse` raise `Parser.Error` (with `llm_message`) instead
+  of `TypeError`.
+- A program with several syntax errors raises `Parser.Error` for the first one, instead of a `ValidationError`.
+- `Parser.Error` accepts notes (`add_note`), as Python and pytest may add them; it was a frozen dataclass.
+- `compute_minimal_unsatisfiable_subsets` and `explanation_graph` accept programs with directives: they select
+  rules only, ignore `#show` and weak constraints, and `explanation_graph` rejects other directives with a clear
+  error.
+- `validate_in_all_models` and `validate_in_all_models_of_the_reduct` hold vacuously for programs without models,
+  instead of raising `IndexError` (so `validate_cannot_be_true_in_any_stable_model` works for them, too).
+- `pack_asp_chef_url` replaces the input already packed in the recipe URL, instead of keeping it.
+- Unsupported cases raise `ValueError` instead of failing an `assert`.
+- Memory leak: `SymbolicProgram.process_constants()` and `process_with_statements()` cached their results with
+  `functools.cache`, which kept every processed program alive; results are now cached in the program itself.
+- `compute_minimal_unsatisfiable_subsets` runs `clingo` and `wasp` directly instead of through `bash -c`, so paths
+  with spaces (or shell characters) work; failures report the executable's error output.
+- Parsing errors are raised without the internal clingo `RuntimeError` as context, so tracebacks show only the
+  `Parser.Error`.
+- `Model.as_facts` and `Model.as_choice_rules` escape strings (e.g. containing `"`), which produced invalid facts.
+- `Model.map`, `rename`, `substitute` and `project` work on models with numbers and strings (they failed with
+  `AttributeError`).
+- Models with `p(...)` and `-p(...)` compare equal regardless of the order of their atoms (`p` comes first).
+- `SymbolicAtom.strongly_negated` returns `False` instead of raising `AttributeError`.
+
+### Dependencies
+
+- `pyproject.toml` uses the standard `[project]` table (PEP 621) instead of the deprecated `[tool.poetry]`
+  metadata, and adds readme, license, project URLs and classifiers; the build backend is `poetry-core>=2`. The
+  wheel contains the same files as before.
+
+- Removed `dateutils`, `cairocffi`, `Pillow` and `distlib`, which were not used (`distlib` is still installed by
+  `dumbo-utils`).
+- Upgraded `clingo` to 5.8.3, `pytest` to 9.2, `coverage` to 7.18, and all locked dependencies to their latest
+  compatible versions.
+
+### Added
+
+- All clingo 5.8 statements are accepted, in programs and in templates: weak constraints, `#minimize`,
+  `#maximize`, `#show`, `#const`, `#project`, `#heuristic`, `#external`, `#defined`, `#edge`, `#program`, ...
+  Rules keep their source text; other statements are stored as clingo prints them (e.g. a `#minimize` becomes one
+  weak constraint per element). Local and mapped predicates are renamed everywhere, including weak constraints,
+  `#minimize` elements and `#show`/`#project`/`#defined` signatures. `SymbolicRule.is_rule`,
+  `SymbolicRule.is_weak_constraint` and `SymbolicRule.ast_type` tell statements apart; methods that make sense
+  for rules only (e.g. `head_atom`) raise `ValueError` on other statements.
+- `Template.expand_program(..., prefix=...)`: local names `__x_<prefix>_<n>` numbered in order of appearance, so
+  the same program and prefix always expand to the same text; expansions with different prefixes have disjoint
+  local names. `prefix="auto"` uses `Template.auto_prefix(program)`, a digest of the program and of the core
+  templates. Without a prefix, ids are uuids as before.
+- `Template.instantiate_application(application_id, mapping)`, `Template.static_id`, `Template.shared_costs`.
+- Template metadata (`__topic__`, `__input__`, `__output__`, `__example__`, `__test__`), checked by
+  `Template.lint()` and `Template.run_tests()`, and a catalogue API: `Template.catalogue()`,
+  `Template.search()`, `Template.describe()`, `Template.catalogue_entries()`, `Template.search_entries()`.
+- Core templates: `@dumbo/connected undirected graph`, `@dumbo/connected grid cells`,
+  `@dumbo/cells between in line`, `@dumbo/runs in line`, `@dumbo/transpose grid`,
+  `@dumbo/exactly one per group`, `@dumbo/at most one per group`.
+- Facts with pools (`set(s1;s2).`) are accepted by the template expansion.
+- GitHub Actions workflow running the tests on Python 3.13 and 3.14; `pytest` from the project root runs `tests/`
+  only.

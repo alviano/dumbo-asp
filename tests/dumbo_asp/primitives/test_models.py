@@ -119,3 +119,64 @@ block((sub, Row', Col'), (Row, Col)) :- Row = 1..9; Col = 1..9; Row' = (Row-1) /
         conjunctive_query="block((sub, Row', Col'), (Row, Col)), block((sub, Row', Col'), (7, 9))",
     )
     assert len(res) == 9
+
+
+def test_strings_with_quotes_as_facts_and_choice_rules():
+    model = Model.of_elements(clingo.String('say "hi"\\now'), "a")
+    assert Model.of_program(model.as_facts).filter(when=lambda atom: atom.predicate_name == "__string") == \
+           Model.of_atoms(clingo.Function("__string", [clingo.String('say "hi"\\now')]))
+    control = clingo.Control()
+    control.add(model.as_choice_rules)
+    control.ground([("base", [])])
+
+
+def test_rename_substitute_and_project_keep_numbers_and_strings():
+    model = Model.of_elements("a(1,2)", 3, '"s"')
+    assert model.rename(Predicate.parse("a/2"), Predicate.parse("b/2")) == Model.of_elements("b(1,2)", 3, '"s"')
+    assert model.substitute(Predicate.parse("a/2"), 1, clingo.Number(5)) == Model.of_elements("a(5,2)", 3, '"s"')
+    assert model.project(Predicate.parse("a/2"), 1) == Model.of_elements("a(2)", 3, '"s"')
+
+
+def test_models_with_classical_negation_do_not_depend_on_order():
+    assert Model.of_atoms("p(1)", "-p(1)") == Model.of_atoms("-p(1)", "p(1)")
+    assert [str(atom) for atom in Model.of_atoms("-p(1)", "p(1)")] == ["p(1)", "-p(1)"]
+
+
+@pytest.mark.parametrize("program,expected", [
+    ("a.", "a"),
+    ("{a}. :- not a.", "a"),
+    ("{a}. #show.", ""),
+    ("{a;b}. :- not a. #show a/0.", "a"),
+    ("{a;b}=1. #minimize{1:a; 2:b}.", "a"),
+    ("{a;b;c}=1. #minimize{3:a; 2:b; 1,x:c}. :~ c. [5@2]", "b"),
+    ("{a;b}=1. #minimize{1:a; 1:b}. #show.", ""),
+])
+def test_of_program_returns_the_unique_model(program, expected):
+    assert str(Model.of_program(program)) == expected
+
+
+@pytest.mark.parametrize("program", [
+    "{a}.",
+    "{a;b}. :- not a. #show b/0.",
+    "{a;b}=1. #minimize{1:a; 1:b}.",
+    "{a;b}=1. {c}. #minimize{1:a; 1:b}. #show c/0.",
+])
+def test_of_program_rejects_multiple_models(program):
+    with pytest.raises(Model.MultipleModelsError):
+        Model.of_program(program)
+
+
+def test_of_program_rejects_programs_without_models():
+    with pytest.raises(Model.NoModelError):
+        Model.of_program("a. :- a.")
+
+
+def test_of_control_with_default_configuration_returns_the_first_or_best_model():
+    control = clingo.Control()
+    control.add("{a}.")
+    control.ground([("base", [])])
+    assert len(Model.of_control(control)) <= 1
+    control = clingo.Control()
+    control.add("{a;b}=1. #minimize{1:a; 2:b}.")
+    control.ground([("base", [])])
+    assert str(Model.of_control(control)) == "a"

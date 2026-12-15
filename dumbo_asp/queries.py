@@ -29,7 +29,15 @@ def compute_minimal_unsatisfiable_subsets(
         clingo_path: Path = Path("clingo"),
         wasp: Path = Path("wasp"),
 ) -> list[SymbolicProgram]:
-    predicate: Final = f"__mus__"
+    """Compute minimal subsets of the rules of the program that are unsatisfiable.
+
+    Only rules are selected: #show directives and weak constraints are ignored, and other directives (e.g. #const,
+    #external) are kept in every subset.
+    """
+    predicate: Final = "__mus__"
+    kept_statements = [statement for statement in program if not statement.is_rule and
+                       statement.ast_type.name not in ("ShowSignature", "ShowTerm", "Minimize")]
+    program = SymbolicProgram.of(rule for rule in program if rule.is_rule)
     if over_the_ground_program:
         rules = [
             SymbolicRule.parse(f"__constant{predicate}({';'.join(str(term) for term in program.herbrand_universe)}).")
@@ -39,7 +47,7 @@ def compute_minimal_unsatisfiable_subsets(
             rules.append(rule.with_extended_body(SymbolicAtom.parse(f"{predicate}({terms})")))
             variables = '; '.join(f"__constant{predicate}({variable})" for variable in rule.global_safe_variables)
             rules.append(SymbolicRule.parse(f"{{{predicate}({terms})}} :- {variables}."))
-        mus_program = SymbolicProgram.of(rules)
+        mus_program = SymbolicProgram.of(rules, kept_statements)
     else:
         mus_program = SymbolicProgram.of(
             *(rule.with_extended_body(SymbolicAtom.parse(f"{predicate}({index})"))
@@ -47,15 +55,23 @@ def compute_minimal_unsatisfiable_subsets(
             SymbolicRule.parse(
                 f"{{{predicate}(1..{len(program)})}}."
             ),
+            kept_statements,
         )
-    # print(mus_program)
-    res = subprocess.run(
-        ["bash", "-c",
-         f"{clingo_path} --output=smodels | {wasp} --silent --mus={predicate} -n {up_to if up_to.is_int else 0}"],
+    # executables are run directly (no shell), so paths are never interpreted
+    grounding = subprocess.run(
+        [str(clingo_path), "--output=smodels"],
         input=str(mus_program).encode(),
         capture_output=True,
     )
-    validate("exit code", res.returncode, equals=0, help_msg="Computation failed")
+    validate("exit code", grounding.returncode, equals=0,
+             help_msg=f"Grounding failed: {grounding.stderr.decode().strip()}")
+    res = subprocess.run(
+        [str(wasp), "--silent", f"--mus={predicate}", "-n", str(up_to if up_to.is_int else 0)],
+        input=grounding.stdout,
+        capture_output=True,
+    )
+    validate("exit code", res.returncode, equals=0,
+             help_msg=f"Computation failed: {res.stderr.decode().strip()}")
     lines = res.stdout.decode().split('\n')
     muses = [Model.of_atoms(line.split()[2:]) for line in lines if line]
     if not over_the_ground_program:
@@ -134,9 +150,10 @@ def validate_in_all_models(
     ).as_facts + META_MODELS
 
     def check(mode: bool, atoms):
-        consequences = set(
-            at for at in __collect_models(the_program, ["--enum-mode=cautious" if mode else "--enum-mode=brave"])[-1]
-        )
+        models = __collect_models(the_program, ["--enum-mode=cautious" if mode else "--enum-mode=brave"])
+        if not models:
+            return  # no models: every atom is (vacuously) true and false in all models
+        consequences = set(models[-1])
         for atom in atoms:
             validate(f"{mode} atom", atom in consequences, equals=mode,
                      help_msg=f"Atom {atom} was expected to be {str(mode).lower()} in all models")
@@ -157,11 +174,12 @@ def validate_in_all_models_of_the_reduct(
             str(program)
         )
     ).as_facts + META_REDUCT_MODELS + '\n'.join(f"true(L) :- output({atom},B), literal_tuple(B,L)." for atom in model)
-    consequences = set(
-        at for at in __collect_models(the_program, ["--enum-mode=cautious"])[-1]
-    )
+    models = __collect_models(the_program, ["--enum-mode=cautious"])
+    if not models:
+        return  # no models: every atom is (vacuously) true in all models
+    consequences = set(models[-1])
     for atom in true_atoms:
-        validate(f"True atom", atom in consequences, equals=True,
+        validate("True atom", atom in consequences, equals=True,
                  help_msg=f"Atom {atom} was expected to be true in all models")
 
 
@@ -246,7 +264,7 @@ def pack_asp_chef_url(recipe: str, the_input: str | Model | Iterable[Model]) -> 
     elif type(the_input) is not str:
         the_input = '§'.join(model.as_facts for model in the_input)
     url = recipe.replace("/#", "/open#", 1)
-    url = url.replace(r"#.*;", "#", 1)
+    url = re.sub(r"#[^#;]*;", "#", url, count=1)  # drop the input already packed in the URL, if any
     url = url.replace("#", "#" + compress_object_for_url({"input": the_input}, suffix="") + ";", 1)
     return url
 
@@ -476,7 +494,8 @@ def explanation_graph(
 ) -> Model:
     """
     Compute an explanation graph for a conjunctive query.
-    :param program: The program of interest (including facts, possibly partially expanded and reordered)
+    :param program: The program of interest (including facts, possibly partially expanded and reordered);
+           #show directives and weak constraints are ignored
     :param answer_set: All true atoms from the program (the program must not have #show directives)
     :param herbrand_base: Some atoms of interest in addition to those mentioned in the answer set and in the query
     :param query: The conjunctive query in the form of facts (truth values implicit from the answer set)
@@ -487,6 +506,12 @@ def explanation_graph(
     [3] the expanded program (at index 0) including the preferred 1-PUS (at index 2).
     :return: a graph encoded by predicates node and link (with labels on nodes and links)
     """
+    unsupported = [statement for statement in program if not statement.is_rule and
+                   statement.ast_type.name not in ("ShowSignature", "ShowTerm", "Minimize")]
+    if unsupported:
+        raise ValueError(f"Explanation graphs support rules only (#show and weak constraints are ignored); "
+                         f"unsupported statement: {unsupported[0]}")
+    program = SymbolicProgram.of(rule for rule in program if rule.is_rule)
     pus_program = __explanation_graph_pus_program(program, answer_set, herbrand_base, query,
                                                   collect_pus_program=collect_pus_program)
 
@@ -511,7 +536,7 @@ def explanation_graph(
                 terminate.append(True)
                 continue
             else:
-                assert False
+                raise ValueError(f"Unexpected atom in the derivation sequence: {atom}")
             if key not in seen:
                 seen.add(key)
                 sequence.append(atom)
@@ -526,7 +551,8 @@ def explanation_graph(
         previous_len = len(sequence)
         sequence_control.ground([("base", []), ("derivation_sequence", [])])
         sequence_control.solve(on_model=collect)
-        assert len(sequence) > previous_len
+        if len(sequence) <= previous_len:
+            raise ValueError("The derivation sequence cannot be extended: the explanation graph cannot be computed")
 
     res = []
     pattern = re.compile(r'__pus__\(answer_set,\d+\)\.$')
