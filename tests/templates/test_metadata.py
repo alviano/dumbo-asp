@@ -161,7 +161,7 @@ __apply_template__("@dumbo/equal sets").
 
 
 def test_readme_tuple_packing_example():
-    readme = (Path(__file__).parent.parent.parent.parent / "README.md").read_text()
+    readme = (Path(__file__).resolve().parents[2] / "README.md").read_text()
     match = re.search(r"<!-- tuple-packing-example:begin -->\n```\n(.*?)```\n<!-- tuple-packing-example:end -->",
                       readme, re.DOTALL)
     assert match

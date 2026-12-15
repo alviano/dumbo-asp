@@ -237,8 +237,8 @@ def test_same_program_and_prefix_give_the_same_text_in_another_process():
         "from dumbo_asp.primitives.templates import Template\n"
         f"print(Template.expand_program(SymbolicProgram.parse({SPANNING_TREE!r}), prefix='p'), end='')\n"
     )
-    # run where the tested dumbo_asp package is, so that the child process imports it (and not tests/dumbo_asp, which
-    # has the same name, when tests run from the tests directory)
+    # run where the tested dumbo_asp package is, so that the child process imports it (also when the tests
+    # run from another directory, or dumbo_asp is not installed)
     import dumbo_asp
     root = Path(dumbo_asp.__file__).resolve().parent.parent
     env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(root), os.environ.get("PYTHONPATH", "")])}
