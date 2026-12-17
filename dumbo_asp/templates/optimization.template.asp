@@ -1,0 +1,100 @@
+__template__("@dumbo/minimize selected").
+    __doc__(
+        "Minimize the number (or total weight) of the elements in `selected/1`: an element with `weight(Element,W)` costs W, any other costs 1.",
+        "The cost is paid at priority `level/1` (default 0): use different levels to rank objectives."
+    ).
+    __topic__("optimization").
+    __input__("selected", 1, "the selected elements, usually guessed").
+    __input__("weight", 2, "optional (Element,Weight); elements without weight cost 1").
+    __input__("level", 1, "optional priority of the cost (default 0)").
+    __example__("__apply_template__(\"@dumbo/minimize selected\", (selected, open_depot), (weight, opening_cost)).").
+    __test__("{open_depot(a); open_depot(b)} >= 1. opening_cost(a,5). opening_cost(b,3).", "open_depot(b).").
+    __test__("{open_depot(a); open_depot(b); open_depot(c)} >= 2. opening_cost(a,5).", "open_depot(b). open_depot(c).").
+
+    __zero(0).
+    __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
+    __weighted(X) :- weight(X,_).
+    :~ selected(X), weight(X,W), __level(L). [W@L,X]
+    :~ selected(X), not __weighted(X), __level(L). [1@L,X]
+__end__.
+
+__template__("@dumbo/maximize selected").
+    __doc__(
+        "Maximize the number (or total weight) of the elements in `selected/1`: an element with `weight(Element,W)` is worth W, any other is worth 1.",
+        "The objective has priority `level/1` (default 0): use different levels to rank objectives."
+    ).
+    __topic__("optimization").
+    __input__("selected", 1, "the selected elements, usually guessed").
+    __input__("weight", 2, "optional (Element,Weight); elements without weight are worth 1").
+    __input__("level", 1, "optional priority of the objective (default 0)").
+    __example__("__apply_template__(\"@dumbo/maximize selected\", (selected, invited), (weight, friendship)).").
+    __test__("{invited(a); invited(b)} <= 1. friendship(a,2). friendship(b,7).", "invited(b).").
+
+    __zero(0).
+    __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
+    __weighted(X) :- weight(X,_).
+    :~ selected(X), weight(X,W), __level(L). [-W@L,X]
+    :~ selected(X), not __weighted(X), __level(L). [-1@L,X]
+__end__.
+
+__template__("@dumbo/minimize the maximum").
+    __doc__(
+        "Minimize the largest value in `value(Element,V)`, reported in `maximum/1`: e.g. the makespan of a schedule (the latest end time) or the bottleneck load.",
+        "The cost is paid at priority `level/1` (default 0). Values must be integers."
+    ).
+    __topic__("optimization").
+    __input__("value", 2, "(Element,Value), usually depending on a guess").
+    __input__("level", 1, "optional priority of the cost (default 0)").
+    __output__("maximum", 1, "the largest value").
+    __example__("__apply_template__(\"@dumbo/minimize the maximum\", (value, end_time), (maximum, makespan)).").
+    __test__("{end_time(a,3); end_time(a,5)} = 1. {end_time(b,4); end_time(b,6)} = 1.", "makespan(4).").
+
+    __zero(0).
+    __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
+    __has_value :- value(_,_).
+    maximum(M) :- __has_value, M = #max{V : value(_,V)}.
+    :~ maximum(M), __level(L). [M@L]
+__end__.
+
+__template__("@dumbo/minimum spanning tree").
+    __doc__(
+        "Guess a spanning tree (in `tree/2`) of the undirected weighted graph `node/1`, `link/3` with minimum total weight.",
+        "Links can be given in either or both directions (if both, the smaller weight is used); tree edges are reported as `tree(X,Y)` with X < Y.",
+        "The cost is paid at priority `level/1` (default 0)."
+    ).
+    __topic__("optimization").
+    __input__("node", 1, "the nodes").
+    __input__("link", 3, "(X,Y,Weight) undirected edges").
+    __input__("level", 1, "optional priority of the cost (default 0)").
+    __output__("tree", 2, "edges X-Y (X < Y) of a minimum spanning tree").
+    __example__("__apply_template__(\"@dumbo/minimum spanning tree\", (node, city), (link, road), (tree, built)).").
+    __test__("city(a). city(b). city(c). road(a,b,1). road(b,c,2). road(a,c,5).", "built(a,b). built(b,c).").
+
+    __zero(0).
+    __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
+    __pair(X,Y) :- link(X,Y,_).
+    __apply_template__("@dumbo/undirected edges", (link, __pair), (edge, __link)).
+    __weight(X,Y,W) :- __link(X,Y), W = #min{W' : link(X,Y,W'); W' : link(Y,X,W')}.
+    __apply_template__("@dumbo/spanning tree of undirected graph", (link, __link)).
+    :~ tree(X,Y), __weight(X,Y,W), __level(L). [W@L,X,Y]
+__end__.
+
+__template__("@dumbo/soft exactly k per group").
+    __doc__(
+        "Prefer every group with a quota (`quota(Group,K)`) to contain exactly K selected elements (`selected/1`): each unit of difference costs 1, where `in_group/2` gives the elements of each group.",
+        "The soft version of `@dumbo/exactly k per group`, for preferences such as rostering wishes. The cost is paid at priority `level/1` (default 0)."
+    ).
+    __topic__("optimization").
+    __input__("quota", 2, "(Group,K)").
+    __input__("in_group", 2, "Element belongs to Group").
+    __input__("selected", 1, "the selected elements, usually guessed").
+    __input__("level", 1, "optional priority of the cost (default 0)").
+    __example__("__apply_template__(\"@dumbo/soft exactly k per group\", (quota, wished_shifts), (in_group, shift_of), (selected, assigned)).").
+    __test__("wished_shifts(ann,2). shift_of((ann,1..3),ann). {assigned((ann,1..3))} >= 3.", "assigned((ann,1)). assigned((ann,2)). assigned((ann,3)).").
+    __test__("wished_shifts(ann,2). shift_of((ann,1..3),ann). {assigned((ann,1..3))} <= 2. :- assigned((ann,2)). :- assigned((ann,3)).", "assigned((ann,1)).").
+
+    __zero(0).
+    __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
+    __count(G,N) :- quota(G,_), N = #count{E : in_group(E,G), selected(E)}.
+    :~ quota(G,K), __count(G,N), __level(L). [|N-K|@L,G]
+__end__.

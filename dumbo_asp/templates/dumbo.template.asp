@@ -14,6 +14,91 @@ __template__("@dumbo/debug off").
     __debug_off__.
 __end__.
 
+__template__("@dumbo/debug relation is a function").
+    __doc__("Derive `__debug__` atoms for every element of `domain/1` that is not mapped to exactly one value by `relation/2`.").
+    __topic__("debugging").
+    __input__("domain", 1, "the domain").
+    __input__("relation", 2, "(Element,Value)").
+    __example__("__apply_template__(\"@dumbo/debug relation is a function\", (domain, person), (relation, born_in)).").
+    __test__("person(a). born_in(a,rome). __apply_template__(\"@dumbo/fail if debug messages\").", "SAT").
+    __test__("person(a). born_in(a,rome). born_in(a,paris). __apply_template__(\"@dumbo/fail if debug messages\").", "UNSAT").
+    __test__("person(a). __apply_template__(\"@dumbo/fail if debug messages\").", "UNSAT").
+
+    __debug__("Expecting exactly one value of ", relation(2), " for ", X, ", found ", N) :-
+        domain(X), N = #count{Y : relation(X,Y)}, N != 1.
+__end__.
+
+__template__("@dumbo/debug values in domain").
+    __doc__(
+        "Derive `__debug__` atoms for every value of `predicate/1` that is not in `domain/1`.",
+        "To check one argument of a larger predicate, collect it first (see `@dumbo/collect argument I of N`)."
+    ).
+    __topic__("debugging").
+    __input__("predicate", 1, "the values to check").
+    __input__("domain", 1, "the allowed values").
+    __example__("__apply_template__(\"@dumbo/debug values in domain\", (predicate, assigned_color), (domain, color)).").
+    __test__("color(red). assigned_color(red). __apply_template__(\"@dumbo/fail if debug messages\").", "SAT").
+    __test__("color(red). assigned_color(blu). __apply_template__(\"@dumbo/fail if debug messages\").", "UNSAT").
+
+    __debug__("Unexpected value ", X, " of ", predicate(1), ": not in ", domain(1)) :- predicate(X), not domain(X).
+__end__.
+
+__template__("@dumbo/debug relation within domains").
+    __doc__("Derive `__debug__` atoms for every pair of `relation/2` whose first argument is not in `domain/1` or whose second argument is not in `codomain/1`.").
+    __topic__("debugging").
+    __input__("relation", 2, "the relation to check").
+    __input__("domain", 1, "allowed first arguments").
+    __input__("codomain", 1, "allowed second arguments").
+    __example__("__apply_template__(\"@dumbo/debug relation within domains\", (relation, road), (domain, city), (codomain, city)).").
+    __test__("city(a). city(b). road(a,b). __apply_template__(\"@dumbo/fail if debug messages\").", "SAT").
+    __test__("city(a). city(b). road(a,c). __apply_template__(\"@dumbo/fail if debug messages\").", "UNSAT").
+    __test__("city(a). city(b). road(c,a). __apply_template__(\"@dumbo/fail if debug messages\").", "UNSAT").
+
+    __debug__("Unexpected ", relation(2), " instance (", X, ",", Y, "): ", X, " not in ", domain(1)) :- relation(X,Y), not domain(X).
+    __debug__("Unexpected ", relation(2), " instance (", X, ",", Y, "): ", Y, " not in ", codomain(1)) :- relation(X,Y), not codomain(Y).
+__end__.
+
+__template__("@dumbo/cartesian product").
+    __doc__("Compute the cartesian product (`product/2`) of the elements in `left/1` and `right/1`.").
+    __topic__("utilities").
+    __input__("left", 1, "the first components").
+    __input__("right", 1, "the second components").
+    __output__("product", 2, "(Left,Right) for every pair").
+    __example__("__apply_template__(\"@dumbo/cartesian product\", (left, nurse), (right, day), (product, slot)).").
+    __test__("nurse(ann). nurse(bob). day(mon).", "slot(ann,mon). slot(bob,mon).").
+
+    product(X,Y) :- left(X), right(Y).
+__end__.
+
+__template__("@dumbo/range from bound").
+    __doc__("Compute the integers from 1 to N (`value/1`) for every N in `bound/1`, e.g. the values of a grid from its size.").
+    __topic__("utilities").
+    __input__("bound", 1, "the upper bound(s)").
+    __output__("value", 1, "the integers 1..N").
+    __example__("__apply_template__(\"@dumbo/range from bound\", (bound, size), (value, digit)).").
+    __test__("size(3).", "digit(1). digit(2). digit(3).").
+
+    value(1..N) :- bound(N).
+__end__.
+
+__template__("@dumbo/default value").
+    __doc__(
+        "Copy `input/1` into `output/1`, or use the values in `default/1` if `input/1` is empty.",
+        "Handy for optional parameters of templates, e.g. a priority level that defaults to 0."
+    ).
+    __topic__("utilities").
+    __input__("input", 1, "the given values, possibly none").
+    __input__("default", 1, "the values to use if input/1 is empty").
+    __output__("output", 1, "input/1 if not empty, default/1 otherwise").
+    __example__("__apply_template__(\"@dumbo/default value\", (input, given_size), (default, standard_size), (output, size)).").
+    __test__("standard_size(9).", "size(9).").
+    __test__("standard_size(9). given_size(4).", "size(4).").
+
+    __given :- input(_).
+    output(X) :- input(X).
+    output(X) :- default(X), not __given.
+__end__.
+
 %*
 *** TEMPLATES PRODUCED PROGRAMMATICALLY : BEGIN ***
 

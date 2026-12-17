@@ -1,0 +1,112 @@
+__template__("@dumbo/guess start times").
+    __doc__("Guess a start time (`start/2`) in `time/1` for every task in `task/1`.").
+    __topic__("scheduling").
+    __input__("task", 1, "the tasks").
+    __input__("time", 1, "the possible start times").
+    __output__("start", 2, "(Task,Start time)").
+    __example__("__apply_template__(\"@dumbo/guess start times\", (task, job), (time, slot), (start, begins)).").
+    __test__("job(a). slot(0). begins(a,0).", "begins(a,0).").
+    __test__("job(a). slot(0). slot(1).", "SAT").
+
+    __apply_template__("@dumbo/guess total function", (domain, task), (codomain, time), (function, start)).
+__end__.
+
+__template__("@dumbo/no overlapping tasks").
+    __doc__(
+        "Require tasks using the same resource (`uses/2`) not to overlap in time: task T runs from `start(T,S)` to S + `duration(T,D)` (excluded).",
+        "Typical uses: one machine, room or person at a time; `start/2` is usually guessed (see `@dumbo/guess start times`)."
+    ).
+    __topic__("scheduling").
+    __input__("start", 2, "(Task,Start time)").
+    __input__("duration", 2, "(Task,Duration)").
+    __input__("uses", 2, "(Task,Resource)").
+    __example__("__apply_template__(\"@dumbo/no overlapping tasks\", (start, begins), (duration, lasts), (uses, on_machine)).").
+    __test__("begins(a,0). begins(b,2). lasts(a,2). lasts(b,1). on_machine(a,m). on_machine(b,m).", "SAT").
+    __test__("begins(a,0). begins(b,1). lasts(a,2). lasts(b,1). on_machine(a,m). on_machine(b,m).", "UNSAT").
+    __test__("begins(a,0). begins(b,1). lasts(a,2). lasts(b,1). on_machine(a,m1). on_machine(b,m2).", "SAT").
+
+    :- uses(T1,R), uses(T2,R), T1 < T2, start(T1,S1), start(T2,S2), duration(T1,D1), duration(T2,D2),
+       S1 < S2 + D2, S2 < S1 + D1.
+__end__.
+
+__template__("@dumbo/task precedences").
+    __doc__("Require every task T2 with `before(T1,T2)` to start after T1 ends: `start(T2,S2)` with S2 >= S1 + `duration(T1,D1)`.").
+    __topic__("scheduling").
+    __input__("start", 2, "(Task,Start time)").
+    __input__("duration", 2, "(Task,Duration)").
+    __input__("before", 2, "(T1,T2): T1 must end before T2 starts").
+    __example__("__apply_template__(\"@dumbo/task precedences\", (start, begins), (duration, lasts), (before, requires_done)).").
+    __test__("begins(a,0). begins(b,2). lasts(a,2). requires_done(a,b).", "SAT").
+    __test__("begins(a,0). begins(b,1). lasts(a,2). requires_done(a,b).", "UNSAT").
+
+    :- before(T1,T2), start(T1,S1), duration(T1,D1), start(T2,S2), S2 < S1 + D1.
+__end__.
+
+__template__("@dumbo/resource usage over time").
+    __doc__(
+        "Compute, for every resource and time in `time/1`, the total demand (`usage(Resource,Time,Amount)`) of the tasks running at that time: task T uses `demand(T,Resource,Amount)` from `start(T,S)` to S + `duration(T,D)` (excluded).",
+        "Times without running tasks have usage 0. For a capacity: `:- usage(R,T,U), capacity(R,C), U > C.`."
+    ).
+    __topic__("scheduling").
+    __input__("time", 1, "the time points to report").
+    __input__("start", 2, "(Task,Start time)").
+    __input__("duration", 2, "(Task,Duration)").
+    __input__("demand", 3, "(Task,Resource,Amount)").
+    __output__("usage", 3, "(Resource,Time,Total amount in use)").
+    __example__("__apply_template__(\"@dumbo/resource usage over time\", (time, hour), (start, begins), (duration, lasts), (demand, needs), (usage, in_use)).").
+    __test__("hour(0..2). begins(a,0). begins(b,1). lasts(a,2). lasts(b,2). needs(a,crew,2). needs(b,crew,3).",
+             "in_use(crew,0,2). in_use(crew,1,5). in_use(crew,2,3).").
+
+    __resource(R) :- demand(_,R,_).
+    usage(R,T,U) :- __resource(R), time(T),
+                    U = #sum{A,Task : demand(Task,R,A), start(Task,S), duration(Task,D), S <= T, T < S + D}.
+__end__.
+
+__template__("@dumbo/task end times").
+    __doc__("Compute the end time (`end(Task,S+D)`) of every task from `start(Task,S)` and `duration(Task,D)`; combine with `@dumbo/minimize the maximum` to minimize the makespan.").
+    __topic__("scheduling").
+    __input__("start", 2, "(Task,Start time)").
+    __input__("duration", 2, "(Task,Duration)").
+    __output__("end", 2, "(Task,End time)").
+    __example__("__apply_template__(\"@dumbo/task end times\", (start, begins), (duration, lasts), (end, finishes)).").
+    __test__("begins(a,2). lasts(a,3).", "finishes(a,5).").
+
+    end(T,S+D) :- start(T,S), duration(T,D).
+__end__.
+
+__template__("@dumbo/time windows").
+    __doc__("Require every task to start no earlier than its release time (`release(Task,R)`) and to end no later than its deadline (`deadline(Task,D)`); tasks without one of them are not constrained by it.").
+    __topic__("scheduling").
+    __input__("start", 2, "(Task,Start time)").
+    __input__("duration", 2, "(Task,Duration)").
+    __input__("release", 2, "(Task,Earliest start)").
+    __input__("deadline", 2, "(Task,Latest end)").
+    __example__("__apply_template__(\"@dumbo/time windows\", (start, begins), (duration, lasts), (release, available_from), (deadline, due_by)).").
+    __test__("begins(a,2). lasts(a,3). available_from(a,1). due_by(a,5).", "SAT").
+    __test__("begins(a,0). lasts(a,3). available_from(a,1).", "UNSAT").
+    __test__("begins(a,2). lasts(a,3). due_by(a,4).", "UNSAT").
+
+    __apply_template__("@dumbo/task end times", (end, __end)).
+    :- start(T,S), release(T,R), S < R.
+    :- __end(T,E), deadline(T,D), E > D.
+__end__.
+
+__template__("@dumbo/task lateness").
+    __doc__(
+        "Compute the lateness (`lateness(Task,L)`, 0 if on time) of every task with a due date (`due(Task,D)`), and the late tasks (`late/1`).",
+        "Combine with `@dumbo/minimize the maximum` (maximum lateness) or `@dumbo/minimize selected` on `late/1` (number of late tasks)."
+    ).
+    __topic__("scheduling").
+    __input__("start", 2, "(Task,Start time)").
+    __input__("duration", 2, "(Task,Duration)").
+    __input__("due", 2, "(Task,Due date)").
+    __output__("lateness", 2, "(Task,Time units after the due date, or 0)").
+    __output__("late", 1, "the tasks ending after their due date").
+    __example__("__apply_template__(\"@dumbo/task lateness\", (start, begins), (duration, lasts), (due, due_by), (lateness, delay), (late, overdue)).").
+    __test__("begins(a,2). lasts(a,3). due_by(a,4). begins(b,0). lasts(b,1). due_by(b,4).", "delay(a,1). delay(b,0). overdue(a).").
+
+    __apply_template__("@dumbo/task end times", (end, __end)).
+    lateness(T,E-D) :- __end(T,E), due(T,D), E > D.
+    lateness(T,0) :- __end(T,E), due(T,D), E <= D.
+    late(T) :- lateness(T,L), L > 0.
+__end__.

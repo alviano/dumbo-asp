@@ -1,0 +1,78 @@
+__template__("@dumbo/value precedence").
+    __doc__(
+        "Break the symmetry of interchangeable values: the elements (in natural order) take values (`assign(Element,Value)`) from `value/1` so that each value other than the smallest is used only after the previous value (in natural order) has been used by an earlier element.",
+        "Each solution up to renaming of the values is kept once. Typical uses: colors in graph coloring, bins or teams with no identity."
+    ).
+    __topic__("symmetry breaking").
+    __input__("value", 1, "the interchangeable values").
+    __input__("assign", 2, "(Element,Value), one value per element").
+    __example__("__apply_template__(\"@dumbo/value precedence\", (value, color), (assign, painted)).").
+    __test__("color(r). color(g). painted(1,r). painted(2,g).", "UNSAT").
+    __test__("color(r). color(g). painted(1,g). painted(2,g).", "SAT").
+    __test__("color(r). color(g). color(b). painted(1,b). painted(2,g).", "SAT").
+    __test__("color(b). color(g). color(r). painted(1,b). painted(2,r).", "UNSAT").
+
+    __apply_template__("@dumbo/successor in natural order", (element, value), (next, __next), (first, __first), (last, __last)).
+    __used_before(E,V) :- assign(E,_), assign(E',V), E' < E.
+    :- assign(E,V), __next(V',V), not __used_before(E,V').
+__end__.
+
+__template__("@dumbo/ordered interchangeable groups").
+    __doc__(
+        "Break the symmetry of interchangeable groups numbered by integers in `group/1`: non-empty groups come first, and they are sorted by their smallest element (`in_group(Element,Group)`, natural order).",
+        "Each grouping up to renumbering is kept once. Typical uses: bins in bin packing, identical machines, tables of a seating plan."
+    ).
+    __topic__("symmetry breaking").
+    __input__("group", 1, "the group numbers").
+    __input__("in_group", 2, "(Element,Group)").
+    __example__("__apply_template__(\"@dumbo/ordered interchangeable groups\", (group, bin), (in_group, packed_in)).").
+    __test__("bin(1..2). packed_in(a,1). packed_in(b,2).", "SAT").
+    __test__("bin(1..2). packed_in(a,2). packed_in(b,1).", "UNSAT").
+    __test__("bin(1..2). packed_in(a,2).", "UNSAT").
+
+    __nonempty(G) :- in_group(_,G).
+    __smallest(G,M) :- __nonempty(G), M = #min{E : in_group(E,G)}.
+    :- group(G), group(G+1), __nonempty(G+1), not __nonempty(G).
+    :- __smallest(G,M), __smallest(G+1,M'), M >= M'.
+__end__.
+
+__template__("@dumbo/guess partition").
+    __doc__(
+        "Guess a partition of the elements in `element/1` into at most `max_groups/1` groups, numbered from 1: `in_group(Element,Group)`.",
+        "Symmetric solutions are removed: groups are numbered in order of their smallest element (in natural order), so each partition is guessed once."
+    ).
+    __topic__("sets and counting").
+    __input__("element", 1, "the elements").
+    __input__("max_groups", 1, "the maximum number of groups").
+    __output__("in_group", 2, "(Element,Group), Group in 1..max_groups").
+    __example__("__apply_template__(\"@dumbo/guess partition\", (element, guest), (max_groups, tables), (in_group, sits_at)).").
+    __test__("guest(a). guest(b). tables(2). sits_at(b,1).", "sits_at(a,1). sits_at(b,1).").
+    __test__("guest(a). guest(b). tables(2). sits_at(b,2).", "sits_at(a,1). sits_at(b,2).").
+    __test__("guest(a). guest(b). tables(2). sits_at(a,2).", "UNSAT").
+
+    __apply_template__("@dumbo/range from bound", (bound, max_groups), (value, __group)).
+    __apply_template__("@dumbo/guess total function", (domain, element), (codomain, __group), (function, in_group)).
+    __apply_template__("@dumbo/value precedence", (value, __group), (assign, in_group)).
+__end__.
+
+__template__("@dumbo/lexicographically ordered rows").
+    __doc__(
+        "Break the symmetry of interchangeable rows: every row in `row/1` is lexicographically smaller than or equal to the next one (natural order of rows), comparing `value(Row,Pos,V)` position by position (natural order of `position/1`).",
+        "Every row must have one value per position. Typical uses: identical machines or vehicles with guessed schedules, interchangeable rows of a matrix."
+    ).
+    __topic__("symmetry breaking").
+    __input__("row", 1, "the interchangeable rows").
+    __input__("position", 1, "the positions compared, in natural order").
+    __input__("value", 3, "(Row,Pos,Value), one per row and position").
+    __example__("__apply_template__(\"@dumbo/lexicographically ordered rows\", (row, machine), (position, slot), (value, job_at)).").
+    __test__("machine(1..2). slot(1..2). job_at(1,1,a). job_at(1,2,c). job_at(2,1,a). job_at(2,2,d).", "SAT").
+    __test__("machine(1..2). slot(1..2). job_at(1,1,b). job_at(1,2,c). job_at(2,1,a). job_at(2,2,d).", "UNSAT").
+    __test__("machine(1..2). slot(1..2). job_at(1,1,a). job_at(1,2,c). job_at(2,1,a). job_at(2,2,c).", "SAT").
+
+    __apply_template__("@dumbo/successor in natural order", (element, row), (next, __next_row), (first, __first_row), (last, __last_row)).
+    __apply_template__("@dumbo/successor in natural order", (element, position), (next, __next_pos), (first, __first_pos), (last, __last_pos)).
+    % rows R and R' (next) are equal before position P
+    __equal_before(R,P) :- __next_row(R,_), __first_pos(P).
+    __equal_before(R,P') :- __equal_before(R,P), __next_pos(P,P'), __next_row(R,R'), value(R,P,V), value(R',P,V).
+    :- __equal_before(R,P), __next_row(R,R'), value(R,P,V), value(R',P,V'), V > V'.
+__end__.

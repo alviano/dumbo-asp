@@ -141,7 +141,8 @@ class Template:
                 res.append(text)
             return ', '.join(res) if res else "-"
 
-    TOPICS = ("graphs", "closures", "sets and counting", "grids", "Latin squares", "utilities", "debugging")
+    TOPICS = ("graphs", "closures", "sets and counting", "grids", "Latin squares", "ordering", "scheduling", "planning",
+              "optimization", "symmetry breaking", "utilities", "debugging")
 
     name: "Template.Name"
     program: SymbolicProgram
@@ -158,6 +159,11 @@ class Template:
         "sets",
         "graphs",
         "grids",
+        "ordering",
+        "scheduling",
+        "planning",
+        "optimization",
+        "symmetry_breaking",
     ]]
     __METADATA_PREDICATES = ("__topic__", "__input__", "__output__", "__example__", "__test__")
     APPLICATION_TERM_PREFIX = "__application_"
@@ -175,6 +181,9 @@ class Template:
         "@dumbo/collect arguments (arity N)":
             "Collect in `output/1` every argument of every `input/N` atom (N = 1..9), "
             "for example the nodes of the edges in `link/2`.",
+        "@dumbo/key on first argument (arity N)":
+            "Require the first argument of `predicate/N` to be a key (N = 2..9): no two instances share it, "
+            "as in a database primary key.",
         "@dumbo/collect argument I of N":
             "Collect in `output/1` the I-th argument of every `input/N` atom (1 <= I <= N <= 9), "
             "for example the sources of the edges in `link/2`.",
@@ -293,6 +302,20 @@ __debug__("Expecting some instance of ", predicate({arity}), ", found none") :- 
                                      f'(input, {input_predicate}), (output, {output_predicate})).',
                              tests=((f"{input_predicate}{args(arity)}.",
                                      f"{output_predicate}({other_arity + 1})."),))
+
+        for arity in range(2, 10):
+            key_terms = ','.join(['K'] + [f'X{index}' for index in range(1, arity)])
+            other_terms = ','.join(['K'] + [f'Y{index}' for index in range(1, arity)])
+            rest = ','.join(f'X{index}' for index in range(1, arity))
+            other_rest = ','.join(f'Y{index}' for index in range(1, arity))
+            register(f"key on first argument (arity {arity})\n"
+                     f":- predicate({key_terms}), predicate({other_terms}), ({rest},) != ({other_rest},).",
+                     f"Require the first argument of `predicate/{arity}` to be a key: no two instances share it.",
+                     topic="closures",
+                     interface=(("predicate", arity, "input", "the predicate whose first argument is a key"),),
+                     example=f'__apply_template__("@dumbo/key on first argument (arity {arity})", (predicate, employee)).',
+                     tests=((f"employee(1{',a' * (arity - 1)}). employee(2{',a' * (arity - 1)}).", "SAT"),
+                            (f"employee(1{',a' * (arity - 1)}). employee(1{',b' * (arity - 1)}).", "UNSAT")))
 
         for file in Template.__core_templates_files:
             with open(Template.__core_templates_directory / file) as templates_file:
@@ -569,18 +592,32 @@ __debug__("Expecting some instance of ", predicate({arity}), ", found none") :- 
             return (target.name if target is not None else predicate.name), predicate.arity
 
         outputs = set(mapped(predicate) for predicate in self.metadata.outputs)
+        expected = None
+        if test.expected.strip() not in ("SAT", "UNSAT"):
+            expected_control = clingo.Control(["--warn=none"])
+            expected_control.add("base", [], test.expected)
+            expected_control.ground([("base", [])])
+            expected = frozenset(atom.symbol for atom in expected_control.symbolic_atoms)
+            # predicates in the expected facts are compared too, e.g. the guess of an optimization template
+            outputs |= set((atom.name, len(atom.arguments)) for atom in expected)
         prefix = "" if Template.is_core_template(str(self.name)) else str(self) + "\n"
         program = Template.expand_program(SymbolicProgram.parse(
             prefix + test.input + "\n" + self.metadata.example
         ))
 
-        control = clingo.Control(["--models=2", "--warn=none"])
+        control = clingo.Control(["--models=2", "--opt-mode=optN", "--warn=none"])
         control.add("base", [], str(program))
         control.ground([("base", [])])
         models = []
-        control.solve(on_model=lambda model: models.append(frozenset(
-            symbol for symbol in model.symbols(atoms=True) if (symbol.name, len(symbol.arguments)) in outputs
-        )))
+
+        def on_model(model: clingo.Model) -> None:
+            if model.cost and not model.optimality_proven:
+                return  # with weak constraints, only optimal models count
+            models.append(frozenset(
+                symbol for symbol in model.symbols(atoms=True) if (symbol.name, len(symbol.arguments)) in outputs
+            ))
+
+        control.solve(on_model=on_model)
 
         def fail(message: str):
             raise Template.TestFailure(f"{self.name}: {message}\n--- input ---\n{test.input}\n"
@@ -593,10 +630,6 @@ __debug__("Expecting some instance of ", predicate({arity}), ", found none") :- 
             if models:
                 fail(f"expected UNSAT, found {' '.join(sorted(str(atom) + '.' for atom in models[0]))}")
         else:
-            expected_control = clingo.Control(["--warn=none"])
-            expected_control.add("base", [], test.expected)
-            expected_control.ground([("base", [])])
-            expected = frozenset(atom.symbol for atom in expected_control.symbolic_atoms)
             if len(models) != 1:
                 fail(f"expected exactly one answer set, found {'none' if not models else 'more than one'}")
             if models[0] != expected:

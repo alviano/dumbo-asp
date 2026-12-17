@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- 95 core templates, plus the `key on first argument (arity N)` family (N = 2..9), all with metadata and tests:
+  - **graphs:** `undirected edges`, `path positions`, `guess connected subset`, `subgraph isomorphism`,
+    `guess path between two nodes`, `eulerian path`, `articulation points`, `bridges`,
+    `hamiltonian cycle`, `hamiltonian path`, `graph coloring`, `independent set`, `clique`,
+    `vertex cover`, `dominating set`, `perfect matching`, `bipartite graph`, `node degrees`, `shortest distance`,
+    `weighted shortest distance`, `acyclic graph`, `topological levels`, `rooted spanning tree`.
+  - **closures:** `guess total function`, `guess one-to-one assignment`, `key on first argument (arity N)`,
+    `relation is a function`, `relation is injective`, `relation is surjective`,
+    `relation is a partial order`, `relation is a total order`, `transitive reduction`.
+  - **sets and counting:** `guess subset`, `guess partition` (with symmetry breaking), `subset sum`,
+    `all different per group`, `sum per group equals target`, `set union`, `set intersection`, `set difference`,
+    `set cardinality`, `disjoint sets`,
+    `exact cover`, `set cover`, `exactly k per group`, `at least k per group`, `at most k per group`,
+    `count per group`, `sum per group`, `min and max per group`, `argmax per group`, `capacity per group`.
+  - **grids:** `adjacent grid cells`, `king adjacent grid cells`, `no adjacent grid cells`, `no 2x2 block`,
+    `neighbor count in grid`, `line of sight in grid`, `regions of grid cells`, `lines of grid`, `single loop in grid`,
+    `visible count along line`, `polyomino placement`.
+  - **ordering** (new topic): `successor in natural order`, `rank in natural order`, `guess permutation`,
+    `at most k in sliding window`, `value changes along sequence`.
+  - **scheduling** (new topic): `guess start times`, `no overlapping tasks`, `task precedences`,
+    `resource usage over time`, `task end times`, `time windows`, `task lateness`.
+  - **planning** (new topic): `inertia`, `one action per step`, `action preconditions`, `goal at horizon`,
+    `fluent always holds`, `fluent eventually holds`, `fluent never holds`.
+  - **optimization** (new topic): `minimize selected`, `maximize selected`, `minimize the maximum`,
+    `minimum spanning tree`, `soft exactly k per group`; the cost priority is given by an optional `level/1`.
+  - **symmetry breaking** (new topic): `value precedence`, `ordered interchangeable groups`,
+    `lexicographically ordered rows`.
+  - **utilities:** `default value` (for optional parameters), `cartesian product`, `range from bound`.
+  - **debugging:** `debug relation is a function`, `debug values in domain`, `debug relation within domains`.
+
+### Changed
+
+- `Template.run_test` compares only optimal models when the program has weak constraints, and compares the
+  predicates occurring in the expected facts in addition to the outputs of the template (so tests of templates
+  without outputs, such as optimization templates, can check the guess).
+
 ## 0.5.0 (2026-12-15)
 
 ### Changed (may change the optimum of existing programs)

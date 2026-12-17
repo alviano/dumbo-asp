@@ -70,7 +70,8 @@ __end__.
 ```
 
 A test runs its input facts together with the example. The expected outcome is `SAT`, `UNSAT`, or the facts
-that must be exactly the atoms of the output predicates (renamed as in the example) in the unique answer set.
+that must be exactly the atoms of the output predicates (renamed as in the example), and of any other predicate
+occurring in the expected facts, in the unique answer set (the unique optimal one, if there are weak constraints).
 `template.run_tests()` runs the tests of a template, and `template.lint()` reports missing metadata and
 predicates that are used but not declared (or the other way around). The same atoms can be used in your own
 templates.
