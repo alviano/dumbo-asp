@@ -2,7 +2,8 @@ import re
 import subprocess
 import webbrowser
 from pathlib import Path
-from typing import Final, Iterable, Sequence, Optional, List
+from typing import Final
+from collections.abc import Iterable, Sequence
 
 import clingo
 import igraph
@@ -23,7 +24,7 @@ from dumbo_asp.utils import typechecked
 @typechecked
 def compute_minimal_unsatisfiable_subsets(
         program: SymbolicProgram,
-        up_to: PositiveIntegerOrUnbounded = PositiveIntegerOrUnbounded.of(1),
+        up_to: PositiveIntegerOrUnbounded = PositiveIntegerOrUnbounded.of(1),  # noqa: B008 (immutable)
         *,
         over_the_ground_program: bool = False,
         clingo_path: Path = Path("clingo"),
@@ -274,7 +275,7 @@ def pack_xasp_navigator_url(
         graph_model: Model,
         *,
         open_in_browser: bool = False,
-        as_forest_with_roots: Optional[Model] = None,
+        as_forest_with_roots: Model | None = None,
         with_chopped_body: bool = False,
         with_backward_search: bool = False,
         backward_search_symbols=(';', ',', ' :-', ':-'),
@@ -390,7 +391,7 @@ def __explanation_graph_pus_program(
         herbrand_base: Iterable[GroundAtom],
         query: Model,
         *,
-        collect_pus_program: Optional[List[SymbolicProgram]] = None,
+        collect_pus_program: list[SymbolicProgram] | None = None,
 ):
     query_atoms = set(query)
     answer_set_atoms = set(answer_set)
@@ -490,7 +491,7 @@ def explanation_graph(
         herbrand_base: Iterable[GroundAtom],
         query: Model,
         *,
-        collect_pus_program: Optional[List[SymbolicProgram]] = None,
+        collect_pus_program: list[SymbolicProgram] | None = None,
 ) -> Model:
     """
     Compute an explanation graph for a conjunctive query.

@@ -3,7 +3,8 @@ import dataclasses
 import re
 from dataclasses import InitVar
 from functools import cached_property
-from typing import Optional, Iterable, Any, Final, List
+from typing import Any, Final
+from collections.abc import Iterable
 
 import clingo
 import clingo.ast
@@ -33,7 +34,7 @@ STATEMENT_TYPES: Final = tuple(ast_type for ast_type in clingo.ast.ASTType if as
 @dataclasses.dataclass(frozen=True)
 class SymbolicRule:
     __value: clingo.ast.AST
-    __parsed_string: Optional[str]
+    __parsed_string: str | None
     disabled: bool
 
     key: InitVar[PrivateKey]
@@ -198,7 +199,7 @@ class SymbolicRule:
     def serialize(self, *, base64_encode: bool = True) -> tuple[GroundAtom, ...]:
         return tuple(GroundAtom.parse(atom) for atom in self.serialize_as_strings(base64_encode=base64_encode))
 
-    def serialize_as_strings(self, *, base64_encode: bool = True) -> List[str]:
+    def serialize_as_strings(self, *, base64_encode: bool = True) -> list[str]:
         def b64(s):
             return f'"{base64.b64encode(str(s).encode()).decode()}"' if base64_encode else \
                 str(clingo.String(str(s)))
@@ -446,7 +447,7 @@ class SymbolicRule:
         return self.of(Transformer().visit(self.__value), self.disabled)
 
     def apply_predicate_renaming(self, **kwargs: Predicate) -> "SymbolicRule":
-        def renamed(name: str, arity: int) -> Optional[str]:
+        def renamed(name: str, arity: int) -> str | None:
             for key in [f"{name}/{arity}", name]:
                 if key in kwargs.keys():
                     return kwargs[key].name

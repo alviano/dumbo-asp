@@ -1,0 +1,88 @@
+"""Command line of dumbo-asp: `dumbo-asp test|expand|search|describe ...` (also `python -m dumbo_asp ...`)."""
+import argparse
+import sys
+from pathlib import Path
+
+from dumbo_asp import __version__
+
+
+def _read_program(files: list[Path]):
+    from dumbo_asp.primitives.programs import SymbolicProgram
+    return SymbolicProgram.parse('\n'.join(file.read_text() for file in files))
+
+
+def _test(args) -> int:
+    from dumbo_asp.primitives.templates import Template
+    failed = 0
+    outcomes = Template.test_program(_read_program(args.files), lint=not args.no_lint)
+    for outcome in outcomes:
+        if not outcome.passed:
+            failed += 1
+            print(outcome)
+        elif args.verbose:
+            print(outcome)
+    print(f"{len(outcomes) - failed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
+def _expand(args) -> int:
+    from dumbo_asp.primitives.templates import Template
+    print(Template.expand_program(_read_program(args.files), prefix=args.prefix))
+    return 0
+
+
+def _search(args) -> int:
+    from dumbo_asp.primitives.templates import Template
+    query = ' '.join(args.query)
+    if not query and args.topic is None:
+        print(Template.catalogue())
+    else:
+        print(Template.search(query, topic=args.topic, limit=args.limit, max_chars=args.max_chars))
+    return 0
+
+
+def _describe(args) -> int:
+    from dumbo_asp.primitives.templates import Template
+    print(Template.describe(args.name))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="dumbo-asp", description="Utilities for Answer Set Programming.")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    command = commands.add_parser("test", help="run the examples and tests of the templates of the files, and their "
+                                               "test blocks outside templates")
+    command.add_argument("files", nargs="+", type=Path, help="ASP files, read as a single program")
+    command.add_argument("--no-lint", action="store_true", help="do not report the lint problems of the templates")
+    command.add_argument("-v", "--verbose", action="store_true", help="list also the tests that pass")
+    command.set_defaults(run=_test)
+
+    command = commands.add_parser("expand", help="print the program with all templates expanded")
+    command.add_argument("files", nargs="+", type=Path, help="ASP files, read as a single program")
+    command.add_argument("--prefix", help='ids of the applications: <prefix>_1, <prefix>_2, ... ("auto" for a '
+                                          'digest of the program; default: uuids)')
+    command.set_defaults(run=_expand)
+
+    command = commands.add_parser("search", help="search the core templates (all of them by topic, without query)")
+    command.add_argument("query", nargs="*", help="words to search")
+    command.add_argument("--topic", help="restrict to a topic")
+    command.add_argument("--limit", type=int, default=10, help="maximum number of entries (default: 10)")
+    command.add_argument("--max-chars", type=int, default=2000, help="maximum length of the output (default: 2000)")
+    command.set_defaults(run=_search)
+
+    command = commands.add_parser("describe", help="print the full metadata of a core template")
+    command.add_argument("name", help='e.g. "@dumbo/transitive closure"')
+    command.set_defaults(run=_describe)
+
+    args = parser.parse_args(argv)
+    try:
+        return args.run(args)
+    except (OSError, ValueError) as error:
+        print(f"dumbo-asp: error: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

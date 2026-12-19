@@ -1,12 +1,16 @@
 # dumbo-asp
 
-Utilities for ASP
+Utilities for Answer Set Programming, built on [clingo](https://potassco.org/clingo/): symbolic programs and
+models, templates of common patterns (with a searchable catalogue and tests), and queries to debug and explain
+programs.
 
 
 # Prerequisites
 
 - Python 3.13+
-- Optional: the `clingo` and `wasp` executables, for `compute_minimal_unsatisfiable_subsets`
+- Optional: the `clingo` and `wasp` executables, for `compute_minimal_unsatisfiable_subsets` (the `clingo` Python
+  package does not provide the executable: on Debian and Ubuntu it is in the `gringo` package; wasp is built from
+  [its sources](https://github.com/alviano/wasp))
 
 
 ## Install
@@ -22,6 +26,35 @@ down import and execution; set the environment variable `DUMBO_ASP_TYPECHECK=1` 
 The expanded core templates are cached in `~/.cache/dumbo-asp` (`$XDG_CACHE_HOME`, or `%LOCALAPPDATA%` on Windows), so
 only the first run after installing or upgrading pays for building them. Set `DUMBO_ASP_CACHE_DIR` to use another
 folder, or `DUMBO_ASP_NO_CACHE=1` to disable the cache; `Template.core_templates_cache_file()` gives the file in use.
+
+## Quick start
+
+<!-- quick-start:begin -->
+```python
+from dumbo_asp.primitives.models import Model
+from dumbo_asp.primitives.programs import SymbolicProgram
+from dumbo_asp.primitives.templates import Template
+
+program = SymbolicProgram.parse("""
+link(a,b). link(b,c).
+__apply_template__("@dumbo/transitive closure", (relation, link), (closure, reach)).
+""")
+expanded = Template.expand_program(program)  # plain ASP: the application becomes two rules on reach/2
+model = Model.of_program(expanded)            # the unique answer set (see enumerate_models for more)
+assert model.filter(lambda atom: atom.predicate_name == "reach").as_facts == "reach(a,b).\nreach(a,c).\nreach(b,c)."
+```
+<!-- quick-start:end -->
+
+## Command line
+
+```bash
+$ dumbo-asp test my_templates.asp program.asp   # run examples, tests and lint (exit code 1 on failures)
+$ dumbo-asp expand program.asp --prefix p       # print the program with templates expanded
+$ dumbo-asp search grid connected               # search the core templates (no words: whole catalogue)
+$ dumbo-asp describe "@dumbo/transitive closure"
+```
+
+The same is available as `python -m dumbo_asp ...`. Files given together are read as a single program.
 
 ## Templates
 
@@ -122,6 +155,31 @@ not starting with `__` if neither names one, so `__expect_model__.` expects an e
 `__project__`, models are the answer sets without predicates starting with `__`. With weak constraints, only
 optimal answer sets count, and all expectations but `unsat` and `__expect_models__(0)` also require an answer set.
 
+#### Testing your own templates and programs
+
+`Template.test_program(program)` (or `dumbo-asp test file.asp ...`) runs the example and the tests of every
+template defined in the program, which can apply the other templates of the program, and reports the lint problems
+of each template (pass `lint=False` to skip them). It returns one `Template.TestOutcome` per test, with `passed`
+and `failure`, instead of stopping at the first failure.
+
+`__test__` blocks can also appear outside templates: they test the program itself, and run together with the rest
+of it (its rules and templates); they are dropped when the program is expanded. For example:
+
+```
+size(a,1). size(b,2).
+item_size(X) :- size(_,X).
+__apply_template__("@my/quadruple", (number, item_size), (quadruple, big)).
+
+__test__("sizes are quadrupled").
+    __expect_model__(big(4), big(8)).
+__end_test__.
+
+__test__("with more items").
+    size(c,5).
+    __expect_true__(big(20)).
+__end_test__.
+```
+
 ### Tuple packing: graph templates on grid coordinates
 
 Graph templates take nodes as single terms (`node/1`, `link/2`). Cells of a grid, or any other object identified by
@@ -150,3 +208,29 @@ Notes:
   `@dumbo/exactly one per group`, and `on((row,R),C)` / `on((col,C),R)` give the lines of a grid to
   `@dumbo/runs in line`.
 - Outputs are packed the same way: e.g. `in_scc((R,C),ID)` from `@dumbo/strongly connected components`.
+
+
+## Programs, models and queries
+
+`SymbolicProgram.parse(text)` gives a program whose rules keep their source text; among others, it offers
+`predicates`, `herbrand_universe` and `herbrand_base`, `apply_predicate_renaming(a=Predicate.parse("b"))`,
+`process_constants()` (for `#const`), `expand_global_safe_variables(...)` and `move_before(...)`.
+`Model` is a set of ground atoms (and numbers or strings): `Model.of_program(program)` is the unique (optimal)
+answer set of a program, `Model.of_atoms(...)` builds one from atoms, and `filter`, `map`, `project`, `rename`,
+`as_facts` and `as_choice_rules` transform or serialize it.
+
+The module `dumbo_asp.queries` answers questions about a program:
+
+- `enumerate_models(program, true_atoms=..., false_atoms=..., unknown_atoms=..., up_to=0)`: the answer sets
+  compatible with a partial assignment (`up_to=0` for all of them); `enumerate_counter_models(program, model)` the
+  counter models of a model;
+- `compute_minimal_unsatisfiable_subsets(program, up_to=1)`: minimal subsets of the rules that are unsatisfiable,
+  to find why a program has no answer set (requires the `clingo` and `wasp` executables);
+- `validate_in_all_models(...)`, `validate_in_all_models_of_the_reduct(...)`,
+  `validate_cannot_be_true_in_any_stable_model(...)`, `validate_cannot_be_extended_to_stable_model(...)`: raise
+  `ValueError` if the property does not hold;
+- `explanation_graph(program, answer_set, herbrand_base, query)`: why the atoms of `query` are true or false in
+  `answer_set`, as a graph to inspect with the [xASP navigator](https://xasp-navigator.alviano.net/) via
+  `pack_xasp_navigator_url(graph, open_in_browser=True)`;
+- `pack_asp_chef_url(recipe, the_input)`: the URL of an [ASP Chef](https://asp-chef.alviano.net/) recipe (a URL
+  copied from ASP Chef) with the given input (a string, a model or several models).

@@ -2,7 +2,6 @@ import dataclasses
 import functools
 from dataclasses import InitVar
 from functools import lru_cache
-from typing import Optional
 
 import clingo
 import clingo.ast
@@ -18,7 +17,7 @@ from dumbo_asp.utils import typechecked
 @dataclasses.dataclass(frozen=True)
 class Predicate:
     name: str
-    arity: Optional[int]
+    arity: int | None
 
     key: InitVar[PrivateKey]
     __key = PrivateKey()
@@ -29,7 +28,7 @@ class Predicate:
         self.__key.validate(key)
 
     @staticmethod
-    def parse(name: str, arity: Optional[int] = None) -> "Predicate":
+    def parse(name: str, arity: int | None = None) -> "Predicate":
         split = name.split('/', maxsplit=1)
         if len(split) == 2:
             validate("arity not given", arity is None, equals=True, help_msg="The arity is given already in the name")

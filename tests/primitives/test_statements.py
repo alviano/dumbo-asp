@@ -70,7 +70,7 @@ def test_statement_kinds():
     show = SymbolicRule.parse("#show a/1.")
     assert not show.is_rule and not show.is_choice_rule and not show.is_constraint
     with pytest.raises(ValueError):
-        weak.head_atom
+        _ = weak.head_atom
     with pytest.raises(ValueError):
         SymbolicRule.parse("#minimize{ 1 : a; 2 : b }.")
 

@@ -1,7 +1,8 @@
 import dataclasses
 from dataclasses import InitVar
 from functools import cached_property
-from typing import Callable, Optional, Iterable, Union, Final, Any
+from typing import Final, Any
+from collections.abc import Callable, Iterable
 
 import clingo
 import clingo.ast
@@ -100,7 +101,7 @@ class Model:
 
     @staticmethod
     def of_atoms(
-            *args: Union[str, clingo.Symbol, GroundAtom, Iterable[str | clingo.Symbol | GroundAtom]],
+            *args: str | clingo.Symbol | GroundAtom | Iterable[str | clingo.Symbol | GroundAtom],
             sort: bool = True,
     ) -> "Model":
         res = Model.of_elements(*args, sort=sort)
@@ -197,7 +198,7 @@ class Model:
 
         return '\n'.join(build(element) for element in self)
 
-    def drop(self, predicate: Optional[Predicate] = None, numbers: bool = False, strings: bool = False) -> "Model":
+    def drop(self, predicate: Predicate | None = None, numbers: bool = False, strings: bool = False) -> "Model":
         def when(element):
             if type(element) is GroundAtom:
                 return predicate is None or not predicate.match(element.predicate)

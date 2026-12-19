@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from dumbo_asp.primitives.programs import SymbolicProgram
@@ -189,7 +191,6 @@ __end__.
     '__template__("@test/t"). __end_example__. __end__.',
     '__template__("@test/t"). __example__("named"). __end_example__. __end__.',
     '__template__("@test/t"). __example__. __end_example__. __example__. __end_example__. __end__.',
-    '__test__("outside"). __end_test__.',
     '__example__. __end_example__.',
 ])
 def test_malformed_test_blocks_are_rejected(source):
@@ -209,3 +210,54 @@ def test_unnamed_test_blocks():
 
 def test_describe_shows_test_blocks():
     assert "Test 'gaps and order':" in Template.describe("@dumbo/runs in line")
+
+
+USER_PROGRAM = (Path(__file__).parent / "user_templates.asp").read_text()
+
+
+def test_test_program_runs_templates_and_program_tests():
+    outcomes = Template.test_program(SymbolicProgram.parse(USER_PROGRAM))
+    assert [(outcome.template, outcome.test, outcome.passed) for outcome in outcomes] == [
+        ("@my/double", "example", True),
+        ("@my/quadruple", "example", True),  # applies @my/double, defined in the same program
+        ("@my/quadruple", "wrong on purpose", False),
+        ("", "sizes are quadrupled", True),
+        ("", "#2", True),
+    ]
+    assert "expected q(5).\nfound    q(4)." in outcomes[2].failure
+    assert str(outcomes[0]) == "PASS @my/double, example"
+    assert str(outcomes[2]).startswith("FAIL @my/quadruple, wrong on purpose: ")
+
+
+def test_test_program_reports_lint_and_errors():
+    outcomes = Template.test_program(SymbolicProgram.parse("""
+__template__("@my/undocumented").
+    __example__.
+        __apply_template__("@my/undocumented").
+        __expect__(sat).
+    __end_example__.
+    __test__("broken").
+        __apply_template__("@my/unknown").
+        __expect__(sat).
+    __end_test__.
+    a.
+__end__.
+    """))
+    failures = [(outcome.test, outcome.failure) for outcome in outcomes if not outcome.passed]
+    assert ("lint", "missing __doc__") in failures
+    assert any(test == "broken" and "Unknown template: @my/unknown" in failure for test, failure in failures)
+    assert all(outcome.test != "lint" for outcome in Template.test_program(SymbolicProgram.parse("""
+__template__("@my/undocumented"). __example__. __end_example__. a. __end__.
+    """), lint=False))
+
+
+def test_program_test_blocks_are_not_part_of_the_expansion():
+    program = Template.expand_program(SymbolicProgram.parse(USER_PROGRAM), prefix="p")
+    assert "__expect" not in str(program) and "size(c,5)" not in str(program)
+    assert "size(a,1)." in str(program)
+
+
+def test_program_test_failure_names_the_test():
+    outcomes = Template.test_program(SymbolicProgram.parse("a. __test__(\"no b\"). __expect_true__(b). __end_test__."))
+    assert not outcomes[0].passed
+    assert outcomes[0].failure.startswith("program, test 'no b': expected b in every answer set")

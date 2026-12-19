@@ -49,12 +49,12 @@ __false :- not pred.
 __static_foo.
     """.strip())
     template = Template(name=Template.Name.parse("main"), program=program)
-    assert str(template.instantiate(pred=Predicate.parse("a"))) == f"""
+    assert str(template.instantiate(pred=Predicate.parse("a"))) == """
 a :- not __false_ebc40a28_de77_494a_a139_000000000002.
 __false_ebc40a28_de77_494a_a139_000000000002 :- not a.
 _static_foo_ebc40a28_de77_494a_a139_000000000001.
     """.strip()
-    assert str(template.instantiate(pred=Predicate.parse("b"))) == f"""
+    assert str(template.instantiate(pred=Predicate.parse("b"))) == """
 b :- not __false_ebc40a28_de77_494a_a139_000000000003.
 __false_ebc40a28_de77_494a_a139_000000000003 :- not b.
 _static_foo_ebc40a28_de77_494a_a139_000000000001.

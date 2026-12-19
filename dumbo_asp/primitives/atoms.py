@@ -3,7 +3,7 @@ import dataclasses
 import functools
 from dataclasses import InitVar
 from functools import cached_property, lru_cache
-from typing import Optional, Final
+from typing import Final
 
 import clingo
 import clingo.ast
@@ -84,7 +84,7 @@ class GroundAtom:
 @dataclasses.dataclass(frozen=True)
 class SymbolicAtom:
     __value: clingo.ast.AST
-    __parsed_string: Optional[str]
+    __parsed_string: str | None
 
     key: InitVar[PrivateKey]
     __key = PrivateKey()

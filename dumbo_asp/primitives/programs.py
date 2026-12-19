@@ -3,7 +3,7 @@ import dataclasses
 from collections import defaultdict
 from dataclasses import InitVar
 from functools import cached_property
-from typing import Optional, Iterable, Dict, List
+from collections.abc import Iterable
 
 import clingo
 import clingo.ast
@@ -24,7 +24,7 @@ from dumbo_asp.utils import typechecked
 @dataclasses.dataclass(frozen=True)
 class SymbolicProgram:
     __rules: tuple[SymbolicRule, ...]
-    __parsed_string: Optional[str]
+    __parsed_string: str | None
 
     key: InitVar[PrivateKey]
     __key = PrivateKey()
@@ -61,8 +61,7 @@ class SymbolicProgram:
         return self.__rules[item]
 
     def __iter__(self):
-        for rule in self.__rules:
-            yield rule
+        yield from self.__rules
 
     @cached_property
     def with_named_anonymous_variables(self) -> "SymbolicProgram":
@@ -115,7 +114,7 @@ class SymbolicProgram:
     def serialize(self, *, base64_encode: bool = True) -> tuple[GroundAtom, ...]:
         return tuple(GroundAtom.parse(atom) for atom in self.serialize_as_strings(base64_encode=base64_encode))
 
-    def serialize_as_strings(self, *, base64_encode: bool = True) -> List[str]:
+    def serialize_as_strings(self, *, base64_encode: bool = True) -> list[str]:
         res = []
         for rule in self:
             res.extend(rule.serialize_as_strings(base64_encode=base64_encode))
@@ -183,7 +182,7 @@ class SymbolicProgram:
         return SymbolicProgram.of(rule.apply_predicate_renaming(**kwargs) for rule in self)
 
     def expand_global_safe_variables(self, *, rule: SymbolicRule, variables: Iterable[str],
-                                     herbrand_base: Optional[Model] = None) -> "SymbolicProgram":
+                                     herbrand_base: Model | None = None) -> "SymbolicProgram":
         rules = []
         for __rule in self.__rules:
             if rule != __rule or not __rule.is_rule:
@@ -197,8 +196,8 @@ class SymbolicProgram:
 
     def expand_global_safe_variables_in_rules(
             self,
-            rules_to_variables: Dict[SymbolicRule, Iterable[str]],
-            herbrand_base: Optional[Model] = None,
+            rules_to_variables: dict[SymbolicRule, Iterable[str]],
+            herbrand_base: Model | None = None,
     ) -> "SymbolicProgram":
         if not rules_to_variables:
             return self
@@ -214,7 +213,7 @@ class SymbolicProgram:
         return SymbolicProgram.of(rules)
 
     def expand_global_and_local_variables(self, *, expand_also_disabled_rules: bool = False,
-                                          herbrand_base: Optional[Model] = None) -> "SymbolicProgram":
+                                          herbrand_base: Model | None = None) -> "SymbolicProgram":
         rules = []
         for rule in self.__rules:
             if rule.is_rule and (not rule.disabled or expand_also_disabled_rules):

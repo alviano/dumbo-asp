@@ -203,3 +203,22 @@ def test_readme_tuple_packing_example():
     program = Template.expand_program(SymbolicProgram.parse(disconnected))
     with pytest.raises(Model.NoModelError):
         Model.of_program(program)
+
+
+def test_readme_quick_start():
+    readme = (Path(__file__).resolve().parents[2] / "README.md").read_text()
+    match = re.search(r"<!-- quick-start:begin -->\n```python\n(.*?)```\n<!-- quick-start:end -->", readme, re.DOTALL)
+    assert match
+    exec(match.group(1), {})
+
+
+def test_readme_program_tests_example():
+    readme = (Path(__file__).resolve().parents[2] / "README.md").read_text()
+    match = re.search(r"of it \(its rules and templates\); they are dropped when the program is expanded\. For "
+                      r"example:\n\n```\n(.*?)```", readme, re.DOTALL)
+    assert match
+    templates = (Path(__file__).parent / "user_templates.asp").read_text().split("% the program")[0]
+    outcomes = Template.test_program(SymbolicProgram.parse(templates + match.group(1)), lint=False)
+    program_outcomes = [outcome for outcome in outcomes if not outcome.template]
+    assert [(outcome.test, outcome.passed) for outcome in program_outcomes] == [
+        ("sizes are quadrupled", True), ("with more items", True)]

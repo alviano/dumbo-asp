@@ -2,7 +2,7 @@ import copy
 import dataclasses
 from dataclasses import InitVar
 from functools import cached_property
-from typing import Optional, Final
+from typing import Final
 
 import clingo
 import clingo.ast
@@ -18,7 +18,7 @@ from dumbo_asp.utils import typechecked
 @dataclasses.dataclass(frozen=True)
 class SymbolicTerm:
     __value: clingo.ast.AST
-    __parsed_string: Optional[str]
+    __parsed_string: str | None
 
     key: InitVar[PrivateKey]
     __key = PrivateKey()

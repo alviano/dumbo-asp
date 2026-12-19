@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.8.0 (2026-12-19)
+
+### Added
+
+- **Command line** `dumbo-asp` (also `python -m dumbo_asp`): `test` runs the examples, tests and lint of the
+  templates in the given files, and their test blocks outside templates (exit code 1 on failures); `expand`,
+  `search` and `describe`.
+- `Template.test_program(program, lint=True)` runs all the tests of a program and returns a `Template.TestOutcome`
+  per test (`passed`, `failure`), instead of stopping at the first failure. The tests of a template can apply the
+  other templates of the program.
+- `__test__` blocks outside templates test the program itself, together with the rest of it; they are dropped by
+  the expansion.
+- `Template.run_test_program(text, prefix=...)`, and a `prefix` argument for `run_test` and `run_tests`.
+- `dumbo_asp.__version__`, a `py.typed` marker, and more classifiers.
+- README: quick start, command line, testing your own templates and programs, and an overview of programs, models
+  and queries (the examples are tested).
+
+### Changed
+
+- `typeguard` is a declared dependency (it was only installed through `dumbo-utils`).
+- `dumbo_asp/primitives/templates.py` is split into `template_testing.py`, `template_catalogue.py`,
+  `template_cache.py` and `core_template_families.py`; `Template` keeps the same API (the classes `TestCase`,
+  `TestFailure` and `CatalogueEntry` are defined in the new modules, and `Template.TestCase` and the others still
+  name them).
+- Lint with ruff (pyflakes, bugbear and pyupgrade rules), in CI too. CI also checks that the PyCharm bundle is built
+  from the grammar, and installs clingo and wasp so that the tests of minimal unsatisfiable subsets run.
+
 ## 0.7.0 (2026-12-19)
 
 ### Added
