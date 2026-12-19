@@ -428,8 +428,11 @@ __template__("@dumbo/acyclic graph").
     __test__("before(a,b). before(b,c). before(a,c).", "SAT").
     __test__("before(a,b). before(b,c). before(c,a).", "UNSAT").
 
-    __apply_template__("@dumbo/transitive closure", (relation, link), (closure, __path)).
-    :- __path(X,X).
+    % a node is ordered if all its successors are: nodes on (or leading to) a cycle are never ordered
+    __node(X) :- link(X,_).
+    __node(Y) :- link(_,Y).
+    __ordered(X) :- __node(X), __ordered(Y) : link(X,Y).
+    :- __node(X), not __ordered(X).
 __end__.
 
 __template__("@dumbo/topological levels").
@@ -628,4 +631,127 @@ __template__("@dumbo/subgraph isomorphism").
     __apply_template__("@dumbo/guess one-to-one assignment", (left, pattern_node), (right, node), (allowed, __pair), (assign, map)).
     :- pattern_link(X,Y), map(X,X'), map(Y,Y'), not link(X',Y').
     :- induced, map(X,X'), map(Y,Y'), X != Y, link(X',Y'), not pattern_link(X,Y).
+__end__.
+
+__template__("@dumbo/degree-constrained subgraph").
+    __doc__(
+        "Guess a set of edges (`subgraph(X,Y)` with X < Y) of the undirected graph `link/2` such that every node with `degree_bounds(Node,Min,Max)` is the endpoint of Min to Max chosen edges.",
+        "Nodes without bounds are not constrained. Typical uses: b-matchings (bounds 0..b), 2-factors (2..2), selecting exactly half of the edges of each node."
+    ).
+    __topic__("graphs").
+    __input__("link", 2, "edges, in either or both directions").
+    __input__("degree_bounds", 3, "(Node,Min,Max)").
+    __output__("subgraph", 2, "(X,Y) with X < Y for each chosen edge").
+    __example__("__apply_template__(\"@dumbo/degree-constrained subgraph\", (link, road), (degree_bounds, lanes), (subgraph, built)).").
+    __test__("road(a,b). road(b,c). road(c,a). lanes(a,2,2). lanes(b,2,2). lanes(c,2,2).", "built(a,b). built(a,c). built(b,c).").
+    __test__("road(a,b). road(b,c). lanes(a,1,1). lanes(b,0,1). lanes(c,1,1).", "UNSAT").
+
+    __apply_template__("@dumbo/undirected edges", (edge, __edge)).
+    {subgraph(X,Y) : __edge(X,Y)}.
+    __degree(N,D) :- degree_bounds(N,_,_), D = #count{Y : subgraph(N,Y); Y : subgraph(Y,N)}.
+    :- __degree(N,D), degree_bounds(N,Min,_), D < Min.
+    :- __degree(N,D), degree_bounds(N,_,Max), D > Max.
+__end__.
+
+__template__("@dumbo/connected per group").
+    __doc__(
+        "Require the nodes of each group (`in_group(Node,Group)`) to be connected using the links (`link/2`, in either direction) between nodes of the same group.",
+        "Groups can be guessed. Typical uses: connected colour classes, districts, Fillomino-like regions (with grid cells as `(R,C)` nodes)."
+    ).
+    __topic__("graphs").
+    __input__("in_group", 2, "(Node,Group)").
+    __input__("link", 2, "edges, in either or both directions").
+    __example__("__apply_template__(\"@dumbo/connected per group\", (in_group, district), (link, border)).").
+    __test__("district(a,1). district(b,1). district(c,2). border(a,b). border(b,c).", "SAT").
+    __test__("district(a,1). district(b,2). district(c,1). border(a,b). border(b,c).", "UNSAT").
+
+    __apply_template__("@dumbo/symmetric closure", (relation, link), (closure, __link)).
+    __group(G) :- in_group(_,G).
+    __reach(G,X) :- __group(G), X = #min{Y : in_group(Y,G)}.
+    __reach(G,Y) :- __reach(G,X), __link(X,Y), in_group(Y,G).
+    :- in_group(X,G), not __reach(G,X).
+__end__.
+
+__template__("@dumbo/routing tree to targets").
+    __doc__(
+        "Guess links (`route/2`) forming a tree that reaches every node in `target/1` from the node(s) in `root/1`, following directed links `link/2`: every routed node other than a root has exactly one incoming route.",
+        "The tree is not required to be minimal: combine with `@dumbo/minimize selected` (e.g. on the routed links) for a minimum Steiner arborescence. For undirected graphs, give links in both directions."
+    ).
+    __topic__("graphs").
+    __input__("link", 2, "directed edges").
+    __input__("root", 1, "the source(s)").
+    __input__("target", 1, "the nodes to reach").
+    __output__("route", 2, "the guessed links").
+    __example__("__apply_template__(\"@dumbo/routing tree to targets\", (link, wire), (root, sender), (target, receiver), (route, used)).").
+    __test__("wire(s,a). wire(a,b). wire(a,c). wire(s,c). sender(s). receiver(b). receiver(c). :- used(s,c).", "used(s,a). used(a,b). used(a,c).").
+    __test__("wire(s,a). wire(b,a). sender(s). receiver(b).", "UNSAT").
+
+    __needs(Y) :- target(Y), not root(Y).
+    __needs(X) :- route(X,_), not root(X).
+    {route(X,Y) : link(X,Y)} = 1 :- __needs(Y).
+    __apply_template__("@dumbo/reachable nodes", (start, root), (link, route), (reach, __reach)).
+    :- __needs(X), not __reach(X).
+__end__.
+
+__template__("@dumbo/reachable nodes per scenario").
+    __doc__(
+        "Compute, for every scenario, the nodes reached (`reach(Scenario,Node)`) from its start nodes (`start(Scenario,Node)`) following `link/2` without entering the nodes blocked in that scenario (`blocked(Scenario,Node)`).",
+        "Typical uses: what is still served when a component fails, reachability for each agent or commodity."
+    ).
+    __topic__("graphs").
+    __input__("start", 2, "(Scenario,Node)").
+    __input__("link", 2, "directed edges").
+    __input__("blocked", 2, "(Scenario,Node) that cannot be entered").
+    __output__("reach", 2, "(Scenario,Node)").
+    __example__("__apply_template__(\"@dumbo/reachable nodes per scenario\", (start, source), (link, pipe), (blocked, broken), (reach, served)).").
+    __test__("source(s1,t). source(s2,t). pipe(t,a). pipe(a,b). broken(s1,a).", "served(s1,t). served(s2,t). served(s2,a). served(s2,b).").
+
+    reach(S,X) :- start(S,X), not blocked(S,X).
+    reach(S,Y) :- reach(S,X), link(X,Y), not blocked(S,Y).
+__end__.
+
+__template__("@dumbo/edge crossings between layers").
+    __doc__(
+        "Compute the crossings (`crossing(X1,Y1,X2,Y2)`) of the links `link/2` drawn between layers (`in_layer(Node,Layer)`) when nodes are placed at `position(Node,P)` in their layer: two links between the same two layers cross if their endpoints are in opposite orders.",
+        "Each crossing is reported once, with X1 before X2. Typical use: layered graph drawing, minimizing crossings with `@dumbo/minimize selected` and positions from `@dumbo/guess permutation per group`."
+    ).
+    __topic__("graphs").
+    __input__("link", 2, "(X,Y) links between nodes of two layers").
+    __input__("in_layer", 2, "(Node,Layer)").
+    __input__("position", 2, "(Node,Position in its layer)").
+    __output__("crossing", 4, "(X1,Y1,X2,Y2) for crossing links X1-Y1 and X2-Y2").
+    __example__("__apply_template__(\"@dumbo/edge crossings between layers\", (link, edge), (in_layer, layer), (position, pos), (crossing, cross)).").
+    __test__("edge(a,x). edge(b,y). layer(a,1). layer(b,1). layer(x,2). layer(y,2). pos(a,1). pos(b,2). pos(x,2). pos(y,1).", "cross(a,x,b,y).").
+    __test__("edge(a,x). edge(b,y). layer(a,1). layer(b,1). layer(x,2). layer(y,2). pos(a,1). pos(b,2). pos(x,1). pos(y,2).", "").
+
+    % one comparison per pair of nodes in the same layer, one rule per pair of links
+    __endpoint(X) :- link(X,_).
+    __endpoint(Y) :- link(_,Y).
+    __before(X,Y) :- __endpoint(X), __endpoint(Y), in_layer(X,L), in_layer(Y,L), position(X,P), position(Y,Q), P < Q.
+    crossing(X1,Y1,X2,Y2) :- link(X1,Y1), link(X2,Y2), __before(X1,X2), __before(Y2,Y1).
+__end__.
+
+__template__("@dumbo/stable matching").
+    __doc__(
+        "Guess a stable matching (`match(Left,Right)`) between the elements ranked in `left_pref(Left,Right,Score)` and `right_pref(Right,Left,Score)` (higher score = more preferred; pairs must be ranked by both sides).",
+        "Every left element is matched to a distinct right element, and no unmatched pair prefers each other to their partners. With `strong/0` true, a pair also blocks when the right element is indifferent (strong stability)."
+    ).
+    __topic__("graphs").
+    __input__("left_pref", 3, "(Left,Right,Score)").
+    __input__("right_pref", 3, "(Right,Left,Score)").
+    __input__("strong", 0, "optional: require strong stability").
+    __output__("match", 2, "(Left,Right)").
+    __example__("__apply_template__(\"@dumbo/stable matching\", (left_pref, student_likes), (right_pref, school_likes), (match, admitted)).").
+    __test__("student_likes(ann,s1,2). student_likes(ann,s2,1). student_likes(bob,s1,2). student_likes(bob,s2,1). school_likes(s1,ann,1). school_likes(s1,bob,2). school_likes(s2,ann,2). school_likes(s2,bob,1).",
+             "admitted(bob,s1). admitted(ann,s2).").
+    __test__("student_likes(ann,s1,2). student_likes(ann,s2,1). student_likes(bob,s1,2). student_likes(bob,s2,1). school_likes(s1,ann,1). school_likes(s1,bob,1). school_likes(s2,ann,1). school_likes(s2,bob,1). strong.", "UNSAT").
+
+    __left(L) :- left_pref(L,_,_).
+    __right(R) :- right_pref(R,_,_).
+    __acceptable(L,R) :- left_pref(L,R,_), right_pref(R,L,_).
+    __apply_template__("@dumbo/guess one-to-one assignment", (left, __left), (right, __right), (allowed, __acceptable), (assign, match)).
+    __prefers_left(L,R) :- __acceptable(L,R), match(L,R'), left_pref(L,R,S), left_pref(L,R',S'), S > S'.
+    __prefers_right(R,L) :- __acceptable(L,R), match(L',R), right_pref(R,L,S), right_pref(R,L',S'), S > S'.
+    __prefers_right(R,L) :- __acceptable(L,R), match(L',R), L' != L, right_pref(R,L,S), right_pref(R,L',S), strong.
+    :- __prefers_left(L,R), __prefers_right(R,L).
 __end__.

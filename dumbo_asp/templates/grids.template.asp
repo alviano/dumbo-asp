@@ -240,6 +240,22 @@ __template__("@dumbo/connected grid cells").
     __apply_template__("@dumbo/connected undirected graph", (node, __node), (link, __link)).
 __end__.
 
+__template__("@dumbo/grid moves by offsets").
+    __doc__(
+        "Compute the moves (`move(R1,C1,R2,C2)`) between cells of `grid/2` obtained by adding an offset `offset(DR,DC)`.",
+        "Give symmetric offsets for symmetric moves, e.g. the 8 knight moves `offset((1;-1),(2;-2)). offset((2;-2),(1;-1)).`. See also `@dumbo/adjacent grid cells` and `@dumbo/king adjacent grid cells`."
+    ).
+    __topic__("grids").
+    __input__("grid", 2, "(Row,Col) of the cells of the grid").
+    __input__("offset", 2, "(DR,DC) of the allowed moves").
+    __output__("move", 4, "(R1,C1,R2,C2) if (R2,C2) = (R1+DR,C1+DC) for some offset").
+    __example__("__apply_template__(\"@dumbo/grid moves by offsets\", (grid, square), (offset, knight_jump), (move, knight_move)).").
+    __test__("square(1..3,1..3). knight_jump((1;-1),(2;-2)). knight_jump((2;-2),(1;-1)). :- knight_move(1,1,R,C), (R,C) != (2,3), (R,C) != (3,2).", "SAT").
+    __test__("square(1..2,1..2). knight_jump(1,1).", "knight_move(1,1,2,2).").
+
+    move(R,C,R+DR,C+DC) :- grid(R,C), offset(DR,DC), grid(R+DR,C+DC).
+__end__.
+
 __template__("@dumbo/adjacent grid cells").
     __doc__(
         "Compute the orthogonally adjacent cells (`adjacent(R1,C1,R2,C2)`, in both orders) of the grid `grid/2`.",
@@ -251,7 +267,8 @@ __template__("@dumbo/adjacent grid cells").
     __example__("__apply_template__(\"@dumbo/adjacent grid cells\", (grid, cell), (adjacent, next_to)).").
     __test__("cell(1,1). cell(1,2). cell(2,1).", "next_to(1,1,1,2). next_to(1,2,1,1). next_to(1,1,2,1). next_to(2,1,1,1).").
 
-    adjacent(R,C,R+DR,C+DC) :- grid(R,C), grid(R+DR,C+DC), (DR,DC) = ((0,1);(0,-1);(1,0);(-1,0)).
+    __offset(0,1). __offset(0,-1). __offset(1,0). __offset(-1,0).
+    __apply_template__("@dumbo/grid moves by offsets", (offset, __offset), (move, adjacent)).
 __end__.
 
 __template__("@dumbo/king adjacent grid cells").
@@ -262,7 +279,8 @@ __template__("@dumbo/king adjacent grid cells").
     __example__("__apply_template__(\"@dumbo/king adjacent grid cells\", (grid, cell), (adjacent, touching)).").
     __test__("cell(1,1). cell(2,2). cell(3,3).", "touching(1,1,2,2). touching(2,2,1,1). touching(2,2,3,3). touching(3,3,2,2).").
 
-    adjacent(R,C,R',C') :- grid(R,C), grid(R',C'), |R-R'| <= 1, |C-C'| <= 1, (R,C) != (R',C').
+    __offset(DR,DC) :- DR = -1..1, DC = -1..1, (DR,DC) != (0,0).
+    __apply_template__("@dumbo/grid moves by offsets", (offset, __offset), (move, adjacent)).
 __end__.
 
 __template__("@dumbo/no adjacent grid cells").
@@ -441,4 +459,48 @@ __template__("@dumbo/polyomino placement").
     {place(S,O,R,C) : __fits(S,O,R,C)} = 1 :- __shape(S).
     covered(R+DR,C+DC,S) :- place(S,O,R,C), __norm(S,O,DR,DC).
     :- grid(R,C), #count{S : covered(R,C,S)} > 1.
+__end__.
+
+__template__("@dumbo/toroidal adjacent grid cells").
+    __doc__(
+        "Compute the orthogonally adjacent cells (`adjacent(R1,C1,R2,C2)`, in both orders) of the rectangular grid `grid/2` seen as a torus: the last row is adjacent to the first, and the last column to the first.",
+        "Rows and columns can be any integers; wrapping uses the smallest and largest ones."
+    ).
+    __topic__("grids").
+    __input__("grid", 2, "(Row,Col) of the cells of a rectangular grid").
+    __output__("adjacent", 4, "(R1,C1,R2,C2) for adjacent cells, with wrap-around").
+    __example__("__apply_template__(\"@dumbo/toroidal adjacent grid cells\", (grid, cell), (adjacent, next_to)).").
+    __test__("cell(1,1..3).",
+             "next_to(1,1,1,2). next_to(1,2,1,1). next_to(1,2,1,3). next_to(1,3,1,2). next_to(1,3,1,1). next_to(1,1,1,3).").
+
+    __apply_template__("@dumbo/collect argument 1 of 2", (input, grid), (output, __row)).
+    __apply_template__("@dumbo/collect argument 2 of 2", (input, grid), (output, __col)).
+    __apply_template__("@dumbo/successor in natural order", (element, __row), (next, __next_row), (first, __first_row), (last, __last_row)).
+    __apply_template__("@dumbo/successor in natural order", (element, __col), (next, __next_col), (first, __first_col), (last, __last_col)).
+    __down(R,R') :- __next_row(R,R').
+    __down(R,R') :- __last_row(R), __first_row(R'), R != R'.
+    __right(C,C') :- __next_col(C,C').
+    __right(C,C') :- __last_col(C), __first_col(C'), C != C'.
+    adjacent(R,C,R',C) :- grid(R,C), __down(R,R'), grid(R',C).
+    adjacent(R,C,R,C') :- grid(R,C), __right(C,C'), grid(R,C').
+    adjacent(R',C',R,C) :- adjacent(R,C,R',C').
+__end__.
+
+__template__("@dumbo/sliding moves in grid").
+    __doc__(
+        "Compute where a piece sliding from each free cell of `grid/2` in each of the 4 directions stops: `slide(R1,C1,DR,DC,R2,C2)`, with (DR,DC) one of (0,1), (0,-1), (1,0), (-1,0), and (R2,C2) the last cell before a cell of `blocker/2` or the border.",
+        "No atom is reported if the piece cannot move in that direction; `blocker/2` can be guessed. Typical uses: ice-sliding puzzles and walls of Ricochet Robots; blockers that change over time (e.g. other robots) are not handled by a single application."
+    ).
+    __topic__("grids").
+    __input__("grid", 2, "(Row,Col) of the cells of the grid").
+    __input__("blocker", 2, "(Row,Col) of the cells that stop a slide").
+    __output__("slide", 6, "(R1,C1,DR,DC,R2,C2)").
+    __example__("__apply_template__(\"@dumbo/sliding moves in grid\", (grid, cell), (blocker, wall), (slide, slides_to)).").
+    __test__("cell(1,1..4). wall(1,4).", "slides_to(1,1,0,1,1,3). slides_to(1,2,0,1,1,3). slides_to(1,2,0,-1,1,1). slides_to(1,3,0,-1,1,1).").
+
+    __apply_template__("@dumbo/line of sight in grid", (visible, __visible)).
+    __direction(0,1). __direction(0,-1). __direction(1,0). __direction(-1,0).
+    __towards(R,C,0,DC,R,C') :- __visible(R,C,R,C'), __direction(0,DC), (C'-C)*DC > 0.
+    __towards(R,C,DR,0,R',C) :- __visible(R,C,R',C), __direction(DR,0), (R'-R)*DR > 0.
+    slide(R,C,DR,DC,R',C') :- __towards(R,C,DR,DC,R',C'), not __towards(R,C,DR,DC,R'+DR,C'+DC).
 __end__.

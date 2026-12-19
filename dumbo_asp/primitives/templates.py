@@ -142,7 +142,7 @@ class Template:
             return ', '.join(res) if res else "-"
 
     TOPICS = ("graphs", "closures", "sets and counting", "grids", "Latin squares", "ordering", "scheduling", "planning",
-              "optimization", "symmetry breaking", "utilities", "debugging")
+              "optimization", "symmetry breaking", "logic and constraints", "utilities", "debugging")
 
     name: "Template.Name"
     program: SymbolicProgram
@@ -157,13 +157,14 @@ class Template:
         "dumbo",
         "binary_relations",
         "sets",
+        "ordering",
         "graphs",
         "grids",
-        "ordering",
         "scheduling",
         "planning",
         "optimization",
         "symmetry_breaking",
+        "constraints",
     ]]
     __METADATA_PREDICATES = ("__topic__", "__input__", "__output__", "__example__", "__test__")
     APPLICATION_TERM_PREFIX = "__application_"

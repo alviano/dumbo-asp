@@ -417,3 +417,19 @@ __template__("@dumbo/sum per group equals target").
 
     :- target(G,S), #sum{V,E : in_group(E,G), assign(E,V)} != S.
 __end__.
+
+__template__("@dumbo/all equal per group").
+    __doc__(
+        "Require the elements of each group (`in_group/2`) to have the same value (`assign(Element,Value)`).",
+        "Typical uses: all border elements of an area share a colour, all tasks of a batch on the same machine. See `@dumbo/all different per group` for the opposite."
+    ).
+    __topic__("sets and counting").
+    __input__("in_group", 2, "Element belongs to Group").
+    __input__("assign", 2, "(Element,Value)").
+    __example__("__apply_template__(\"@dumbo/all equal per group\", (in_group, in_batch), (assign, machine)).").
+    __test__("in_batch(j1,b). in_batch(j2,b). machine(j1,m1). machine(j2,m1).", "SAT").
+    __test__("in_batch(j1,b). in_batch(j2,b). machine(j1,m1). machine(j2,m2).", "UNSAT").
+
+    __value(G,V) :- in_group(E,G), assign(E,V).
+    :- __value(G,V1), __value(G,V2), V1 < V2.
+__end__.

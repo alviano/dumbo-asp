@@ -99,6 +99,27 @@ __template__("@dumbo/default value").
     output(X) :- default(X), not __given.
 __end__.
 
+__template__("@dumbo/order-encoded integer guess").
+    __doc__(
+        "Guess an integer `value(X,V)` in Min..Max for every variable with `range(X,Min,Max)`, using the order encoding: `geq(X,V)` holds iff the value of X is at least V.",
+        "Comparisons become single atoms (`geq(X,V)`, `not geq(X,V+1)`), which usually grounds and propagates better than comparing values: e.g. `:- geq(X,5), not geq(Y,3).`.",
+        "Typical uses: start times, positions in an order, unit numbers."
+    ).
+    __topic__("utilities").
+    __input__("range", 3, "(Variable,Min,Max)").
+    __output__("geq", 2, "(Variable,V) if the value of Variable is at least V, for V in Min..Max").
+    __output__("value", 2, "(Variable,Value)").
+    __example__("__apply_template__(\"@dumbo/order-encoded integer guess\", (range, start_range), (geq, starts_from), (value, start)).").
+    __test__("start_range(a,1,3). :- starts_from(a,3). :- not starts_from(a,2).", "start(a,2). starts_from(a,1). starts_from(a,2).").
+    __test__("start_range(a,1,3). :- not start(a,3).", "start(a,3). starts_from(a,1). starts_from(a,2). starts_from(a,3).").
+    __test__("start_range(a,4,4).", "start(a,4). starts_from(a,4).").
+
+    geq(X,Min) :- range(X,Min,Max), Min <= Max.
+    {geq(X,V)} :- range(X,Min,Max), V = Min+1..Max.
+    :- geq(X,V), range(X,Min,_), V > Min, not geq(X,V-1).
+    value(X,V) :- geq(X,V), not geq(X,V+1).
+__end__.
+
 %*
 *** TEMPLATES PRODUCED PROGRAMMATICALLY : BEGIN ***
 

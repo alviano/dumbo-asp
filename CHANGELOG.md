@@ -4,6 +4,30 @@
 
 ### Added
 
+- 23 core templates, extracted from the encodings of the ASP Competition 2015 and 2017 benchmarks:
+  - **graphs:** `degree-constrained subgraph`, `connected per group`, `routing tree to targets`,
+    `reachable nodes per scenario`, `edge crossings between layers`, `stable matching` (optionally strong).
+  - **grids:** `grid moves by offsets`, `toroidal adjacent grid cells`, `sliding moves in grid`.
+  - **ordering:** `successor in natural order per group`, `guess increasing mapping`, `guess permutation per group`.
+  - **sets and counting:** `all equal per group`.
+  - **optimization:** `minimize chosen option cost` (incremental costs along sorted options).
+  - **planning:** `actions without gaps`.
+  - **logic and constraints** (new topic): `satisfy clauses` (SAT and weighted MaxSAT), `qualitative constraint network`
+    (Allen's interval algebra, RCC8, point algebra, given their composition table).
+  - **utilities:** `order-encoded integer guess`.
+
+### Changed
+
+- `@dumbo/acyclic graph` uses a linear well-founded check instead of the transitive closure: same models, far fewer
+  ground rules (about 7 times fewer on 40 nodes with all links guessed).
+- `@dumbo/adjacent grid cells` and `@dumbo/king adjacent grid cells` are built on `@dumbo/grid moves by offsets`.
+- Core template files are loaded with `ordering` before `graphs` and `grids`, so that grid and graph templates can
+  apply ordering templates.
+
+## 0.5.1 (2026-12-17)
+
+### Added
+
 - 95 core templates, plus the `key on first argument (arity N)` family (N = 2..9), all with metadata and tests:
   - **graphs:** `undirected edges`, `path positions`, `guess connected subset`, `subgraph isomorphism`,
     `guess path between two nodes`, `eulerian path`, `articulation points`, `bridges`,

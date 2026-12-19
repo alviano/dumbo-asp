@@ -101,3 +101,22 @@ __template__("@dumbo/fluent never holds").
 
     :- never(F), holds(F,T), time(T).
 __end__.
+
+__template__("@dumbo/actions without gaps").
+    __doc__(
+        "Guess at most one action (`occurs(Action,T)`) among `action/1` for every time step T > 0 in `time/1`, with no idle step before an action: plans of any length up to the horizon, padded with idle steps at the end.",
+        "See `@dumbo/one action per step` for exactly one action per step."
+    ).
+    __topic__("planning").
+    __input__("time", 1, "the time steps, starting from 0").
+    __input__("action", 1, "the actions").
+    __output__("occurs", 2, "(Action,T)").
+    __example__("__apply_template__(\"@dumbo/actions without gaps\", (time, step), (action, move), (occurs, do)).").
+    __test__("step(0..2). move(left). :- not do(left,2). :- do(left,1).", "UNSAT").
+    __test__("step(0..2). move(left). do(left,1). :- do(left,2).", "do(left,1).").
+    __test__("step(0..2). move(left). :- do(_,_).", "SAT").
+
+    {occurs(A,T) : action(A)} <= 1 :- time(T), T > 0.
+    __busy(T) :- occurs(_,T).
+    :- __busy(T), T > 1, time(T-1), not __busy(T-1).
+__end__.

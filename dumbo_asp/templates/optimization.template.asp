@@ -98,3 +98,29 @@ __template__("@dumbo/soft exactly k per group").
     __count(G,N) :- quota(G,_), N = #count{E : in_group(E,G), selected(E)}.
     :~ quota(G,K), __count(G,N), __level(L). [|N-K|@L,G]
 __end__.
+
+__template__("@dumbo/minimize chosen option cost").
+    __doc__(
+        "Choose exactly one option (`chosen(Group,Option)`) for every group with options (`option(Group,Option,Cost)`), minimizing the sum of the costs of the chosen options.",
+        "Costs are paid incrementally along the sorted costs of each group (the smallest cost, plus one difference per more expensive cost reached), which usually helps the solver more than one weight per option. The cost is paid at priority `level/1` (default 0).",
+        "Typical uses: choosing parent sets or configurations with scores, as in structure learning."
+    ).
+    __topic__("optimization").
+    __input__("option", 3, "(Group,Option,Cost), integer costs").
+    __input__("level", 1, "optional priority of the cost (default 0)").
+    __output__("chosen", 2, "(Group,Option)").
+    __example__("__apply_template__(\"@dumbo/minimize chosen option cost\", (option, plan_for), (chosen, adopted)).").
+    __test__("plan_for(a,p1,5). plan_for(a,p2,3). plan_for(a,p3,9). plan_for(b,q1,2).", "adopted(a,p2). adopted(b,q1).").
+    __test__("plan_for(a,p1,5). plan_for(a,p2,3). plan_for(a,p3,9). plan_for(b,q1,4). plan_for(b,q2,1). :- adopted(a,p2).", "adopted(a,p1). adopted(b,q2).").
+
+    __zero(0).
+    __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
+    __group(G) :- option(G,_,_).
+    {chosen(G,O) : option(G,O,_)} = 1 :- __group(G).
+    __cost(C,G) :- option(G,_,C).
+    __apply_template__("@dumbo/successor in natural order per group", (in_group, __cost), (next, __next), (first, __cheapest), (last, __dearest)).
+    __reached(G,C) :- chosen(G,O), option(G,O,C).
+    __reached(G,C) :- __reached(G,C'), __next(G,C,C').
+    :~ __cheapest(G,C), __level(L). [C@L,G]
+    :~ __reached(G,C'), __next(G,C,C'), __level(L). [C'-C@L,G,C']
+__end__.

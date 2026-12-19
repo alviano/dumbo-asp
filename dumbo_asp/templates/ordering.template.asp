@@ -81,3 +81,63 @@ __template__("@dumbo/value changes along sequence").
     change(L,P) :- __previous(L,P',P), value(L,P,V), value(L,P',V'), V != V'.
     changes(L,N) :- value(L,_,_), N = #count{P : change(L,P)}.
 __end__.
+
+__template__("@dumbo/successor in natural order per group").
+    __doc__(
+        "Compute, within each group, the successor relation (`next(Group,X,Y)`) of its elements (`in_group(Element,Group)`) according to natural order, together with `first(Group,X)` and `last(Group,X)`.",
+        "See `@dumbo/successor in natural order` for a single set of elements."
+    ).
+    __topic__("ordering").
+    __input__("in_group", 2, "Element belongs to Group").
+    __output__("next", 3, "(Group,X,Y) if Y is the smallest element of Group greater than X").
+    __output__("first", 2, "(Group,Smallest element)").
+    __output__("last", 2, "(Group,Largest element)").
+    __example__("__apply_template__(\"@dumbo/successor in natural order per group\", (in_group, scheduled_on), (next, then), (first, opens), (last, closes)).").
+    __test__("scheduled_on(9,mon). scheduled_on(14,mon). scheduled_on(10,tue).",
+             "then(mon,9,14). opens(mon,9). closes(mon,14). opens(tue,10). closes(tue,10).").
+
+    __group(G) :- in_group(_,G).
+    next(G,X,Y) :- in_group(X,G), Y = #min{Z : in_group(Z,G), Z > X}, in_group(Y,G).
+    first(G,X) :- __group(G), X = #min{Y : in_group(Y,G)}.
+    last(G,X) :- __group(G), X = #max{Y : in_group(Y,G)}.
+__end__.
+
+__template__("@dumbo/guess increasing mapping").
+    __doc__(
+        "Guess an order-preserving injective mapping (`map(S,T)`) of the elements of `source/1` into `target/1`: if S1 < S2 then their images satisfy T1 < T2 (natural order).",
+        "In other words, choose a subsequence of the targets of the same length as the sources. Typical uses: permutation pattern matching, sequence alignment."
+    ).
+    __topic__("ordering").
+    __input__("source", 1, "the elements to map").
+    __input__("target", 1, "the possible images").
+    __output__("map", 2, "(Source,Target)").
+    __example__("__apply_template__(\"@dumbo/guess increasing mapping\", (source, pattern_pos), (target, text_pos), (map, matched_at)).").
+    __test__("pattern_pos(1..2). text_pos(1..2).", "matched_at(1,1). matched_at(2,2).").
+    __test__("pattern_pos(1..3). text_pos(1..2).", "UNSAT").
+
+    % order encoding on the ranks of the targets: linear in sources x targets
+    __apply_template__("@dumbo/rank in natural order", (element, target), (rank, __rank)).
+    __range(S,1,N) :- source(S), N = #count{T : target(T)}.
+    __apply_template__("@dumbo/order-encoded integer guess", (range, __range), (geq, __geq), (value, __value)).
+    map(S,T) :- __value(S,I), __rank(T,I).
+    __apply_template__("@dumbo/successor in natural order", (element, source), (next, __next), (first, __first), (last, __last)).
+    :- __next(S1,S2), __geq(S1,I), not __geq(S2,I+1).
+__end__.
+
+__template__("@dumbo/guess permutation per group").
+    __doc__(
+        "Guess, for each group, a bijection (`position(Element,P)`) between its elements (`in_group(Element,Group)`) and the positions 1..N, where N is the size of the group.",
+        "Every element must belong to one group. Typical uses: orders of nodes within layers, of jobs on each machine. See `@dumbo/guess permutation` for a single set."
+    ).
+    __topic__("ordering").
+    __input__("in_group", 2, "(Element,Group)").
+    __output__("position", 2, "(Element,Position within its group)").
+    __example__("__apply_template__(\"@dumbo/guess permutation per group\", (in_group, in_layer), (position, slot)).").
+    __test__("in_layer(a,1). in_layer(b,1). in_layer(c,2). slot(a,2).", "slot(a,2). slot(b,1). slot(c,1).").
+    __test__("in_layer(a,1). in_layer(b,1). :- slot(a,P), slot(b,P).", "SAT").
+    __test__("in_layer(a,1). in_layer(b,1). :- not slot(a,1). :- not slot(b,1).", "UNSAT").
+
+    __size(G,N) :- in_group(_,G), N = #count{E : in_group(E,G)}.
+    {position(E,P) : P = 1..N} = 1 :- in_group(E,G), __size(G,N).
+    :- __size(G,N), P = 1..N, #count{E : in_group(E,G), position(E,P)} != 1.
+__end__.
