@@ -208,3 +208,112 @@ __template__("@dumbo/actions without gaps").
     __busy(T) :- occurs(_,T).
     :- __busy(T), T > 1, time(T-1), not __busy(T-1).
 __end__.
+
+__template__("@dumbo/action effects").
+    __doc__(
+        "Effects of actions: an action occurring at T (`occurs(Action,T)`) makes the fluents in `adds(Action,Fluent)` true and those in `deletes(Action,Fluent)` false at T. They are given in `initiated/2` and `terminated/2`, ready for `@dumbo/inertia`.",
+        "A fluent both added and deleted at T is added."
+    ).
+    __topic__("planning").
+    __input__("occurs", 2, "(Action,T)").
+    __input__("adds", 2, "(Action,Fluent)").
+    __input__("deletes", 2, "(Action,Fluent)").
+    __output__("initiated", 2, "(Fluent,T): Fluent becomes true at T").
+    __output__("terminated", 2, "(Fluent,T): Fluent becomes false at T").
+
+    __example__.
+        step(0..2). initially(dark).
+        switches_on(press,light). switches_off(press,dark).
+        do(press,2).
+        __apply_template__("@dumbo/action effects", (occurs, do), (adds, switches_on), (deletes, switches_off)).
+        __apply_template__("@dumbo/inertia", (time, step), (init, initially), (holds, state)).
+        __project__(state).
+        __expect_model__(state(dark,0), state(dark,1), state(light,2)).
+    __end_example__.
+
+    __test__("added wins").
+        occurs(a,1). adds(a,f). deletes(a,f).
+        __apply_template__("@dumbo/action effects").
+        __expect_model__(initiated(f,1)).
+    __end_test__.
+
+    initiated(F,T) :- occurs(A,T), adds(A,F).
+    terminated(F,T) :- occurs(A,T), deletes(A,F), not initiated(F,T).
+__end__.
+
+__template__("@dumbo/parallel actions").
+    __doc__(
+        "Guess any set of actions (`occurs(Action,T)`) among `action/1` for every time step T > 0 in `time/1`, where conflicting actions never occur together.",
+        "Two actions conflict if they are in `mutex/2` (in any order), or if one deletes a fluent (`deletes(Action,Fluent)`) that the other adds (`adds/2`) or requires (`precondition/2`)."
+    ).
+    __topic__("planning").
+    __input__("time", 1, "the time steps, starting from 0").
+    __input__("action", 1, "the actions").
+    __input__("mutex", 2, "optional (Action,Action): actions that cannot occur together").
+    __input__("adds", 2, "optional (Action,Fluent)").
+    __input__("deletes", 2, "optional (Action,Fluent)").
+    __input__("precondition", 2, "optional (Action,Fluent)").
+    __output__("occurs", 2, "(Action,T)").
+
+    __example__.
+        step(0..1). robot_action(load). robot_action(drive). robot_action(beep).
+        requires(load,parked). removes(drive,parked).
+        exclusive(beep,drive).
+        __apply_template__("@dumbo/parallel actions", (time, step), (action, robot_action), (mutex, exclusive), (deletes, removes), (precondition, requires), (occurs, do)).
+        __expect_models__(5).
+        __expect_possible__(do(load,1), do(beep,1)).
+    __end_example__.
+
+    __test__("deleting a precondition").
+        time(0..1). action(a). action(b). deletes(a,f). precondition(b,f).
+        __apply_template__("@dumbo/parallel actions").
+        __expect_models__(3).
+    __end_test__.
+
+    {occurs(A,T) : action(A)} :- time(T), T > 0.
+    __conflict(A,B) :- mutex(A,B).
+    __conflict(A,B) :- mutex(B,A).
+    __conflict(A,B) :- deletes(A,F), adds(B,F), A != B.
+    __conflict(A,B) :- deletes(A,F), precondition(B,F), A != B.
+    :- occurs(A,T), occurs(B,T), __conflict(A,B).
+__end__.
+
+__template__("@dumbo/minimize plan length").
+    __doc__(
+        "Minimize the last time step with an action (`occurs(Action,T)`), reported in `plan_length/1` (0 for the empty plan). Actions in `idle/1` (e.g. `noop`) are not counted.",
+        "The cost has priority `level/1` (default 0). Use it with `@dumbo/actions without gaps` or `@dumbo/parallel actions`."
+    ).
+    __topic__("planning").
+    __input__("occurs", 2, "(Action,T)").
+    __input__("idle", 1, "optional actions that are not counted").
+    __input__("level", 1, "optional priority of the cost (default 0)").
+    __output__("plan_length", 1, "the last time step with an action").
+
+    __example__.
+        step(0..3). move(go). move(wait). goal(T) :- do(go,T).
+        __apply_template__("@dumbo/actions without gaps", (time, step), (action, move), (occurs, do)).
+        :- not goal(_).
+        __apply_template__("@dumbo/minimize plan length", (occurs, do), (plan_length, length)).
+        __project__(do, length).
+        __expect_model__(do(go,1), length(1)).
+    __end_example__.
+
+    __test__("idle actions are not counted").
+        occurs(a,1). occurs(noop,3). idle(noop).
+        __apply_template__("@dumbo/minimize plan length").
+        __project__(plan_length).
+        __expect_model__(plan_length(1)).
+    __end_test__.
+
+    __test__("empty plan").
+        time(0..2).
+        __apply_template__("@dumbo/minimize plan length").
+        __expect_model__(plan_length(0)).
+    __end_test__.
+
+    __busy(T) :- occurs(A,T), not idle(A).
+    plan_length(N) :- N = #max{T : __busy(T); 0}.
+    __zero(0).
+    __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
+    :~ plan_length(N), __level(L). [N@L]
+__end__.

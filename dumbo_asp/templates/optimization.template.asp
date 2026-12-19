@@ -197,3 +197,121 @@ __template__("@dumbo/minimize chosen option cost").
     :~ __cheapest(G,C), __level(L). [C@L,G]
     :~ __reached(G,C'), __next(G,C,C'), __level(L). [C'-C@L,G,C']
 __end__.
+
+__template__("@dumbo/knapsack").
+    __doc__(
+        "Select items (`selected/1`) among those with a `weight(Item,W)`, so that their total weight is at most `capacity/1` and their total `value(Item,V)` is maximal.",
+        "Every item needs a value; weights and values are integers. The objective has priority `level/1` (default 0)."
+    ).
+    __topic__("optimization").
+    __input__("weight", 2, "(Item,Weight)").
+    __input__("value", 2, "(Item,Value)").
+    __input__("capacity", 1, "the largest total weight").
+    __input__("level", 1, "optional priority of the objective (default 0)").
+    __output__("selected", 1, "the selected items").
+
+    __example__.
+        kg(tent,5). kg(stove,3). kg(camera,2).
+        worth(tent,10). worth(stove,6). worth(camera,5).
+        max_kg(7).
+        __apply_template__("@dumbo/knapsack", (weight, kg), (value, worth), (capacity, max_kg), (selected, packed)).
+        __expect_model__(packed(tent), packed(camera)).
+    __end_example__.
+
+    __test__("ties").
+        weight(a,4). weight(b,4). weight(c,4). value(a,1). value(b,1). value(c,1). capacity(8).
+        __apply_template__("@dumbo/knapsack").
+        __expect_models__(3).
+        __expect_cost__(-2).
+    __end_test__.
+
+    __test__("nothing fits").
+        weight(a,4). value(a,9). capacity(3).
+        __apply_template__("@dumbo/knapsack").
+        __project__(selected).
+        __expect_model__.
+    __end_test__.
+
+    {selected(I) : weight(I,_)}.
+    __in_knapsack(I,knapsack) :- selected(I).
+    __capacity(knapsack,C) :- capacity(C).
+    __apply_template__("@dumbo/capacity per group", (capacity, __capacity), (in_group, __in_knapsack)).
+    __apply_template__("@dumbo/maximize selected", (weight, value)).
+__end__.
+
+__template__("@dumbo/bin packing").
+    __doc__(
+        "Assign every item with a `size(Item,S)` to one of the bins in `bin/1` (`packed(Item,Bin)`), so that the sizes in each bin sum to at most `capacity/1`, using as few bins (`used/1`) as possible.",
+        "Bins are numbered by integers and interchangeable: used bins come first, sorted by their smallest item (see `@dumbo/ordered interchangeable groups`). The cost has priority `level/1` (default 0)."
+    ).
+    __topic__("optimization").
+    __input__("size", 2, "(Item,Size), integer sizes").
+    __input__("bin", 1, "the bins, numbered by integers").
+    __input__("capacity", 1, "the capacity of every bin").
+    __input__("level", 1, "optional priority of the cost (default 0)").
+    __output__("packed", 2, "(Item,Bin)").
+    __output__("used", 1, "the bins with some item").
+
+    __example__.
+        file(photos,4). file(music,4). file(notes,2).
+        disk(1..3). disk_size(6).
+        __apply_template__("@dumbo/bin packing", (size, file), (bin, disk), (capacity, disk_size), (packed, stored), (used, needed)).
+        __project__(needed).
+        __expect_model__(needed(1), needed(2)).
+    __end_example__.
+
+    __test__("symmetries are broken").
+        size(a,4). size(b,4). size(c,2). bin(1..3). capacity(6).
+        __apply_template__("@dumbo/bin packing").
+        __expect_models__(2).
+        __expect_true__(packed(a,1), packed(b,2)).
+        __expect_cost__(2).
+    __end_test__.
+
+    __test__("an item too large").
+        size(a,7). bin(1..2). capacity(6).
+        __apply_template__("@dumbo/bin packing").
+        __expect__(unsat).
+    __end_test__.
+
+    __item(I) :- size(I,_).
+    __apply_template__("@dumbo/guess total function", (domain, __item), (codomain, bin), (function, packed)).
+    used(B) :- packed(_,B).
+    __capacity(B,C) :- bin(B), capacity(C).
+    __apply_template__("@dumbo/capacity per group", (capacity, __capacity), (in_group, packed), (weight, size)).
+    __apply_template__("@dumbo/ordered interchangeable groups", (group, bin), (in_group, packed)).
+    __apply_template__("@dumbo/minimize selected", (selected, used), (weight, __no_weight)).
+__end__.
+
+__template__("@dumbo/traveling salesperson").
+    __doc__(
+        "Guess a Hamiltonian cycle (`cycle/2`) of minimal total cost in the directed graph given by `node/1` and `link(From,To,Cost)` (one integer cost per link).",
+        "For undirected graphs, give links in both directions. The cost has priority `level/1` (default 0). See `@dumbo/hamiltonian cycle`."
+    ).
+    __topic__("optimization").
+    __input__("node", 1, "the nodes").
+    __input__("link", 3, "(From,To,Cost)").
+    __input__("level", 1, "optional priority of the cost (default 0)").
+    __output__("cycle", 2, "the edges of the tour").
+
+    __example__.
+        city(rome). city(milan). city(naples).
+        road(rome,milan,6). road(milan,naples,8). road(naples,rome,2).
+        road(milan,rome,6). road(naples,milan,9). road(rome,naples,3).
+        __apply_template__("@dumbo/traveling salesperson", (node, city), (link, road), (cycle, tour)).
+        __expect_model__(tour(rome,milan), tour(milan,naples), tour(naples,rome)).
+        __expect_cost__(16).
+    __end_example__.
+
+    __test__("no tour").
+        node(1..3). link(1,2,1). link(2,1,1). link(2,3,1).
+        __apply_template__("@dumbo/traveling salesperson").
+        __expect__(unsat).
+    __end_test__.
+
+    __link(X,Y) :- link(X,Y,_).
+    __apply_template__("@dumbo/hamiltonian cycle", (link, __link)).
+    __on_tour((X,Y)) :- cycle(X,Y).
+    __cost((X,Y),C) :- cycle(X,Y), link(X,Y,C).
+    __apply_template__("@dumbo/minimize selected", (selected, __on_tour), (weight, __cost)).
+__end__.

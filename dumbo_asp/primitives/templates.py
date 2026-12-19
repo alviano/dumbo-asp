@@ -130,8 +130,8 @@ class Template(TemplateTesting, TemplateCatalogue):
         "grids",
         "scheduling",
         "planning",
-        "optimization",
         "symmetry_breaking",
+        "optimization",
         "constraints",
     ]]
     __METADATA_PREDICATES = ("__topic__", "__input__", "__output__", "__example__", "__test__")

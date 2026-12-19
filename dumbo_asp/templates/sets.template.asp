@@ -748,3 +748,64 @@ __template__("@dumbo/all equal per group").
     __value(G,V) :- in_group(E,G), assign(E,V).
     :- __value(G,V1), __value(G,V2), V1 < V2.
 __end__.
+
+__template__("@dumbo/hitting set").
+    __doc__(
+        "Require the elements in `selected/1` to hit every set of `in_set(Element,Set)`: each set has at least one selected element. `selected/1` is usually guessed, possibly minimized (see `@dumbo/minimize selected`).",
+        "It is the dual of `@dumbo/set cover`. Typical uses: a minimal set of tests covering all faults, of guards watching all doors."
+    ).
+    __topic__("sets and counting").
+    __input__("in_set", 2, "(Element,Set)").
+    __input__("selected", 1, "the selected elements").
+
+    __example__.
+        watches(g1,door_a). watches(g1,door_b). watches(g2,door_b). watches(g2,door_c). watches(g3,door_c).
+        {on_duty(G) : watches(G,_)}.
+        __apply_template__("@dumbo/hitting set", (in_set, watches), (selected, on_duty)).
+        __apply_template__("@dumbo/minimize selected", (selected, on_duty)).
+        __expect_cost__(2).
+    __end_example__.
+
+    __test__.
+        in_set(a,s1). in_set(b,s2). selected(a).
+        __apply_template__("@dumbo/hitting set").
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("every set is hit").
+        in_set(a,s1). in_set(b,s1). in_set(b,s2). {selected(a); selected(b)}.
+        __apply_template__("@dumbo/hitting set").
+        __expect_models__(2).
+        __expect_true__(selected(b)).
+    __end_test__.
+
+    __hit(S) :- in_set(E,S), selected(E).
+    :- in_set(_,S), not __hit(S).
+__end__.
+
+__template__("@dumbo/set packing").
+    __doc__(
+        "Require the sets in `selected/1` to be pairwise disjoint: no element (`in_set(Element,Set)`) belongs to two selected sets. `selected/1` is usually guessed, possibly maximized (see `@dumbo/maximize selected`).",
+        "Typical uses: non-overlapping bookings, independent sets of tasks sharing resources."
+    ).
+    __topic__("sets and counting").
+    __input__("in_set", 2, "(Element,Set)").
+    __input__("selected", 1, "the selected sets").
+
+    __example__.
+        uses(projector,talk1). uses(room1,talk1). uses(room1,talk2). uses(projector,talk3). uses(room2,talk3).
+        {scheduled(T) : uses(_,T)}.
+        __apply_template__("@dumbo/set packing", (in_set, uses), (selected, scheduled)).
+        __apply_template__("@dumbo/maximize selected", (selected, scheduled)).
+        __expect_model__(scheduled(talk2), scheduled(talk3)).
+    __end_example__.
+
+    __test__.
+        in_set(a,s1). in_set(a,s2). selected(s1). selected(s2).
+        __apply_template__("@dumbo/set packing").
+        __expect__(unsat).
+    __end_test__.
+
+    __sets_of(S,E) :- in_set(E,S).
+    __apply_template__("@dumbo/at most one per group", (in_group, __sets_of)).
+__end__.

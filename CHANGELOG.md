@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0 (2026-12-19)
+
+### Added
+- Templates `@dumbo/knapsack`, `@dumbo/bin packing` and `@dumbo/traveling salesperson` (optimization),
+  `@dumbo/hitting set` and `@dumbo/set packing` (sets and counting), `@dumbo/action effects`,
+  `@dumbo/parallel actions` and `@dumbo/minimize plan length` (planning).
+
+### Changed
+- Symmetry-breaking templates are loaded before optimization ones, so that the latter can use them.
+
 ## 0.9.1 (2026-12-19)
 
 ### Fixed
