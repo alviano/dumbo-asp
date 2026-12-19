@@ -7,7 +7,6 @@ from typing import Optional
 
 import clingo
 import clingo.ast
-import typeguard
 from clingo.ast import Sign
 from dumbo_utils.primitives import PrivateKey
 from dumbo_utils.validation import validate
@@ -17,6 +16,7 @@ from dumbo_asp.primitives.predicates import Predicate
 from dumbo_asp.primitives.atoms import SymbolicAtom
 from dumbo_asp.primitives.programs import SymbolicProgram
 from dumbo_asp.primitives.terms import SymbolicTerm
+from dumbo_asp.utils import typechecked
 
 
 class ApplicationIds:
@@ -39,7 +39,7 @@ class ApplicationIds:
         return f"{self.prefix}_{self.counter}"
 
 
-@typeguard.typechecked
+@typechecked
 @dataclasses.dataclass(frozen=True)
 class Template:
     @dataclasses.dataclass(frozen=True)

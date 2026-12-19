@@ -7,7 +7,6 @@ from typing import Optional, Iterable, Any, Final, List
 
 import clingo
 import clingo.ast
-import typeguard
 from clingo.ast import ComparisonOperator, Location
 from dumbo_utils.primitives import PrivateKey
 from dumbo_utils.validation import validate
@@ -18,7 +17,7 @@ from dumbo_asp.primitives.models import Model
 from dumbo_asp.primitives.parsers import Parser
 from dumbo_asp.primitives.predicates import Predicate
 from dumbo_asp.primitives.terms import SymbolicTerm
-from dumbo_asp.utils import extract_parsed_string
+from dumbo_asp.utils import extract_parsed_string, typechecked
 
 
 ANONYMOUS_VARIABLE_PREFIX: Final = "AnonVar_2837c0c3_fe3d_4b61_95f8_7c756a83c5dd"
@@ -30,7 +29,7 @@ STATEMENT_TYPES: Final = tuple(ast_type for ast_type in clingo.ast.ASTType if as
 ))
 
 
-@typeguard.typechecked
+@typechecked
 @dataclasses.dataclass(frozen=True)
 class SymbolicRule:
     __value: clingo.ast.AST
@@ -116,7 +115,7 @@ class SymbolicRule:
     def is_constraint(self) -> bool:
         return self.is_normal_rule and self.head_atom == SymbolicAtom.of_false()
 
-    @property
+    @cached_property
     def head_atom(self) -> SymbolicAtom:
         self.__require_rule("head_atom")
         if ("atom" in self.__value.head.keys()) and ("value" in self.__value.head.atom.keys()):

@@ -7,7 +7,6 @@ from typing import Optional, Iterable, Dict, List
 
 import clingo
 import clingo.ast
-import typeguard
 from dumbo_utils.primitives import PrivateKey
 from dumbo_utils.validation import validate
 
@@ -18,9 +17,10 @@ from dumbo_asp.primitives.parsers import Parser
 from dumbo_asp.primitives.predicates import Predicate
 from dumbo_asp.primitives.rules import SymbolicRule
 from dumbo_asp.primitives.terms import SymbolicTerm
+from dumbo_asp.utils import typechecked
 
 
-@typeguard.typechecked
+@typechecked
 @dataclasses.dataclass(frozen=True)
 class SymbolicProgram:
     __rules: tuple[SymbolicRule, ...]

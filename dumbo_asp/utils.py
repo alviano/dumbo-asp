@@ -2,14 +2,25 @@ from uuid import uuid4
 from pathlib import Path
 from typing import Final
 
+import os
+
 import clingo.ast
 import typeguard
+
+
+def typechecked(target):
+    """`typeguard.typechecked` if the environment variable DUMBO_ASP_TYPECHECK is set (e.g. in tests), else no-op.
+
+    Instrumenting classes with typeguard costs seconds at import time, and runtime checks slow down every call.
+    """
+    return typeguard.typechecked(target) if os.environ.get("DUMBO_ASP_TYPECHECK") else target
+
 
 PROJECT_ROOT: Final = Path(__file__).parent.parent
 NEW_LINE_SYMBOL: Final = '⏎'
 
 
-@typeguard.typechecked
+@typechecked
 def extract_parsed_string(string: str, location: clingo.ast.Location) -> str:
     lines = string.split('\n')
     res = []
@@ -22,14 +33,14 @@ def extract_parsed_string(string: str, location: clingo.ast.Location) -> str:
     return '\n'.join(line for line in res)
 
 
-@typeguard.typechecked
+@typechecked
 def insert_in_parsed_string(addendum: str, string: str, line: int, column: int) -> str:
     lines = string.split('\n')
     lines[line - 1] = lines[line - 1][:column - 1] + addendum + lines[line - 1][column - 1:]
     return '\n'.join(lines)
 
 
-@typeguard.typechecked
+@typechecked
 def replace_in_parsed_string(string: str, location: clingo.ast.Location, new_content: str) -> str:
     lines = string.split('\n')
     lines[location.begin.line - 1] = lines[location.begin.line - 1][:location.begin.column - 1] + \
@@ -39,7 +50,7 @@ def replace_in_parsed_string(string: str, location: clingo.ast.Location, new_con
     return '\n'.join(line for line in lines)
 
 
-@typeguard.typechecked
+@typechecked
 def one_line(string: str) -> str:
     return NEW_LINE_SYMBOL.join(string.split('\n'))
 

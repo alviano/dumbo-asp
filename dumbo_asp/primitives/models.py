@@ -5,18 +5,18 @@ from typing import Callable, Optional, Iterable, Union, Final, Any
 
 import clingo
 import clingo.ast
-import typeguard
 from dumbo_utils.primitives import PrivateKey
 from dumbo_utils.validation import validate, ValidationError
 
 from dumbo_asp.primitives.atoms import GroundAtom
 from dumbo_asp.primitives.parsers import Parser
 from dumbo_asp.primitives.predicates import Predicate
+from dumbo_asp.utils import typechecked
 
 COMPUTE_SUBSTITUTION_UUID: Final = "cace95f4_70b9_44e4_ab5d_9ca8063c798b"
 
 
-@typeguard.typechecked
+@typechecked
 @dataclasses.dataclass(frozen=True, order=True)
 class Model:
     value: tuple[GroundAtom | int | str, ...]

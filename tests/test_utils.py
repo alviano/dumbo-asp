@@ -21,3 +21,10 @@ me :- body.
     """.strip()
     location = Location(begin=Position('<string>', line=1, column=5), end=Position('<string>', line=3, column=3))
     assert replace_in_parsed_string(rule, location, "b") == "a | b :- body."
+
+
+def test_type_checks_are_active_in_tests():
+    import typeguard
+    from dumbo_asp.primitives.predicates import Predicate
+    with pytest.raises(typeguard.TypeCheckError):
+        Predicate.parse(123)

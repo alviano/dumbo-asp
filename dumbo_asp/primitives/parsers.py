@@ -4,12 +4,12 @@ from dataclasses import InitVar
 
 import clingo
 import clingo.ast
-import typeguard
 from dumbo_utils.primitives import PrivateKey
 from dumbo_utils.validation import validate
+from dumbo_asp.utils import typechecked
 
 
-@typeguard.typechecked
+@typechecked
 class Parser:
     # not frozen: exceptions must accept attributes set by Python (e.g. by add_note); eq=False keeps them hashable
     @dataclasses.dataclass(eq=False)

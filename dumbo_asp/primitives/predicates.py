@@ -6,15 +6,15 @@ from typing import Optional
 
 import clingo
 import clingo.ast
-import typeguard
 from dumbo_utils.primitives import PrivateKey
 from dumbo_utils.validation import validate
 
 from dumbo_asp.primitives.parsers import Parser
+from dumbo_asp.utils import typechecked
 
 
 @functools.total_ordering
-@typeguard.typechecked
+@typechecked
 @dataclasses.dataclass(frozen=True)
 class Predicate:
     name: str

@@ -6,15 +6,15 @@ from typing import Optional, Final
 
 import clingo
 import clingo.ast
-import typeguard
 from dumbo_utils.primitives import PrivateKey
 from dumbo_utils.validation import validate
 
 from dumbo_asp import utils
 from dumbo_asp.primitives.parsers import Parser
+from dumbo_asp.utils import typechecked
 
 
-@typeguard.typechecked
+@typechecked
 @dataclasses.dataclass(frozen=True)
 class SymbolicTerm:
     __value: clingo.ast.AST
@@ -45,6 +45,11 @@ class SymbolicTerm:
                  help_msg=f"Unexpected sequence of {len(atom.arguments)} terms in {utils.one_line(string)}")
         return SymbolicTerm(atom.arguments[0], utils.extract_parsed_string(rule, atom.arguments[0].location),
                             key=SymbolicTerm.__key)
+
+    @staticmethod
+    def of(value: clingo.ast.AST) -> "SymbolicTerm":
+        """The term of an AST node, as `SymbolicTerm.parse(str(value))` but without parsing the string again."""
+        return SymbolicTerm(value, str(value), key=SymbolicTerm.__key)
 
     @staticmethod
     def of_int(value: int) -> "SymbolicTerm":
@@ -90,7 +95,7 @@ class SymbolicTerm:
 
     @cached_property
     def arguments(self) -> tuple["SymbolicTerm", ...]:
-        return tuple(SymbolicTerm.parse(str(argument)) for argument in self.__value.arguments) \
+        return tuple(SymbolicTerm.of(argument) for argument in self.__value.arguments) \
             if "arguments" in self.__value.keys() else ()
 
     def make_copy_of_value(self) -> clingo.ast.AST:

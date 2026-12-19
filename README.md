@@ -16,6 +16,9 @@ Add to your project with
 $ poetry add dumbo-asp
 ```
 
+Runtime type checks of the API (with [typeguard](https://typeguard.readthedocs.io/)) are off by default, as they slow
+down import and execution; set the environment variable `DUMBO_ASP_TYPECHECK=1` to turn them on (the tests do).
+
 ## Templates
 
 A template is defined by `__template__("name"). ... __end__.` and applied by

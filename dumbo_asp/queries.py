@@ -6,7 +6,6 @@ from typing import Final, Iterable, Sequence, Optional, List
 
 import clingo
 import igraph
-import typeguard
 from clingox.reify import reify_program
 from dumbo_utils.primitives import PositiveIntegerOrUnbounded
 from dumbo_utils.url import compress_object_for_url
@@ -18,9 +17,10 @@ from dumbo_asp.primitives.models import Model
 from dumbo_asp.primitives.programs import SymbolicProgram
 from dumbo_asp.primitives.rules import SymbolicRule
 from dumbo_asp.primitives.terms import SymbolicTerm
+from dumbo_asp.utils import typechecked
 
 
-@typeguard.typechecked
+@typechecked
 def compute_minimal_unsatisfiable_subsets(
         program: SymbolicProgram,
         up_to: PositiveIntegerOrUnbounded = PositiveIntegerOrUnbounded.of(1),
@@ -89,7 +89,7 @@ def compute_minimal_unsatisfiable_subsets(
     return res
 
 
-@typeguard.typechecked
+@typechecked
 def enumerate_models(
         program: SymbolicProgram, *,
         true_atoms: Iterable[GroundAtom] = (),
@@ -116,7 +116,7 @@ def enumerate_models(
     return __collect_models(the_program, [f"{up_to}"])
 
 
-@typeguard.typechecked
+@typechecked
 def enumerate_counter_models(
         program: SymbolicProgram,
         model: Model,
@@ -135,7 +135,7 @@ def enumerate_counter_models(
     return __collect_models(the_program, [f"{up_to}"])
 
 
-@typeguard.typechecked
+@typechecked
 def validate_in_all_models(
         program: SymbolicProgram, *,
         true_atoms: Iterable[GroundAtom] = (),
@@ -162,7 +162,7 @@ def validate_in_all_models(
     check(False, false_atoms)
 
 
-@typeguard.typechecked
+@typechecked
 def validate_in_all_models_of_the_reduct(
         program: SymbolicProgram, *,
         model: Model,
@@ -183,7 +183,7 @@ def validate_in_all_models_of_the_reduct(
                  help_msg=f"Atom {atom} was expected to be true in all models")
 
 
-@typeguard.typechecked
+@typechecked
 def validate_cannot_be_true_in_any_stable_model(
         program: SymbolicProgram,
         atom: GroundAtom,
@@ -209,7 +209,7 @@ def validate_cannot_be_true_in_any_stable_model(
         validate("has counter model", enumerate_counter_models(the_program, model, up_to=1), length=1)
 
 
-@typeguard.typechecked
+@typechecked
 def validate_cannot_be_extended_to_stable_model(
         program: SymbolicProgram,
         *,
@@ -257,7 +257,7 @@ def __collect_models(program: str, options: list[str]) -> tuple[Model, ...]:
     return tuple(res)
 
 
-@typeguard.typechecked
+@typechecked
 def pack_asp_chef_url(recipe: str, the_input: str | Model | Iterable[Model]) -> str:
     if type(the_input) is Model:
         the_input = the_input.as_facts
@@ -269,7 +269,7 @@ def pack_asp_chef_url(recipe: str, the_input: str | Model | Iterable[Model]) -> 
     return url
 
 
-@typeguard.typechecked
+@typechecked
 def pack_xasp_navigator_url(
         graph_model: Model,
         *,
@@ -483,7 +483,7 @@ def __explanation_graph_pus_program(
     return pus_program
 
 
-@typeguard.typechecked
+@typechecked
 def explanation_graph(
         program: SymbolicProgram,
         answer_set: Model,
