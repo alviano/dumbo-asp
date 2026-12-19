@@ -82,7 +82,7 @@ class TemplateTesting:
         rules, expectations, projection = [], [], None
         for rule in SymbolicProgram.parse(program):
             name = rule.head_atom.predicate_name if not rule.disabled and rule.is_normal_rule else ""
-            if not name.startswith("__expect") and name != "__project__":
+            if not (name.startswith("__expect") and name.endswith("__")) and name != "__project__":
                 rules.append(rule)
                 continue
             if name not in cls.EXPECTATIONS and name != "__project__":

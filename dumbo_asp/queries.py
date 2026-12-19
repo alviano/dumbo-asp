@@ -1,3 +1,5 @@
+import copy
+import itertools
 import re
 import subprocess
 import webbrowser
@@ -6,6 +8,7 @@ from pathlib import Path
 from typing import Final
 
 import clingo
+import clingo.ast
 import igraph
 from clingox.reify import reify_program
 from dumbo_utils.primitives import PositiveIntegerOrUnbounded
@@ -20,6 +23,39 @@ from dumbo_asp.primitives.rules import SymbolicRule
 from dumbo_asp.primitives.terms import SymbolicTerm
 from dumbo_asp.utils import typechecked
 
+SHOW_UUID: Final = "e3d1c0b4_5a7f_4c39_9f0e_2b8d6a1f7c53"
+
+
+def __logged_control(arguments: Sequence[str] = ()) -> tuple[clingo.Control, list[str]]:
+    messages: list[str] = []
+    return clingo.Control(list(arguments), logger=lambda _code, message: messages.append(message)), messages
+
+
+def __is_unsatisfiable(program: str) -> bool:
+    control, messages = __logged_control()
+    try:
+        control.add(program)
+        control.ground([("base", [])])
+    except RuntimeError as error:
+        raise ValueError(f"Invalid program: {' '.join(messages).strip() or error}") from error
+    return bool(control.solve().unsatisfiable)
+
+
+def __with_selector(rule: SymbolicRule, selector: str) -> SymbolicRule:
+    if re.fullmatch(r":-\s*\.", str(rule).strip()):  # the empty constraint cannot be extended textually
+        return SymbolicRule.parse(f":- {selector}.")
+    return rule.with_extended_body(SymbolicAtom.parse(selector))
+
+
+def __validate_externals(externals: list[SymbolicRule]) -> None:
+    for statement in externals:
+        statements: list[clingo.ast.AST] = []
+        clingo.ast.parse_string(str(statement), statements.append)
+        external = statements[-1]
+        external_type = str(external.external_type).strip()
+        if external_type not in ("false", "#false"):
+            raise ValueError(f"Only #external directives with the default value (false) are supported: {statement}")
+
 
 @typechecked
 def compute_minimal_unsatisfiable_subsets(
@@ -33,11 +69,18 @@ def compute_minimal_unsatisfiable_subsets(
     """Compute minimal subsets of the rules of the program that are unsatisfiable.
 
     Only rules are selected: #show directives and weak constraints are ignored, and other directives (e.g. #const,
-    #external) are kept in every subset.
+    #external) are kept in every subset (they come first in the returned programs). Atoms of #external directives
+    are false (their default value); #external directives declaring a different value raise `ValueError`.
+    Subsets are minimal: removing any rule gives a satisfiable program (candidates computed by wasp are minimized
+    with clingo, as wasp may return non-minimal subsets of non-monotonic programs). With `over_the_ground_program`,
+    rules are instantiated, and subsets are made of ground instances.
     """
     predicate: Final = "__mus__"
     kept_statements = [statement for statement in program if not statement.is_rule and
                        statement.ast_type.name not in ("ShowSignature", "ShowTerm", "Minimize")]
+    externals = [statement for statement in kept_statements if statement.ast_type.name == "External"]
+    __validate_externals(externals)
+    wasp_statements = [statement for statement in kept_statements if statement.ast_type.name != "External"]
     program = SymbolicProgram.of(rule for rule in program if rule.is_rule)
     if over_the_ground_program:
         rules = [
@@ -45,18 +88,17 @@ def compute_minimal_unsatisfiable_subsets(
         ]
         for index, rule in enumerate(program, start=1):
             terms = ','.join([str(index), *rule.global_safe_variables])
-            rules.append(rule.with_extended_body(SymbolicAtom.parse(f"{predicate}({terms})")))
+            rules.append(__with_selector(rule, f"{predicate}({terms})"))
             variables = '; '.join(f"__constant{predicate}({variable})" for variable in rule.global_safe_variables)
             rules.append(SymbolicRule.parse(f"{{{predicate}({terms})}} :- {variables}."))
-        mus_program = SymbolicProgram.of(rules, kept_statements)
+        mus_program = SymbolicProgram.of(rules, wasp_statements)
     else:
         mus_program = SymbolicProgram.of(
-            *(rule.with_extended_body(SymbolicAtom.parse(f"{predicate}({index})"))
-              for index, rule in enumerate(program, start=1)),
+            *(__with_selector(rule, f"{predicate}({index})") for index, rule in enumerate(program, start=1)),
             SymbolicRule.parse(
                 f"{{{predicate}(1..{len(program)})}}."
             ),
-            kept_statements,
+            wasp_statements,
         )
     # executables are run directly (no shell), so paths are never interpreted
     grounding = subprocess.run(
@@ -65,28 +107,53 @@ def compute_minimal_unsatisfiable_subsets(
         capture_output=True,
     )
     validate("exit code", grounding.returncode, equals=0,
-             help_msg=f"Grounding failed: {grounding.stderr.decode().strip()}")
+             help_msg="{message}", message=f"Grounding failed: {grounding.stderr.decode().strip()}")
     res = subprocess.run(
         [str(wasp), "--silent", f"--mus={predicate}", "-n", str(up_to if up_to.is_int else 0)],
         input=grounding.stdout,
         capture_output=True,
     )
     validate("exit code", res.returncode, equals=0,
-             help_msg=f"Computation failed: {res.stderr.decode().strip()}")
+             help_msg="{message}", message=f"Computation failed: {res.stderr.decode().strip()}")
     lines = res.stdout.decode().split('\n')
     muses = [Model.of_atoms(line.split()[2:]) for line in lines if line]
-    if not over_the_ground_program:
-        return [SymbolicProgram.of(program[atom.arguments[0].number - 1] for atom in mus) for mus in muses]
-    subsets = []
+    candidates: list[list[SymbolicRule]] = []
     for mus in muses:
         rules = []
         for atom in mus:
             rule = program[atom.arguments[0].number - 1]
-            rules.append(rule.apply_variable_substitution(**{
-                variable: SymbolicTerm.parse(str(atom.arguments[index]))
-                for index, variable in enumerate(rule.global_safe_variables, start=1)
-            }))
-        subsets.append(SymbolicProgram.of(rules))
+            if over_the_ground_program:
+                rule = rule.apply_variable_substitution(**{
+                    variable: SymbolicTerm.parse(str(atom.arguments[index]))
+                    for index, variable in enumerate(rule.global_safe_variables, start=1)
+                })
+            rules.append(rule)
+        candidates.append(rules)
+
+    directives = '\n'.join(str(statement) for statement in kept_statements)
+
+    def unsatisfiable(rules: list[SymbolicRule]) -> bool:
+        return __is_unsatisfiable(directives + '\n' + '\n'.join(str(rule) for rule in rules))
+
+    subsets = []
+    seen = set()
+    for rules in candidates:
+        if not unsatisfiable(rules):  # should not happen: wasp subsets are unsatisfiable
+            continue
+        removed = True
+        while removed:  # removing a rule may allow removing a rule that was required before (non-monotonicity)
+            removed = False
+            index = 0
+            while index < len(rules):
+                if unsatisfiable(rules[:index] + rules[index + 1:]):
+                    del rules[index]
+                    removed = True
+                else:
+                    index += 1
+        key = tuple(str(rule) for rule in rules)
+        if key not in seen:
+            seen.add(key)
+            subsets.append(SymbolicProgram.of(kept_statements, rules))
     return subsets
 
 
@@ -99,22 +166,73 @@ def enumerate_models(
         up_to: int = 0,
 ) -> tuple[Model, ...]:
     """
-    Enumerate models of the program that are compatible with the partial assignment.
+    Enumerate models of the program that are compatible with the partial assignment (up to `up_to` of them, all if
+    0). Models are made of the shown elements (atoms, or numbers and strings of #show directives), without
+    duplicates: if the program has #show directives, two models with the same shown elements are reported once.
     Note that the program may be simplified by clingo, so you may want to specify some unknown atoms to prevent
     such simplifications.
     """
     validate("up_to", up_to, min_value=0)
+    false_atoms = tuple(false_atoms)
+
+    # #show directives are replaced by rules, so that all atoms are output (and guessed by META_MODELS)
+    show_predicate: Final = f"__show_{SHOW_UUID}__"
+    show_rules = []
+    show_atoms = True
+    for statement in program:
+        if statement.ast_type.name not in ("ShowSignature", "ShowTerm"):
+            continue
+        statements: list[clingo.ast.AST] = []
+        clingo.ast.parse_string(str(statement), statements.append)
+        show = statements[-1]
+        if show.ast_type == clingo.ast.ASTType.ShowTerm:
+            body = ', '.join(str(literal) for literal in show.body)
+            show_rules.append(f"{show_predicate}({show.term}) :- {body}." if body else f"{show_predicate}({show.term}).")
+            continue
+        show_atoms = False
+        if show.name:
+            atom = ('' if show.positive else '-') + show.name + (
+                '(' + ','.join(f"X{index}" for index in range(show.arity)) + ')' if show.arity else ''
+            )
+            show_rules.append(f"{show_predicate}({atom}) :- {atom}.")
 
     the_program = Model.of_atoms(
         reify_program(
             Model.of_atoms(true_atoms).as_facts +
-            '\n'.join(f":- {atom}." for atom in false_atoms) +
-            Model.of_atoms(unknown_atoms).as_choice_rules +
-            str(program)
+            '\n' + '\n'.join(f":- {atom}." for atom in false_atoms) + '\n' +
+            Model.of_atoms(unknown_atoms).as_choice_rules + '\n' +
+            str(__without_show(program)) + '\n' +
+            '\n'.join(show_rules)
         )
-    ).as_facts + META_MODELS
+    ).as_facts + META_MODELS + f"""
+#show T : output({show_predicate}(T),B), conjunction(B).
+show_term({show_predicate}(T)) :- output({show_predicate}(T),_).
+""" + ("#show T : output(T,B), conjunction(B), not show_term(T)." if show_atoms else "")
 
-    return __collect_models(the_program, [f"{up_to}"])
+    return __collect_models(the_program, [f"{up_to}", "--project"])
+
+
+def __without_show(program: SymbolicProgram) -> SymbolicProgram:
+    """The program without #show directives, so that all atoms are output by clingo."""
+    return SymbolicProgram.of(statement for statement in program
+                              if statement.ast_type.name not in ("ShowSignature", "ShowTerm"))
+
+
+def __model_atoms(model: Model) -> tuple[GroundAtom, ...]:
+    validate("model", model.contains_only_ground_atoms, equals=True, help_msg="{message}",
+             message=f"The model must contain only atoms: {model}")
+    return tuple(atom for atom in model if isinstance(atom, GroundAtom))
+
+
+def __reduct_program(program: SymbolicProgram, model: Model, encoding: str) -> str:
+    atoms = __model_atoms(model)
+    return Model.of_atoms(
+        reify_program(
+            '\n'.join(f"#external {atom}." for atom in atoms) + '\n' +
+            str(__without_show(program))
+        )
+    ).as_facts + META_MODEL_EXTENSION + encoding + \
+        '\n'.join(f"true(L) :- output({atom},B), literal_tuple(B,L), L > 0." for atom in atoms)
 
 
 @typechecked
@@ -125,21 +243,16 @@ def enumerate_counter_models(
         up_to: int = 0,
 ) -> tuple[Model, ...]:
     """
-    Enumerate counter models of `model`: the models of the reduct of the program w.r.t. `model` obtained from a
-    subset of `model` and not containing all atoms of `model` (up to `up_to` of them, all if 0).
-    If `model` is a model of the program, they are the models of the reduct strictly contained in `model`, so `model`
-    is a stable model if and only if there are no counter models. Only shown atoms are reported.
+    Enumerate counter models of `model`: the models of the (Gelfond-Lifschitz) reduct of the program w.r.t. `model`
+    that are proper subsets of `model` (up to `up_to` of them, all if 0). In the reduct, choice rules make their head
+    atoms true in `model` mandatory. If `model` is a model of the program, `model` is a stable model if and only if
+    there are no counter models.
+    #show directives are ignored: all atoms are considered and reported. Raise `ValueError` if `model` contains
+    numbers or strings.
     """
     validate("up_to", up_to, min_value=0)
-
-    the_program = Model.of_atoms(
-        reify_program(
-            '\n'.join(f"#external {atom}." for atom in model) +
-            str(program)
-        )
-    ).as_facts + META_COUNTER_MODELS + '\n'.join(f"true(L) :- output({atom},B), literal_tuple(B,L)." for atom in model)
-
-    return __collect_models(the_program, [f"{up_to}"])
+    the_program = __reduct_program(program, model, META_COUNTER_MODELS)
+    return __collect_models(the_program, [f"{up_to}", "--project"])
 
 
 @typechecked
@@ -153,13 +266,15 @@ def validate_in_all_models(
     Check that `true_atoms` are true and `false_atoms` are false in all models of the program (classical models, not
     only stable models). Raise `ValueError` if some atom has a different value in some model; if the program has no
     models, the check passes. All given atoms, including `unknown_atoms`, are prevented from being simplified by clingo.
+    #show directives are ignored: all atoms are considered.
     """
+    true_atoms, false_atoms, unknown_atoms = tuple(true_atoms), tuple(false_atoms), tuple(unknown_atoms)
     the_program = Model.of_atoms(
         reify_program(
-            Model.of_atoms(true_atoms, false_atoms, unknown_atoms).as_choice_rules +
-            str(program)
+            Model.of_atoms(true_atoms, false_atoms, unknown_atoms).as_choice_rules + '\n' +
+            str(__without_show(program))
         )
-    ).as_facts + META_MODELS
+    ).as_facts + META_MODELS + META_SHOW_ALL
 
     def check(mode: bool, atoms):
         models = __collect_models(the_program, ["--enum-mode=cautious" if mode else "--enum-mode=brave"])
@@ -168,7 +283,7 @@ def validate_in_all_models(
         consequences = set(models[-1])
         for atom in atoms:
             validate(f"{mode} atom", atom in consequences, equals=mode,
-                     help_msg=f"Atom {atom} was expected to be {str(mode).lower()} in all models")
+                     help_msg="{message}", message=f"Atom {atom} was expected to be {str(mode).lower()} in all models")
 
     check(True, true_atoms)
     check(False, false_atoms)
@@ -184,20 +299,18 @@ def validate_in_all_models_of_the_reduct(
     Check that `true_atoms` are true in all minimal models of the reduct of the program w.r.t. `model` that contain
     `model`, i.e., that they are derived from the atoms of `model` by the reduct. Raise `ValueError` if some atom is
     false in some of these models; if there are no such models (e.g. a constraint is violated), the check passes.
+    In the reduct, choice rules make their head atoms true in `model` mandatory. #show directives are ignored: all
+    atoms are considered. Raise `ValueError` if `model` contains numbers or strings.
     """
-    the_program = Model.of_atoms(
-        reify_program(
-            '\n'.join(f"#external {atom}." for atom in model) +
-            str(program)
-        )
-    ).as_facts + META_REDUCT_MODELS + '\n'.join(f"true(L) :- output({atom},B), literal_tuple(B,L)." for atom in model)
+    true_atoms = tuple(true_atoms)
+    the_program = __reduct_program(program, model, META_REDUCT_MODELS)
     models = __collect_models(the_program, ["--enum-mode=cautious"])
     if not models:
         return  # no models: every atom is (vacuously) true in all models
     consequences = set(models[-1])
     for atom in true_atoms:
         validate("True atom", atom in consequences, equals=True,
-                 help_msg=f"Atom {atom} was expected to be true in all models")
+                 help_msg="{message}", message=f"Atom {atom} was expected to be true in all models")
 
 
 @typechecked
@@ -213,8 +326,10 @@ def validate_cannot_be_true_in_any_stable_model(
     atoms (atoms whose predicate name does not start with `local_prefix`). Raise `ValueError` if `atom` is true in
     some of these stable models.
     The check considers the models of the program as simplified by clingo, so atoms that only occur in rule bodies
-    (e.g. inputs of the program) should be given as `unknown_atoms`.
+    (e.g. inputs of the program) should be given as `unknown_atoms`. #show directives are ignored.
     """
+    unknown_atoms = tuple(unknown_atoms)
+    program = __without_show(program)
     false_in_all_models = False
     try:
         validate_in_all_models(program=program, false_atoms=(atom,), unknown_atoms=unknown_atoms)
@@ -228,7 +343,8 @@ def validate_cannot_be_true_in_any_stable_model(
     for model in models:
         the_program = SymbolicProgram.of(
             *program,
-            (SymbolicRule.parse(f"{at}.") for at in model if not at.predicate_name.startswith(local_prefix))
+            (SymbolicRule.parse(f"{at}.") for at in __model_atoms(model)
+             if not at.predicate_name.startswith(local_prefix))
         )
         validate("has counter model", enumerate_counter_models(the_program, model, up_to=1), length=1)
 
@@ -247,8 +363,10 @@ def validate_cannot_be_extended_to_stable_model(
     predicate name does not start with `local_prefix`) has `true_atoms` true and `false_atoms` false. Raise
     `ValueError` if some of these stable models extends the partial assignment.
     As for `validate_cannot_be_true_in_any_stable_model`, atoms that only occur in rule bodies should be given as
-    `unknown_atoms`.
+    `unknown_atoms`. #show directives are ignored.
     """
+    true_atoms, false_atoms, unknown_atoms = tuple(true_atoms), tuple(false_atoms), tuple(unknown_atoms)
+    program = __without_show(program)
     false_in_all_models = False
     try:
         fail = f"__fail_{utils.uuid()}"
@@ -270,22 +388,27 @@ def validate_cannot_be_extended_to_stable_model(
     for model in models:
         the_program = SymbolicProgram.of(
             *program,
-            (SymbolicRule.parse(f"{at}.") for at in model if not at.predicate_name.startswith(local_prefix))
+            (SymbolicRule.parse(f"{at}.") for at in __model_atoms(model)
+             if not at.predicate_name.startswith(local_prefix))
         )
         validate("has counter model", enumerate_counter_models(the_program, model, up_to=1), length=1)
 
 
+def __solve_and_collect_symbols(control: clingo.Control) -> list[Sequence[clingo.Symbol]]:
+    """The shown symbols of the models (no exception must escape from clingo callbacks: process them after solving)."""
+    res: list[Sequence[clingo.Symbol]] = []
+    control.solve(on_model=lambda model: res.append(model.symbols(shown=True)))
+    return res
+
+
 def __collect_models(program: str, options: list[str]) -> tuple[Model, ...]:
-    control = clingo.Control(options)
-    control.add(program)
-    control.ground([("base", [])])
-    res = []
-
-    def collect(model):
-        res.append(Model.of_atoms(model.symbols(shown=True)))
-
-    control.solve(on_model=collect)
-    return tuple(res)
+    control, messages = __logged_control(options)
+    try:
+        control.add(program)
+        control.ground([("base", [])])
+    except RuntimeError as error:
+        raise ValueError(f"Invalid program: {' '.join(messages).strip() or error}") from error
+    return tuple(Model.of_elements(model_symbols) for model_symbols in __solve_and_collect_symbols(control))
 
 
 @typechecked
@@ -450,8 +573,8 @@ def __explanation_graph_pus_program(
                 f":- not {atom} %* assumption *%; __pus__(answer_set,{len(constraints)})." if atom in answer_set_atoms else
                 f":-     {atom} %* assumption *%; __pus__(answer_set,{len(constraints)})."
             ))
-    for atom in query_atoms:
-        query_literals.append(f"not {atom}")
+    for atom in query_atoms:  # query atoms not in the herbrand base (explanation_graph adds them, though)
+        query_literals.append(str(atom) if atom in answer_set_atoms else f"not {atom}")
 
     all_selectors = [GroundAtom.parse(f"__pus__(program,{index})") for index in range(len(program))] + [
         GroundAtom.parse(f"__pus__(answer_set,{index})") for index in range(len(constraints))
@@ -528,6 +651,98 @@ def __explanation_graph_pus_program(
     return pus_program
 
 
+def __ground_term_values(term: clingo.ast.AST) -> list[clingo.Symbol] | None:
+    """The values of a ground term (several for intervals and pools), or None if it is not ground."""
+    text = str(term)
+    try:
+        return [clingo.parse_term(text, logger=lambda _code, _message: None)]
+    except RuntimeError:
+        pass
+    control, _ = __logged_control()
+    try:
+        control.add(f"__eval({text}).")
+        control.ground([("base", [])])
+    except RuntimeError:
+        return None
+    return sorted(atom.symbol.arguments[0] for atom in control.symbolic_atoms.by_signature("__eval", 1))
+
+
+def __rule_literals(rule: clingo.ast.AST) -> list[tuple[str, clingo.ast.AST]]:
+    """The literals over symbolic atoms of the rule, with their kind: `split` (several values give several rules),
+    `element` (several values give several elements of a choice), `single` (several values are not supported)."""
+    def symbolic(literal: clingo.ast.AST) -> bool:
+        return literal.ast_type == clingo.ast.ASTType.Literal and \
+            literal.atom.ast_type == clingo.ast.ASTType.SymbolicAtom
+
+    res = []
+    head = rule.head
+    if symbolic(head):
+        res.append(("split", head))
+    elif head.ast_type == clingo.ast.ASTType.Disjunction:
+        single = len(head.elements) == 1 and len(head.elements[0].condition) == 0
+        for element in head.elements:
+            res.append(("split" if single else "single", element.literal))
+            res.extend(("single", literal) for literal in element.condition if symbolic(literal))
+    elif head.ast_type == clingo.ast.ASTType.Aggregate:
+        for element in head.elements:  # elements of kind `element` are in the order of the elements of the head
+            res.append(("element" if len(element.condition) == 0 else "single", element.literal))
+            res.extend(("single", literal) for literal in element.condition if symbolic(literal))
+    for literal in rule.body:
+        if symbolic(literal):
+            res.append(("split", literal))
+        elif literal.ast_type == clingo.ast.ASTType.ConditionalLiteral:
+            res.extend(("single", lit) for lit in (literal.literal, *literal.condition) if symbolic(lit))
+    return [(kind, literal) for kind, literal in res if symbolic(literal)]
+
+
+def __evaluate_ground_terms(program: SymbolicProgram) -> SymbolicProgram:
+    """The program with ground arithmetic, intervals and pools in atoms evaluated (rules without them are unchanged)."""
+    rules = []
+    for rule in program:
+        statements: list[clingo.ast.AST] = []
+        clingo.ast.parse_string(str(rule), statements.append)
+        ast_rule = statements[-1]
+        if ast_rule.ast_type != clingo.ast.ASTType.Rule:
+            rules.append(rule)
+            continue
+        literals = __rule_literals(ast_rule)
+        values = [__ground_term_values(literal.atom.symbol) for _, literal in literals]
+        if all(value is None or (len(value) == 1 and str(value[0]) == str(literal.atom.symbol))
+               for value, (_, literal) in zip(values, literals, strict=True)):
+            rules.append(rule)
+            continue
+        for value, (kind, _) in zip(values, literals, strict=True):
+            if kind == "single" and value is not None and len(value) != 1:
+                raise ValueError(f"Intervals and pools are not supported in disjunctive heads with several atoms and in "
+                                 f"conditional literals: {rule}")
+        split = [index for index, (kind, _) in enumerate(literals) if kind == "split" and values[index] is not None]
+        for combination in itertools.product(*(values[index] or [] for index in split)):
+            new_rule = copy.deepcopy(ast_rule)
+            new_literals = __rule_literals(new_rule)
+            for index, (_, literal) in enumerate(new_literals):
+                value = values[index]
+                if value is not None and len(value) == 1:
+                    literal.atom.symbol = clingo.ast.SymbolicTerm(literal.location, value[0])
+            for index, symbol in zip(split, combination, strict=True):
+                literal = new_literals[index][1]
+                literal.atom.symbol = clingo.ast.SymbolicTerm(literal.location, symbol)
+            if new_rule.head.ast_type == clingo.ast.ASTType.Aggregate:
+                element_values = [values[index] for index, (kind, _) in enumerate(literals) if kind == "element"]
+                elements = []
+                for element in new_rule.head.elements:
+                    value = element_values.pop(0) if len(element.condition) == 0 else None
+                    if value is None or len(value) == 1:
+                        elements.append(element)
+                        continue
+                    for symbol in value:
+                        new_element = copy.deepcopy(element)
+                        new_element.literal.atom.symbol = clingo.ast.SymbolicTerm(element.location, symbol)
+                        elements.append(new_element)
+                new_rule.head.elements = elements
+            rules.append(SymbolicRule.parse(str(new_rule)))
+    return SymbolicProgram.of(rules)
+
+
 @typechecked
 def explanation_graph(
         program: SymbolicProgram,
@@ -543,6 +758,7 @@ def explanation_graph(
            #show directives and weak constraints are ignored
     :param answer_set: All true atoms from the program (the program must not have #show directives)
     :param herbrand_base: Some atoms of interest in addition to those mentioned in the answer set and in the query
+           (atoms of the answer set and of the query are added to it if missing)
     :param query: The conjunctive query in the form of facts (truth values implicit from the answer set)
     :param collect_pus_program: An optional list that will be extended with four programs:
     [0] the selectors in the program (in the form of facts);
@@ -550,6 +766,10 @@ def explanation_graph(
     [2] the reduced selectors being the preferred 1-PUS;
     [3] the expanded program (at index 0) including the preferred 1-PUS (at index 2).
     :return: a graph encoded by predicates node and link (with labels on nodes and links)
+
+    Ground arithmetic, intervals and pools in atoms are evaluated (an interval or pool gives several rules, or several
+    elements of a choice); `ValueError` is raised for intervals and pools in disjunctive heads with several atoms and
+    in conditional literals, and for aggregates (other than choice rules).
     """
     unsupported = [statement for statement in program if not statement.is_rule and
                    statement.ast_type.name not in ("ShowSignature", "ShowTerm", "Minimize")]
@@ -557,8 +777,23 @@ def explanation_graph(
         raise ValueError(f"Explanation graphs support rules only (#show and weak constraints are ignored); "
                          f"unsupported statement: {unsupported[0]}")
     program = SymbolicProgram.of(rule for rule in program if rule.is_rule)
-    pus_program = __explanation_graph_pus_program(program, answer_set, herbrand_base, query,
+    for rule in program:
+        statements: list[clingo.ast.AST] = []
+        clingo.ast.parse_string(str(rule), statements.append)
+        if any(literal.ast_type == clingo.ast.ASTType.Literal and
+               literal.atom.ast_type in (clingo.ast.ASTType.BodyAggregate, clingo.ast.ASTType.Aggregate)
+               for literal in statements[-1].body) or \
+                statements[-1].head.ast_type in (clingo.ast.ASTType.HeadAggregate,):
+            raise ValueError(f"Explanation graphs do not support aggregates (except choice rules): {rule}")
+    base = list(herbrand_base)
+    known_atoms = set(base)
+    for element in (*answer_set, *query):
+        if isinstance(element, GroundAtom) and element not in known_atoms:
+            known_atoms.add(element)
+            base.append(element)
+    pus_program = __explanation_graph_pus_program(program, answer_set, base, query,
                                                   collect_pus_program=collect_pus_program)
+    pus_program = __evaluate_ground_terms(pus_program)
 
     serialization = '\n'.join(
         [f"{atom}." for atom in pus_program.serialize_as_strings(base64_encode=False)] +
@@ -570,8 +805,8 @@ def explanation_graph(
     terminate = []
     previous_len = 0
 
-    def collect(model):
-        for at in model.symbols(shown=True):
+    def collect(symbols: Sequence[clingo.Symbol]) -> None:
+        for at in symbols:
             atom = GroundAtom(at)
             key: tuple[str | clingo.Symbol, ...]
             if atom.predicate_name in ["assign", "constraint"]:
@@ -596,15 +831,17 @@ def explanation_graph(
             sequence_control.add(f"{atom}.")
         previous_len = len(sequence)
         sequence_control.ground([("base", []), ("derivation_sequence", [])])
-        sequence_control.solve(on_model=collect)
+        # no exception must escape from clingo callbacks: symbols are processed after solving
+        for symbols in __solve_and_collect_symbols(sequence_control):
+            collect(symbols)
         if len(sequence) <= previous_len:
             raise ValueError("The derivation sequence cannot be extended: the explanation graph cannot be computed")
 
     res = []
     pattern = re.compile(r'__pus__\(answer_set,\d+\)\.$')
 
-    def rewrite_links(model):
-        for at in model.symbols(shown=True):
+    def rewrite_links(symbols: Sequence[clingo.Symbol]) -> None:
+        for at in symbols:
             atom = GroundAtom(at)
             if atom.predicate_name == "node":
                 reason = atom.arguments[2]
@@ -618,7 +855,8 @@ def explanation_graph(
     for atom in sequence:
         links_control.add(f"{atom}.")
     links_control.ground([("base", [])])
-    links_control.solve(on_model=rewrite_links)
+    for symbols in __solve_and_collect_symbols(links_control):
+        rewrite_links(symbols)
     return Model.of_elements(res, sort=False)
 
 
@@ -627,7 +865,10 @@ atom( A ) :- atom_tuple(_,A).
 atom(|L|) :-          literal_tuple(_,L).
 atom(|L|) :- weighted_literal_tuple(_,L).
 
-{ hold(A) : atom(A) }.
+% atoms of the program are output, and guessed; the others are auxiliary atoms introduced by clingo, and derived
+% (atoms of #show directives, rewritten as rules by enumerate_models, are derived)
+visible(L) :- output(T,B), literal_tuple(B,L), L > 0, not show_term(T).
+{ hold(A) : atom(A), visible(A) }.
 
 conjunction(B) :- literal_tuple(B),
         hold(L) : literal_tuple(B, L), L > 0;
@@ -642,9 +883,10 @@ body(sum(B,G))  :- rule(_,sum(B,G)),
 { hold(A) : atom_tuple(H,A) } :- rule(choice(H),B), body(B).
 
 #show.
-#show T : output(T,B), conjunction(B).
 
 % avoid warnings
+show_term(0) :- #false.
+output(0,0) :- #false.
 atom_tuple(0,0) :- #false.
 conjunction(0) :- #false.
 literal_tuple(0) :- #false.
@@ -652,72 +894,87 @@ literal_tuple(0,0) :- #false.
 weighted_literal_tuple(0,0) :- #false.
 weighted_literal_tuple(0,0,0) :- #false.
 rule(0,0) :- #false.
+"""
+
+META_SHOW_ALL = """
+#show T : output(T,B), conjunction(B).
+"""
+
+META_MODEL_EXTENSION = """
+atom( A ) :- atom_tuple(_,A).
+atom(|L|) :-          literal_tuple(_,L).
+atom(|L|) :- weighted_literal_tuple(_,L).
+
+% atoms of the program are output; the others are auxiliary atoms introduced by clingo
+visible(L) :- output(_,B), literal_tuple(B,L), L > 0.
+
+% t/1 is the model (true/1, on visible atoms) extended to auxiliary atoms by the rules defining them
+t(A) :- true(A).
+
+conjunction_t(B) :- literal_tuple(B),
+        t(L) : literal_tuple(B, L), L > 0;
+    not t(L) : literal_tuple(B,-L), L > 0.
+
+body_t(normal(B)) :- rule(_,normal(B)), conjunction_t(B).
+body_t(sum(B,G))  :- rule(_,sum(B,G)),
+    #sum { W,L :     t(L), weighted_literal_tuple(B, L,W), L > 0 ;
+           W,L : not t(L), weighted_literal_tuple(B,-L,W), L > 0 } >= G.
+
+auxiliary_head(H) :- atom_tuple(H,A), not visible(A).
+  t(A) : atom_tuple(H,A), not visible(A)   :- rule(disjunction(H),B), body_t(B), auxiliary_head(H);
+                                              not t(A1) : atom_tuple(H,A1), visible(A1).
+{ t(A) : atom_tuple(H,A), not visible(A) } :- rule(     choice(H),B), body_t(B).
+
+% avoid warnings
+atom_tuple(0,0) :- #false.
+literal_tuple(0) :- #false.
+literal_tuple(0,0) :- #false.
+weighted_literal_tuple(0,0) :- #false.
+weighted_literal_tuple(0,0,0) :- #false.
+rule(0,0) :- #false.
+output(0,0) :- #false.
+true(0) :- #false.
 """
 
 META_COUNTER_MODELS = """
-atom( A ) :- atom_tuple(_,A).
-atom(|L|) :-          literal_tuple(_,L).
-atom(|L|) :- weighted_literal_tuple(_,L).
-
-{hold(A)} :- atom(A), true(A).
-:- hold(A) : true(A).
+% h/1 is a proper subset of the model (on visible atoms) that is a model of the reduct
+{ h(A) } :- t(A).
+:- h(A) : true(A).
 
 conjunction(B) :- literal_tuple(B),
-        hold(L) : literal_tuple(B, L), L > 0;
-    not true(L) : literal_tuple(B,-L), L > 0.
+        h(L) : literal_tuple(B, L), L > 0;
+    not t(L) : literal_tuple(B,-L), L > 0.
 
 body(normal(B)) :- rule(_,normal(B)), conjunction(B).
 body(sum(B,G))  :- rule(_,sum(B,G)),
-    #sum { W,L :     hold(L), weighted_literal_tuple(B, L,W), L > 0 ;
-           W,L : not true(L), weighted_literal_tuple(B,-L,W), L > 0 } >= G.
+    #sum { W,L :     h(L), weighted_literal_tuple(B, L,W), L > 0 ;
+           W,L : not t(L), weighted_literal_tuple(B,-L,W), L > 0 } >= G.
 
-  hold(A) : atom_tuple(H,A)   :- rule(disjunction(H),B), body(B).
-{ hold(A) : atom_tuple(H,A) } :- rule(     choice(H),B), body(B).
+:- rule(disjunction(H),B), body(B), not h(A) : atom_tuple(H,A).
+:- rule(     choice(H),B), body(B), atom_tuple(H,A), t(A), not h(A).
 
 #show.
 #show T : output(T,B), conjunction(B).
-
-% avoid warnings
-atom_tuple(0,0) :- #false.
-conjunction(0) :- #false.
-literal_tuple(0) :- #false.
-literal_tuple(0,0) :- #false.
-weighted_literal_tuple(0,0) :- #false.
-weighted_literal_tuple(0,0,0) :- #false.
-rule(0,0) :- #false.
 """
 
 META_REDUCT_MODELS = """
-atom( A ) :- atom_tuple(_,A).
-atom(|L|) :-          literal_tuple(_,L).
-atom(|L|) :- weighted_literal_tuple(_,L).
-
-{hold(A)} :- atom(A), true(A).
-:- not hold(A), true(A).
+% hold/1 is a minimal model of the reduct containing the model
+hold(A) :- true(A).
 
 conjunction(B) :- literal_tuple(B),
         hold(L) : literal_tuple(B, L), L > 0;
-    not true(L) : literal_tuple(B,-L), L > 0.
+    not t(L) : literal_tuple(B,-L), L > 0.
 
 body(normal(B)) :- rule(_,normal(B)), conjunction(B).
 body(sum(B,G))  :- rule(_,sum(B,G)),
     #sum { W,L :     hold(L), weighted_literal_tuple(B, L,W), L > 0 ;
-           W,L : not true(L), weighted_literal_tuple(B,-L,W), L > 0 } >= G.
+           W,L : not t(L), weighted_literal_tuple(B,-L,W), L > 0 } >= G.
 
-  hold(A) : atom_tuple(H,A)   :- rule(disjunction(H),B), body(B).
-{ hold(A) : atom_tuple(H,A) } :- rule(     choice(H),B), body(B).
+hold(A) : atom_tuple(H,A) :- rule(disjunction(H),B), body(B).
+hold(A) :- rule(choice(H),B), body(B), atom_tuple(H,A), t(A).
 
 #show.
 #show T : output(T,B), conjunction(B).
-
-% avoid warnings
-atom_tuple(0,0) :- #false.
-conjunction(0) :- #false.
-literal_tuple(0) :- #false.
-literal_tuple(0,0) :- #false.
-weighted_literal_tuple(0,0) :- #false.
-weighted_literal_tuple(0,0,0) :- #false.
-rule(0,0) :- #false.
 """
 
 META_HT_MODELS = """

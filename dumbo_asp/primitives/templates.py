@@ -37,7 +37,7 @@ class ApplicationIds:
     def __init__(self, prefix: str | None = None):
         if prefix is not None:
             validate("prefix", re.fullmatch(r"[A-Za-z0-9_]+", prefix) is not None, equals=True,
-                     help_msg=f"The prefix must contain only letters, digits and underscores: {prefix!r}")
+                     help_msg="{message}", message=f"The prefix must contain only letters, digits and underscores: {prefix!r}")
         self.prefix = prefix
         self.counter = 0
 
@@ -251,7 +251,7 @@ class Template(TemplateTesting, TemplateCatalogue):
             metadata["topic"] = arguments[0].string_value()
         elif name in ("__input__", "__output__"):
             validate(f"{name} arity", len(arguments), min_value=2, max_value=3,
-                     help_msg=f'Expected {name}("name", arity, "description").')
+                     help_msg="{message}", message=f'Expected {name}("name", arity, "description").')
             validate(f"{name} name", arguments[0].is_string(), equals=True)
             validate(f"{name} arity", arguments[1].is_int(), equals=True)
             if len(arguments) == 3:
@@ -354,6 +354,13 @@ class Template(TemplateTesting, TemplateCatalogue):
         # the template being read: name, rules, the line of __template__, metadata, and flags
         template_under_read: Any = None
         block_under_read: Any = None  # the block being read: kind, name and lines
+
+        def check_limit():
+            validate("avoid blow up", len(res) + (len(template_under_read[1]) if template_under_read else 0),
+                     max_value=limit,
+                     help_msg="{message}", message=f"The expansion takes more than {limit} rules. "
+                                                   f"If you trust the code, try again by increasing the limit.")
+
         res: list[SymbolicRule] = []
         program_tests = []  # test blocks outside templates: they test the rest of the program
         source = []  # the rules of the program, without its own test blocks
@@ -380,10 +387,7 @@ class Template(TemplateTesting, TemplateCatalogue):
                 else:
                     block_lines.append(str(rule))
                 continue
-            validate("avoid blow up", len(res) + (len(template_under_read[1]) if template_under_read else 0),
-                     max_value=limit,
-                     help_msg=f"The expansion takes more than {limit} rules. "
-                              f"If you trust the code, try again by increasing the limit.")
+            check_limit()
             if rule.disabled or not rule.is_normal_rule:
                 if template_under_read is not None:
                     template_under_read[1].append(rule)
@@ -401,7 +405,8 @@ class Template(TemplateTesting, TemplateCatalogue):
             elif rule.head_atom.predicate_name == "__end__":
                 validate("empty body", rule.is_fact, equals=True)
                 validate("arity 0", rule.head_atom.predicate_arity, equals=0)
-                validate("not in a template", template_under_read)
+                validate("in a template", template_under_read is not None, equals=True,
+                         help_msg="__end__ without __template__")
                 if trace:
                     template_under_read[1].append(rule.disable())
                 metadata = template_under_read[3]
@@ -430,7 +435,7 @@ class Template(TemplateTesting, TemplateCatalogue):
                     template = Template.core_template(template_name)
                 else:
                     validate("known template", template_name in templates, equals=True,
-                             help_msg=f"Unknown template: {template_name}")
+                             help_msg="{message}", message=f"Unknown template: {template_name}")
                     template = templates[template_name]
                 mapping = Template.__mapping_of(rule.head_atom)
                 if template_under_read is None:
@@ -477,7 +482,12 @@ class Template(TemplateTesting, TemplateCatalogue):
                     res.append(rule)
 
         validate("closed block", block_under_read is None, equals=True,
-                 help_msg=f"Missing __end_{block_under_read[0] if block_under_read else ''}__")
+                 help_msg="{message}", message=f"Missing __end_{block_under_read[0] if block_under_read else ''}__")
+        validate("closed template", template_under_read is None, equals=True,
+                 help_msg="{message}", message=f"Missing __end__ for template "
+                                               f"{template_under_read[0] if template_under_read else ''}")
+        check_limit()
+        res = Template.__without_repeated_constants(res)
         expanded_program = SymbolicProgram.of(res)
         if return_tests:
             return expanded_program, templates, tuple(program_tests), SymbolicProgram.of(source)
@@ -486,7 +496,23 @@ class Template(TemplateTesting, TemplateCatalogue):
         return expanded_program
 
     def __str__(self):
-        return f"""__template__("{self.name}").\n{self.program}\n__end__."""
+        shared_costs = "\n__shared_costs__." if self.shared_costs else ""
+        return f"""__template__({clingo.String(str(self.name))}).{shared_costs}\n{self.program}\n__end__."""
+
+    @staticmethod
+    def __without_repeated_constants(rules: list[SymbolicRule]) -> list[SymbolicRule]:
+        """The rules without repetitions of the same `#const` definition (e.g. from two applications of a template);
+        different values for the same constant are left to clingo, which reports them."""
+        seen = set()
+        res = []
+        for rule in rules:
+            if not rule.disabled and rule.ast_type == clingo.ast.ASTType.Definition:
+                key = str(rule).strip()
+                if key in seen:
+                    continue
+                seen.add(key)
+            res.append(rule)
+        return res
 
     def __repr__(self):
         return f"""Template(name="{self.name}", program={self.program})"""
@@ -496,8 +522,8 @@ class Template(TemplateTesting, TemplateCatalogue):
         return self.instantiate_application(utils.uuid(), kwargs)
 
     def instantiate_application(self, application_id: str, mapping: dict[str, Predicate]) -> SymbolicProgram:
-        """Instantiate the template: rename predicates as in `mapping`, local predicates `__x` as
-        `__x_<application_id>`, and static predicates `__static_x` as `_static_x_<static_id>`; weak constraints get the
+        """Instantiate the template: rename predicates as in `mapping`, local predicates `__x` (but not dunder
+        predicates `__x__`, which are kept as they are) as `__x_<application_id>`, and static predicates `__static_x` as `_static_x_<static_id>`; weak constraints get the
         term `"__application_<application_id>"` at the end of their tuple (unless the template has shared costs)."""
         Template.__init_core_templates()
         for arg in mapping:

@@ -4,6 +4,7 @@ from dumbo_utils.validation import ValidationError
 
 from dumbo_asp.primitives.atoms import SymbolicAtom
 from dumbo_asp.primitives.models import Model
+from dumbo_asp.primitives.parsers import Parser
 from dumbo_asp.primitives.predicates import Predicate
 from dumbo_asp.primitives.rules import ANONYMOUS_VARIABLE_PREFIX, SymbolicRule
 from dumbo_asp.primitives.terms import SymbolicTerm
@@ -303,3 +304,72 @@ def test_to_zero_simplification_version_of_disabled_rule():
     rule = SymbolicRule.parse("a(X) :- b(X).").disable().to_zero_simplification_version()
     assert rule.disabled
     assert str(rule).startswith("%* __false__(")
+
+
+def test_non_ascii_text_keeps_rules_intact():
+    rule = SymbolicRule.parse('b :- a("è").')
+    assert str(rule.with_extended_body(SymbolicAtom.parse("c"))) == 'b :- a("è"); c.'
+    assert str(rule.with_chopped_body()) == 'b.'
+    assert str(SymbolicRule.parse('p("日本", _) :- q(_).').with_named_anonymous_variables) == \
+        f'p("日本", {ANONYMOUS_VARIABLE_PREFIX}_1) :- q({ANONYMOUS_VARIABLE_PREFIX}_2).'
+
+
+def test_named_anonymous_variables_on_the_same_line():
+    assert str(SymbolicRule.parse("a :- q(_,_), r(_).").with_named_anonymous_variables) == \
+        f"a :- q({ANONYMOUS_VARIABLE_PREFIX}_1,{ANONYMOUS_VARIABLE_PREFIX}_2), r({ANONYMOUS_VARIABLE_PREFIX}_3)."
+
+
+def test_extended_body_of_rule_without_text():
+    rule = SymbolicRule.parse("b.").apply_predicate_renaming(b=Predicate.parse("a"))  # built from the AST
+    assert str(rule.with_extended_body(SymbolicAtom.parse("c"))) == "a :- c."
+
+
+@pytest.mark.parametrize("rule, expected", [
+    ("a :- X = p(1), p(X).", "a :- X = p(1); z(X)."),
+    ("a :- #count{p(X): p(X)} > 0.", "a :- 0 < #count { p(X): z(X) }."),
+    (":~ p(X). [1@1,p(X)]", ":~ z(X). [1@1,p(X)]"),
+    ("a :- @p(1) = 1, -p(1).", "a :- @p(1) = 1; -z(1)."),
+    ("q(p(1)) :- p(1;2).", "q(p(1)) :- z(1;2)."),
+    ("#show p(X) : p(X).", "#show z(X) : z(X)."),
+])
+def test_predicate_renaming_does_not_rename_terms(rule, expected):
+    assert str(SymbolicRule.parse(rule).apply_predicate_renaming(p=Predicate.parse("z"))) == expected
+
+
+def test_match_atoms_with_arithmetic():
+    assert SymbolicRule.parse("q(X) :- p(X+1), r(X).").match(SymbolicAtom.parse("p(X)"))
+    assert SymbolicRule.parse("p(1..3).").match(SymbolicAtom.parse("p(1..3)"))
+    assert not SymbolicRule.parse("p(1..3).").match(SymbolicAtom.parse("q(X)"))
+
+
+def test_zero_simplification_of_explicit_false_and_head_aggregates():
+    assert str(SymbolicRule.parse("#false :- a.").to_zero_simplification_version(compact=True)) == "__false__ :- a."
+    with pytest.raises(ValueError):
+        SymbolicRule.parse("#sum{X: p(X)} = 2 :- r.").to_zero_simplification_version()
+
+
+@pytest.mark.parametrize("rule", ["a. % note", 'a("*%").'])
+def test_disabled_rule_with_percent_is_valid(rule):
+    text = str(SymbolicRule.parse(rule).disable())
+    assert [str(statement) for statement in Parser.parse_program(text + "\nb.")] == ["b."]
+
+
+def test_chop_only_literal_of_constraint():
+    assert str(SymbolicRule.parse(":- b.").with_chopped_body()) == "#false."
+
+
+@pytest.mark.parametrize("access", [
+    lambda: SymbolicRule.parse("{a}.").head_atom,
+    lambda: SymbolicRule.parse("a | b.").head_atom,
+    lambda: SymbolicRule.parse("#show a/0.").global_safe_variables,
+    lambda: SymbolicRule.parse("#show a/0.").head_variables,
+])
+def test_unsupported_accessors_raise_value_error(access):
+    with pytest.raises(ValueError):
+        access()
+
+
+def test_expand_global_safe_variables_accepts_iterators():
+    rules = SymbolicRule.parse("p(X) :- q(X).").expand_global_safe_variables(
+        variables=iter(["X"]), herbrand_base=Model.of_program("q(1)."))
+    assert [str(rule) for rule in rules] == ["p(1) :- q(1)."]

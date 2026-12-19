@@ -38,7 +38,7 @@ class Predicate:
         split = name.split('/', maxsplit=1)
         if len(split) == 2:
             validate("arity not given", arity is None, equals=True, help_msg="The arity is given already in the name")
-            validate("arity", split[1].isdigit(), equals=True, help_msg=f"The arity must be a number: {name}")
+            validate("arity", split[1].isdigit(), equals=True, help_msg="{message}", message=f"The arity must be a number: {name}")
             name, arity = split[0], int(split[1])
 
         term = Parser.parse_ground_term(name)

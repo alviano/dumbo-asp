@@ -60,7 +60,7 @@ The same is available as `python -m dumbo_asp ...`. Files given together are rea
 
 A template is defined by `__template__("name"). ... __end__.` and applied by
 `__apply_template__("name", (template_predicate, program_predicate), ...)`, which renames the predicates of
-the template; predicates of the template starting with `__` are local to each application.
+the template; predicates of the template starting with `__` are local to each application (except dunder predicates such as `__x__`, which are kept as they are).
 `Template.expand_program(program)` expands all applications. The core templates are named `@dumbo/...`.
 
 ### Expansion

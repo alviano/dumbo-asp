@@ -49,17 +49,22 @@ class Parser:
         def drop(self, *, first: int = 0, last: int = 0) -> "Parser.Error":
             """The same error on the parsed string without its first and last characters (e.g. a wrapper added
             to parse a term or an atom); columns are moved accordingly and kept within the remaining string."""
-            validate("one line", self.line, equals=1, help_msg="Can drop only from one line parsing")
             parsed_string = self.parsed_string[first:len(self.parsed_string) - last]
-            begin = min(max(self.begin - first, 1), len(parsed_string) + 1)
-            end = min(max(self.end - first, begin), len(parsed_string) + 1)
+            lines = parsed_string.split('\n')
+            line = min(self.line, len(lines))
+            shift = first if line == 1 else 0
+            if line != self.line:  # an error after the end of the string (e.g. at the end of input)
+                begin = end = len(lines[-1]) + 1
+            else:
+                begin = min(max(self.begin - shift, 1), len(lines[line - 1]) + 1)
+                end = min(max(self.end - shift, begin), len(lines[line - 1]) + 1)
             return Parser.Error(
                 parsed_string=parsed_string,
-                line=self.line,
+                line=line,
                 begin=begin,
                 end=end,
                 message=self.message,
-                llm_message=Parser.Error.to_llm_str(self.line, begin, end, parsed_string, self.message),
+                llm_message=Parser.Error.to_llm_str(line, begin, end, parsed_string, self.message),
                 key=Parser.Error.__key,
             )
 

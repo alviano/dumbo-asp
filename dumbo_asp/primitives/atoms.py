@@ -17,6 +17,28 @@ from dumbo_asp.primitives.terms import SymbolicTerm
 from dumbo_asp.utils import typechecked
 
 
+def _function_parts(term: clingo.ast.AST) -> tuple[str, list[clingo.ast.AST]] | None:
+    """Name and arguments of a function term (possibly ground, as a symbol), or None for other terms."""
+    if term.ast_type == clingo.ast.ASTType.Function:
+        return term.name, list(term.arguments)
+    if term.ast_type == clingo.ast.ASTType.SymbolicTerm and term.symbol.type == clingo.SymbolType.Function and \
+            term.symbol.positive:
+        return term.symbol.name, [clingo.ast.SymbolicTerm(term.location, argument) for argument in term.symbol.arguments]
+    return None
+
+
+def _terms_match(term: clingo.ast.AST, pattern: clingo.ast.AST) -> bool:
+    """Whether the term matches the pattern, as in `SymbolicTerm.match`, for any term (also with arithmetic, pools
+    or intervals, which must be equal as text)."""
+    if term.ast_type == clingo.ast.ASTType.Variable or pattern.ast_type == clingo.ast.ASTType.Variable:
+        return True
+    term_parts, pattern_parts = _function_parts(term), _function_parts(pattern)
+    if term_parts is not None and pattern_parts is not None:
+        return term_parts[0] == pattern_parts[0] and len(term_parts[1]) == len(pattern_parts[1]) and \
+            all(_terms_match(argument, pattern_parts[1][index]) for index, argument in enumerate(term_parts[1]))
+    return str(term) == str(pattern)
+
+
 @functools.total_ordering
 @typechecked
 @dataclasses.dataclass(frozen=True)
@@ -109,7 +131,7 @@ class SymbolicAtom:
         if self.__value.ast_type == clingo.ast.ASTType.UnaryOperation:
             validate("strong negation", self.__value.operator_type == clingo.ast.UnaryOperator.Minus and
                      self.__value.argument.ast_type == clingo.ast.ASTType.Function, equals=True,
-                     help_msg=f"Not an atom: {self}")
+                     help_msg="{message}", message=f"Not an atom: {self}")
 
     @property
     def __function(self) -> clingo.ast.AST:
@@ -143,15 +165,15 @@ class SymbolicAtom:
             raise error.drop(first=3, last=1) from None
 
         validate("one rule", program, length=1,
-                 help_msg=f"Unexpected sequence of {len(program)} rules in {utils.one_line(string)}")
+                 help_msg="{message}", message=f"Unexpected sequence of {len(program)} rules in {utils.one_line(string)}")
         validate("one atom", program[0].body, length=1,
-                 help_msg=f"Unexpected conjunction of {len(program[0].body)} atoms in {utils.one_line(string)}")
+                 help_msg="{message}", message=f"Unexpected conjunction of {len(program[0].body)} atoms in {utils.one_line(string)}")
         literal = program[0].body[0]
         validate("positive", literal.sign, equals=clingo.ast.Sign.NoSign,
-                 help_msg=f"Unexpected default negation in {utils.one_line(string)}")
+                 help_msg="{message}", message=f"Unexpected default negation in {utils.one_line(string)}")
         validate("atom", literal.ast_type == clingo.ast.ASTType.Literal and
                  literal.atom.ast_type in [clingo.ast.ASTType.SymbolicAtom, clingo.ast.ASTType.BooleanConstant],
-                 equals=True, help_msg=f"Not an atom: {utils.one_line(string)}")
+                 equals=True, help_msg="{message}", message=f"Not an atom: {utils.one_line(string)}")
         if "value" in literal.atom.keys():
             validate("#false", literal.atom.value, equals=0)
             atom = SymbolicAtom.parse("foo").__value.update(name="#false")
@@ -207,6 +229,7 @@ class SymbolicAtom:
         `SymbolicTerm.match`."""
         for a_pattern in pattern:
             if self.predicate == a_pattern.predicate and self.strongly_negated == a_pattern.strongly_negated and \
-                    all(argument.match(a_pattern.arguments[index]) for index, argument in enumerate(self.arguments)):
+                    all(_terms_match(argument, a_pattern.__function.arguments[index])
+                        for index, argument in enumerate(self.__function.arguments)):
                 return True
         return False

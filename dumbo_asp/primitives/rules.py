@@ -8,7 +8,7 @@ from typing import Final
 
 import clingo
 import clingo.ast
-from clingo.ast import ComparisonOperator, Location
+from clingo.ast import ComparisonOperator, Location, Position
 from dumbo_utils.primitives import PrivateKey
 from dumbo_utils.validation import validate
 
@@ -76,7 +76,7 @@ class SymbolicRule:
         """
         program = Parser.parse_program(string)
         validate("one rule", program, length=1,
-                 help_msg=f"Unexpected sequence of {len(program)} statements in {utils.one_line(string)}")
+                 help_msg="{message}", message=f"Unexpected sequence of {len(program)} statements in {utils.one_line(string)}")
         if program[0].ast_type != clingo.ast.ASTType.Rule:
             return SymbolicRule.of(program[0], disabled)
         return SymbolicRule(program[0], string, disabled=disabled, key=SymbolicRule.__key)
@@ -106,9 +106,19 @@ class SymbolicRule:
         if not self.is_rule:
             raise ValueError(f"{what} is defined for rules only, not for {self.__value.ast_type.name}: {self}")
 
+    def __require_body(self, what: str) -> None:
+        if not self.is_rule and not self.is_weak_constraint:
+            raise ValueError(f"{what} is defined for rules and weak constraints only, "
+                             f"not for {self.__value.ast_type.name}: {self}")
+
     def __str__(self):
         res = self.__parsed_string or str(self.__value)
-        return f"%* {res} *%" if self.disabled else res
+        if not self.disabled:
+            return res
+        if '%' not in res:
+            return f"%* {res} *%"
+        # a block comment would be closed (or broken) by a `%` in the text: comment each line instead
+        return '\n'.join(f"% {line}" for line in res.split('\n'))
 
     def transform(self, transformer: clingo.ast.Transformer) -> None:
         """Visit the statement with `transformer`; the result of the visit is discarded, and the rule is unchanged."""
@@ -157,6 +167,9 @@ class SymbolicRule:
     @cached_property
     def head_atom(self) -> SymbolicAtom:
         self.__require_rule("head_atom")
+        validate("head", self.__value.head.ast_type == clingo.ast.ASTType.Literal and
+                 self.__value.head.atom.ast_type in [clingo.ast.ASTType.SymbolicAtom, clingo.ast.ASTType.BooleanConstant],
+                 equals=True, help_msg="{message}", message=f"The head is not an atom: {self}")
         if ("atom" in self.__value.head.keys()) and ("value" in self.__value.head.atom.keys()):
             validate("#false", self.__value.head.atom.value, equals=0)
             return SymbolicAtom.of_false()
@@ -332,6 +345,7 @@ class SymbolicRule:
                 res.add(str(node))
                 return node
 
+        self.__require_rule("head_variables")
         Transformer().visit(self.__value.head)
         return tuple(sorted(res))
 
@@ -344,6 +358,7 @@ class SymbolicRule:
                 res.add(str(node))
                 return node
 
+        self.__require_body("variables")
         Transformer().visit_sequence(self.__value.body)
         return tuple(sorted(res))
 
@@ -371,6 +386,7 @@ class SymbolicRule:
                     res.add(node.name)
                 return node
 
+        self.__require_body("variables")
         Transformer().visit_sequence(self.__value.body)
         return tuple(sorted(res))
 
@@ -381,13 +397,11 @@ class SymbolicRule:
         class Transformer(clingo.ast.Transformer):
             def __init__(self):
                 super().__init__()
-                self.counter = 0
-                self.res = string
+                self.locations: list[clingo.ast.Location] = []
 
             def visit_Variable(self, node):
                 if node.name == "_":
-                    self.counter += 1
-                    self.res = utils.replace_in_parsed_string(self.res, node.location, f'{ANONYMOUS_VARIABLE_PREFIX}_{self.counter}')
+                    self.locations.append(node.location)
                 return node
 
             # def visit_BodyAggregateElement(self, node):  NOT SUPPORTED AT THE MOMENT
@@ -397,7 +411,13 @@ class SymbolicRule:
 
         transformer = Transformer()
         transformer.visit(self.__value)
-        return SymbolicRule.parse(transformer.res, self.disabled)
+        # numbered in order of appearance, replaced from the last one, so that the locations of the others stay valid
+        numbered = sorted(enumerate(transformer.locations, start=1),
+                          key=lambda item: (item[1].begin.line, item[1].begin.column), reverse=True)
+        res = string
+        for counter, location in numbered:
+            res = utils.replace_in_parsed_string(res, location, f'{ANONYMOUS_VARIABLE_PREFIX}_{counter}')
+        return SymbolicRule.parse(res, self.disabled)
 
 
     @cached_property
@@ -445,7 +465,8 @@ class SymbolicRule:
         return tuple(Predicate.parse(*pred) for pred in res)
 
     def disable(self) -> "SymbolicRule":
-        """Rule disabled (commented out): it keeps its structure, but it is printed as `%* ... *%`."""
+        """Rule disabled (commented out): it keeps its structure, but it is printed as `%* ... *%` (or with `%` at the
+        beginning of each line, if its text contains `%`)."""
         return SymbolicRule(self.__value, self.__parsed_string, True, key=self.__key)
 
     def with_extended_body(self, atom: SymbolicAtom, sign: clingo.ast.Sign = clingo.ast.Sign.NoSign) -> "SymbolicRule":
@@ -460,14 +481,12 @@ class SymbolicRule:
             body_literal = Parser.parse_program(f":- {literal}.")[0].body[0]
             return SymbolicRule.of(self.__value.update(body=[*self.__value.body, body_literal]), self.disabled)
         self.__require_rule("with_extended_body")
-        if self.__parsed_string is None:
-            string = str(self)
-            line = 1
-            column = len(string) - 1
-        else:
-            string = self.__parsed_string
-            line = self.__value.location.end.line
-            column = self.__value.location.end.column - 1
+        # a rule without source text is printed and parsed again, to have the locations in its text
+        the_rule = SymbolicRule.parse(str(self.__value)) if self.__parsed_string is None else self
+        string = the_rule.__parsed_string
+        assert string is not None
+        line = the_rule.__value.location.end.line
+        column = the_rule.__value.location.end.column - 1  # before the final dot
         new_rule = utils.insert_in_parsed_string(
             f"; {literal}" if len(self.__value.body) > 0 else f" :- {literal}", string, line, column
         )
@@ -488,6 +507,13 @@ class SymbolicRule:
         body = the_rule.__value.body
         if len(body) == 1:
             begin = the_rule.__value.head.location.end
+            if begin.line > body[-1].location.begin.line or \
+                    (begin.line == body[-1].location.begin.line and begin.column > body[-1].location.begin.column):
+                # the implicit #false of `:- b.`, whose location covers the whole rule: the result is `#false.`
+                rule_location = the_rule.__value.location
+                end = Position(rule_location.end.filename, rule_location.end.line, rule_location.end.column - 1)
+                new_rule = utils.replace_in_parsed_string(string, Location(rule_location.begin, end), "#false")
+                return self.parse(new_rule, self.disabled)
         else:
             begin = body[-2].location.end
         location = clingo.ast.Location(begin, body[-1].location.end)
@@ -542,7 +568,10 @@ class SymbolicRule:
         """Rule with predicates renamed, as in `apply_predicate_renaming(p=Predicate.parse("q"))`.
 
         A key `name/arity` renames only that arity, and takes precedence over a plain `name`, which renames all
-        arities. Signatures in `#show`, `#project` and `#defined` are renamed too; terms are not, as `p` in `q(p)`.
+        arities. Atoms are renamed everywhere (also strongly negated, in pools, conditions, aggregates, `#external`,
+        `#heuristic` and `#project`), as well as signatures in `#show`, `#project` and `#defined`, and the shown term
+        of `#show p(X) : p(X).`. Other terms are not renamed: arguments (`p` in `q(p(1))`), comparisons, tuples of
+        aggregates and weak constraints, and `@p(1)`; the arguments of `__debug__` atoms are renamed instead.
         """
         def renamed(name: str, arity: int) -> str | None:
             for key in [f"{name}/{arity}", name]:
@@ -550,12 +579,36 @@ class SymbolicRule:
                     return kwargs[key].name
             return None
 
-        class Transformer(clingo.ast.Transformer):
+        class ArgumentsTransformer(clingo.ast.Transformer):
+            """Renames every function term (for the arguments of `__debug__`)."""
             def visit_Function(self, node):
-                if node.name == '__debug__':
-                    return node.update(**self.visit_children(node))
+                node = node.update(**self.visit_children(node))
                 name = renamed(node.name, len(node.arguments))
                 return node if name is None else node.update(name=name)
+
+        def renamed_atom(node: clingo.ast.AST) -> clingo.ast.AST:
+            """The atom term (function, strongly negated function or pool of them) with its predicate renamed."""
+            if node.ast_type == clingo.ast.ASTType.UnaryOperation:
+                return node.update(argument=renamed_atom(node.argument))
+            if node.ast_type == clingo.ast.ASTType.Pool:
+                return node.update(arguments=[renamed_atom(argument) for argument in node.arguments])
+            if node.ast_type == clingo.ast.ASTType.SymbolicTerm and node.symbol.type == clingo.SymbolType.Function:
+                name = renamed(node.symbol.name, len(node.symbol.arguments))  # a constant atom, as in `#show a.`
+                return node if name is None else node.update(
+                    symbol=clingo.Function(name, node.symbol.arguments, node.symbol.positive))
+            if node.ast_type != clingo.ast.ASTType.Function:
+                return node
+            if node.name == '__debug__':
+                return node.update(arguments=[ArgumentsTransformer().visit(argument) for argument in node.arguments])
+            name = renamed(node.name, len(node.arguments))
+            return node if name is None else node.update(name=name)
+
+        class Transformer(clingo.ast.Transformer):
+            def visit_SymbolicAtom(self, node):
+                return node.update(symbol=renamed_atom(node.symbol))
+
+            def visit_ShowTerm(self, node):
+                return node.update(term=renamed_atom(node.term), body=[self.visit(literal) for literal in node.body])
 
             def visit_ShowSignature(self, node):
                 name = renamed(node.name, node.arity) if node.name else None
@@ -574,7 +627,7 @@ class SymbolicRule:
     def with_cost_tuple_extended_by(self, term: SymbolicTerm) -> "SymbolicRule":
         """Append a term to the tuple of a weak constraint (the terms after weight@priority)."""
         validate("weak constraint", self.is_weak_constraint, equals=True,
-                 help_msg=f"Not a weak constraint: {self}")
+                 help_msg="{message}", message=f"Not a weak constraint: {self}")
         return SymbolicRule.of(self.__value.update(terms=[*self.__value.terms, term.make_copy_of_value()]),
                                self.disabled)
 
@@ -585,6 +638,7 @@ class SymbolicRule:
             herbrand_base: Model,
             expand_also_local_variables=False,
     ) -> tuple["SymbolicRule", ...]:
+        variables = tuple(variables)
         the_variables: Final = set(var for var in variables if var in self.global_safe_variables)
         validate("variables", set(variables), equals=the_variables)
         substitutions = herbrand_base.compute_substitutions(
@@ -636,34 +690,76 @@ class SymbolicRule:
             )
 
     def __expand_local_variables(self, *, herbrand_base: Model) -> "SymbolicRule":
+        def variables_of(nodes) -> list[str]:
+            res: list[str] = []
+
+            class Collector(clingo.ast.Transformer):
+                def visit_Variable(self, variable):
+                    if variable.name != "_" and variable.name not in res:
+                        res.append(variable.name)
+                    return variable
+
+            for node in nodes:
+                Collector().visit(node)
+            return res
+
+        def substituted(node, substitution: dict[str, clingo.Symbol]):
+            class Substitution(clingo.ast.Transformer):
+                def visit_Variable(self, variable):
+                    if variable.name in substitution:
+                        return clingo.ast.SymbolicTerm(variable.location, substitution[variable.name])
+                    return variable
+            return Substitution().visit(node)
+
         class Transformer(clingo.ast.Transformer):
             def __init__(self):
                 super().__init__()
                 self.substitutions = []
 
-            # def visit_BodyAggregateElement(self, node):  NOT SUPPORTED AT THE MOMENT
+            # aggregates are not expanded (choices are)
+            def visit_BodyAggregate(self, node):
+                return node
+
+            def visit_HeadAggregate(self, node):
+                return node
+
             def visit_ConditionalLiteral(self, node):
-                substitutions = herbrand_base.compute_substitutions(
-                    arguments=','.join(str(arg) for arg in node.literal.atom.symbol.arguments),
-                    number_of_arguments=len(node.literal.atom.symbol.arguments),
-                    conjunctive_query=f"{', '.join(str(condition) for condition in node.condition)}",
-                )
+                query = ', '.join(str(condition) for condition in node.condition)
+                literal = node.literal
+                sign = "not " if literal.sign == clingo.ast.Sign.Negation else \
+                    "not not " if literal.sign == clingo.ast.Sign.DoubleNegation else ""
+                function = literal.atom.symbol if literal.atom.ast_type == clingo.ast.ASTType.SymbolicAtom else None
+                minus = ""
+                if function is not None and function.ast_type == clingo.ast.ASTType.UnaryOperation:
+                    function, minus = function.argument, "-"
+                if function is not None and function.ast_type == clingo.ast.ASTType.Function:
+                    # the arguments of the atom are computed, so that intervals and arithmetic are evaluated
+                    substitutions = herbrand_base.compute_substitutions(
+                        arguments=','.join(str(argument) for argument in function.arguments),
+                        number_of_arguments=len(function.arguments),
+                        conjunctive_query=query,
+                    )
+                    atoms = [
+                        f"{sign}{minus}{function.name}({','.join(str(argument) for argument in arguments)})"
+                        if arguments else f"{sign}{minus}{function.name}"
+                        for arguments in substitutions
+                    ]
+                else:
+                    variables = variables_of(node.condition)
+                    substitutions = herbrand_base.compute_substitutions(
+                        arguments=','.join(variables),
+                        number_of_arguments=len(variables),
+                        conjunctive_query=query,
+                    )
+                    atoms = [str(substituted(literal, dict(zip(variables, arguments, strict=True))))
+                             for arguments in substitutions]
                 self.substitutions.append(
                     (
                         Location(
                             begin=node.location.begin,
                             end=node.condition[-1].location.end if node.condition else node.location.end
                         ),
-                        [
-                            (
-                                "not " if node.literal.sign == clingo.ast.Sign.Negation else
-                                "not not " if node.literal.sign == clingo.ast.Sign.DoubleNegation
-                                else ""
-                            ) +
-                            f"{node.literal.atom.symbol.name}({','.join(str(arg) for arg in arguments)})" if arguments
-                            else f"{node.literal.atom.symbol.name}"
-                            for arguments in substitutions
-                        ]
+                        atoms
                     )
                 )
                 return node
@@ -716,7 +812,8 @@ class SymbolicRule:
     def to_zero_simplification_version(self, *, compact=False) -> "SymbolicRule":
         """Rule extended with a `__false__` atom in the head, so that it is not simplified away by the grounder.
 
-        The atom is added to choices, as a new head of constraints, and as a disjunct otherwise. Unless `compact` is
+        The atom is added to choices, as a new head of constraints, and as a disjunct otherwise; raise `ValueError` on
+        head aggregates (as `#sum{X: p(X)} = 2 :- q.`). Unless `compact` is
         true, the atom has the base64 encoding of the rule, the names and the values of its global safe variables as
         arguments.
         Raise `ValueError` if the statement is not a rule.
@@ -761,5 +858,12 @@ class SymbolicRule:
                 index += 1
             return SymbolicRule.parse(s[:index + 1] + f"{atom}" + s[index + 1:])
         if self.is_constraint:
-            return SymbolicRule.parse(f'{atom}\n{self}')
+            the_rule = SymbolicRule.parse(str(self.__value)) if self.__parsed_string is None else self
+            text = str(the_rule)
+            head = the_rule.__value.head.location
+            if extract_parsed_string(text, head).strip() == "#false":
+                return SymbolicRule.parse(utils.replace_in_parsed_string(text, head, atom))  # `#false :- a.`
+            return SymbolicRule.parse(f'{atom}\n{text}')
+        validate("head", self.is_normal_rule or self.is_disjunctive_rule or self.is_fact, equals=True,
+                 help_msg="{message}", message=f"Head aggregates are not supported: {self}")
         return SymbolicRule.parse(f'{atom} |\n{self}')

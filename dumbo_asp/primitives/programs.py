@@ -93,10 +93,11 @@ class SymbolicProgram:
     @cached_property
     def herbrand_base(self) -> Model:
         control = clingo.Control()
-        control.add(
-            '\n'.join(f"{atom} :- {rule.body_as_string(drop_negative_literals=True)}."
-                      for rule in self if rule.is_rule for atom in rule.head_elements)
-        )
+        control.add('\n'.join(
+            [str(rule) for rule in self if not rule.disabled and rule.ast_type == clingo.ast.ASTType.Definition] +
+            [f"{atom} :- {rule.body_as_string(drop_negative_literals=True)}."
+             for rule in self if rule.is_rule and not rule.disabled for atom in rule.head_elements]
+        ))
         control.ground([("base", [])])
         return Model.of_atoms(atom.symbol for atom in control.symbolic_atoms)
 
@@ -157,13 +158,14 @@ class SymbolicProgram:
     @cached_property
     def __processed_constants(self) -> "SymbolicProgram":
         rules = []
-        constants = {}
+        constants: dict[str, SymbolicTerm] = {}
         for rule in self:
             if rule.is_fact and not rule.head_atom.strongly_negated:
                 head_atom = rule.head_atom
                 if head_atom.predicate_name == "__const__":
                     validate("arity", head_atom.predicate_arity, equals=2, help_msg="Error in defining constant")
-                    name, value = head_atom.arguments
+                    name = head_atom.arguments[0]
+                    value = rule.apply_term_substitution(**constants).head_atom.arguments[1]  # it may use constants
                     constants[str(name)] = value
                     rules.append(rule.disable())
                     continue
@@ -194,6 +196,8 @@ class SymbolicProgram:
                     continue
                 if head_atom.predicate_name == "__end_with__":
                     validate("no arguments", head_atom.arguments, length=0)
+                    validate("__with__ before __end_with__", statements_queue, min_len=1,
+                             help_msg="__end_with__ without __with__")
                     statements_queue.pop()
                     rules.append(rule.disable())
                     continue
@@ -203,7 +207,7 @@ class SymbolicProgram:
                         rule = rule.with_extended_body(literal)
             rules.append(rule)
         validate("all __with__ are terminated", statements_queue, length=0,
-                 help_msg=f"{len(statements_queue)} unterminated __with__ statements")
+                 help_msg="{message}", message=f"{len(statements_queue)} unterminated __with__ statements")
 
         return SymbolicProgram.of(rules)
 

@@ -195,3 +195,41 @@ def test_block_up_rejects_numbers_and_strings():
         _ = Model.of_elements("a", 1).block_up
     with pytest.raises(ValueError):
         _ = Model.of_elements("a", '"s"').block_up
+
+
+def test_compute_substitutions_after_an_invalid_query():
+    model = Model.of_atoms("p(1)")
+    with pytest.raises(ValueError):
+        model.compute_substitutions(arguments="Y", number_of_arguments=1, conjunctive_query="p(X)")
+    with pytest.raises(ValueError):
+        model.compute_substitutions(arguments="X", number_of_arguments=1, conjunctive_query="p(X")
+    assert model.compute_substitutions(arguments="X", number_of_arguments=1, conjunctive_query="p(X)") == \
+           ([clingo.Number(1)],)
+
+
+def test_of_program_rejects_syntax_errors_with_value_error():
+    with pytest.raises(ValueError):
+        Model.of_program("a :- ")
+
+
+def test_rename_substitute_and_project_keep_strong_negation():
+    predicate = Predicate.parse("p/2")
+    model = Model.of_atoms("-p(1,2)", "p(3,4)")
+    assert model.rename(predicate, Predicate.parse("q/2")) == Model.of_atoms("-q(1,2)", "q(3,4)")
+    assert model.substitute(predicate, 1, clingo.Number(5)) == Model.of_atoms("-p(5,2)", "p(5,4)")
+    assert model.project(predicate, 1) == Model.of_atoms("-p(2)", "p(4)")
+
+
+@pytest.mark.parametrize("string", ['say "hi"', "a\\\\b", "a\nb", '"', "", '"a"b"'])
+def test_of_elements_takes_any_non_atom_string_as_string(string):
+    assert list(Model.of_elements(string)) == [string]
+    assert Model.of_program(Model.of_elements(string).as_facts) == \
+           Model.of_atoms(clingo.Function("__string", [clingo.String(string)]))
+
+
+def test_models_with_mixed_elements_are_totally_ordered():
+    models = [Model.of_atoms("p"), Model.of_elements(1), Model.of_elements('"s"'), Model.empty(),
+              Model.of_elements(1, "p")]
+    assert [str(model) for model in sorted(models)] == ["", "1", "1 p", "s", "p"]
+    assert Model.of_elements(1) < Model.of_atoms("p")
+    assert Model.of_atoms("p") >= Model.of_elements(2)

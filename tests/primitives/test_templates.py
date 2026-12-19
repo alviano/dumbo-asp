@@ -237,3 +237,64 @@ def test_template_multiline_documentation():
 
 def test_template_multiple_documentation_atoms():
     assert len(Template.core_template('@dumbo/cycle detection').documentation.split('\n')) == 2
+
+
+def test_unterminated_template_is_an_error():
+    with pytest.raises(ValueError, match="Missing __end__"):
+        Template.expand_program(SymbolicProgram.parse('a. __template__("t"). b. c :- b.'))
+
+
+def test_end_without_template_is_an_error():
+    with pytest.raises(ValueError, match="__end__ without __template__"):
+        Template.expand_program(SymbolicProgram.parse('__end__.'))
+
+
+def test_limit_applies_to_the_last_application():
+    with pytest.raises(ValueError, match="more than 5 rules"):
+        Template.expand_program(SymbolicProgram.parse('''
+            __template__("t"). p(1). p(2). p(3). p(4). p(5). p(6). __end__.
+            __apply_template__("t").
+        '''), limit=5)
+
+
+def test_same_constant_from_two_applications():
+    program = Template.expand_program(SymbolicProgram.parse('''
+        __template__("t"). #const n = 2. p(n). __end__.
+        __apply_template__("t"). __apply_template__("t").
+    '''))
+    assert Model.of_program(program) == Model.of_atoms("p(2)")
+
+
+def test_shared_costs_are_kept_in_tests():
+    outcomes = Template.test_program(SymbolicProgram.parse('''
+        __template__("@my/penalize").
+            __shared_costs__.
+            __test__("two applications share costs").
+                item(a).
+                __apply_template__("@my/penalize"). __apply_template__("@my/penalize").
+                __expect_cost__(1).
+            __end_test__.
+            :~ item(X). [1@1,X]
+        __end__.
+    '''), lint=False)
+    assert all(outcome.passed for outcome in outcomes)
+
+
+def test_template_names_with_quotes():
+    template = Template(name=Template.Name.parse('@my/say "hi"'), program=SymbolicProgram.parse("a."))
+    assert str(template).startswith(r'__template__("@my/say \"hi\"").')
+
+
+def test_dunder_expectation_prefix_is_not_reserved():
+    outcomes = Template.test_program(SymbolicProgram.parse('''
+        __test__. __expected_total(3). __expect_true__(__expected_total(3)). __end_test__.
+    '''))
+    assert all(outcome.passed for outcome in outcomes)
+
+
+def test_mapping_does_not_rename_terms():
+    program = Template.expand_program(SymbolicProgram.parse('''
+        __template__("t"). ok :- tag(X), X = node(1). __end__.
+        tag(node(1)). __apply_template__("t", (node, vertex)).
+    '''))
+    assert Model.of_program(program) == Model.of_atoms("ok", "tag(node(1))")

@@ -334,3 +334,33 @@ def test_strongly_negated_const_and_with_are_ordinary_facts():
     assert str(program.process_constants()) == "-__const__(n,1).\np(n)."
     program = SymbolicProgram.parse("-__with__(a). b.")
     assert str(program.process_with_statements()) == "-__with__(a).\nb."
+
+
+def test_herbrand_base_uses_constants():
+    program = SymbolicProgram.parse("#const n = 2. p(1..n). q(X) :- p(X).")
+    assert set(str(program.expand_global_and_local_variables()).split('\n')) == \
+        {"#const n = 2.", "p(1..n).", "q(1) :- p(1).", "q(2) :- p(2)."}
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("q(1..2). -p(1). a :- -p(Y) : q(Y).", {"-p(1)", "-p(2)"}),
+    ("q(1..2). a :- X > 0 : q(X).", {"1 > 0", "2 > 0"}),
+])
+def test_expand_conditional_literals(program, expected):
+    rule = str(SymbolicProgram.parse(program).expand_global_and_local_variables()).split('\n')[-1]
+    assert rule.startswith("a :- ") and set(rule[len("a :- "):-1].split("; ")) == expected
+
+
+def test_expand_does_not_touch_head_aggregates():
+    program = SymbolicProgram.parse("q(1..2). #count{X : p(X) : q(X)} = 1.")
+    assert str(program.expand_global_and_local_variables()).split('\n')[-1] == "#count{X : p(X) : q(X)} = 1."
+
+
+def test_end_with_without_with():
+    with pytest.raises(ValueError):
+        SymbolicProgram.parse("__end_with__.").process_with_statements()
+
+
+def test_chained_constants():
+    program = SymbolicProgram.parse("__const__(n, 3). __const__(m, n). p(m).").process_constants()
+    assert str(program).split('\n')[-1] == "p(3)."

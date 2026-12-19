@@ -53,3 +53,9 @@ def test_parser_error_hides_the_clingo_runtime_error():
     with pytest.raises(Parser.Error) as err:
         Parser.parse_program("a :- b(.")
     assert err.value.__cause__ is None and err.value.__suppress_context__
+
+
+def test_atom_with_trailing_comment_is_a_parsing_error():
+    from dumbo_asp.primitives.atoms import SymbolicAtom
+    with pytest.raises(Parser.Error):
+        SymbolicAtom.parse("a %")

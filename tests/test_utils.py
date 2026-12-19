@@ -29,3 +29,9 @@ def test_type_checks_are_active_in_tests():
     from dumbo_asp.primitives.predicates import Predicate
     with pytest.raises(typeguard.TypeCheckError):
         Predicate.parse(123)
+
+
+def test_columns_count_bytes():
+    rule = 'b :- a("è"), c.'
+    location = Location(Position("<string>", 1, 15), Position("<string>", 1, 16))  # c, after a 2-byte character
+    assert replace_in_parsed_string(rule, location, "d") == 'b :- a("è"), d.'

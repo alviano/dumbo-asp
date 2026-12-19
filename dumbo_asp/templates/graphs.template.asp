@@ -1203,6 +1203,12 @@ __template__("@dumbo/stable matching").
         __expect__(unsat).
     __end_test__.
 
+    __test__("a free right element blocks").
+        left_pref(a,x,2). left_pref(a,y,1). right_pref(x,a,1). right_pref(y,a,1).
+        __apply_template__("@dumbo/stable matching").
+        __expect_model__(match(a,x)).
+    __end_test__.
+
     __left(L) :- left_pref(L,_,_).
     __right(R) :- right_pref(R,_,_).
     __acceptable(L,R) :- left_pref(L,R,_), right_pref(R,L,_).
@@ -1210,5 +1216,7 @@ __template__("@dumbo/stable matching").
     __prefers_left(L,R) :- __acceptable(L,R), match(L,R'), left_pref(L,R,S), left_pref(L,R',S'), S > S'.
     __prefers_right(R,L) :- __acceptable(L,R), match(L',R), right_pref(R,L,S), right_pref(R,L',S'), S > S'.
     __prefers_right(R,L) :- __acceptable(L,R), match(L',R), L' != L, right_pref(R,L,S), right_pref(R,L',S), strong.
+    __prefers_right(R,L) :- __acceptable(L,R), not __matched_right(R).
+    __matched_right(R) :- match(_,R).
     :- __prefers_left(L,R), __prefers_right(R,L).
 __end__.

@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.9.1 (2026-12-19)
+
+### Fixed
+- Rules with non-ASCII text are no longer corrupted when edited (clingo columns count bytes).
+- `with_named_anonymous_variables` with several `_` on one line; `with_extended_body` on rules built from an AST.
+- `apply_predicate_renaming` (and template mappings) rename atoms only, not terms in comparisons, tuples or `@f` calls.
+- `herbrand_base` and variable expansion take `#const` into account; conditional literals with strong negation or
+  comparisons are expanded; atoms with arithmetic, intervals or pools can be matched.
+- `disable()` of rules containing `%`; `to_zero_simplification_version` on `#false :- a.`; chained `__const__`.
+- `ValueError` (instead of other exceptions or invalid text) for `__end_with__` without `__with__`, `head_atom` of
+  choices and disjunctions, variables of directives, head aggregates in `to_zero_simplification_version`, and messages
+  containing braces.
+- Templates: a missing `__end__` (or `__end__` without `__template__`) is an error instead of dropping rules;
+  `__shared_costs__` is kept in tests; the same `#const` from several applications; `limit` checked at the end;
+  quoted template names; `__expect`-prefixed local predicates.
+- `@dumbo/stable matching` accepted matchings blocked by a free right element.
+- Queries: counter models and reduct checks with choice rules and disjunction; `validate_*` with generators and
+  `#show`; `enumerate_models` with `#show` (no duplicates, shown terms); explanation graphs with arithmetic, intervals
+  and pools, and query atoms missing from the Herbrand base; minimal unsatisfiable subsets are now minimal and keep
+  directives; `compute_substitutions` after a failing query.
+- Models: strong negation kept by `rename`, `substitute` and `project`; `of_elements` with special strings; total
+  order on models with mixed elements.
+
 ## 0.9.0 (2026-12-19)
 
 ### Fixed

@@ -56,12 +56,12 @@ class SymbolicTerm:
             raise error.drop(first=5, last=2) from None
 
         validate("one rule", program, length=1,
-                 help_msg=f"Unexpected sequence of {len(program)} rules in {utils.one_line(string)}")
+                 help_msg="{message}", message=f"Unexpected sequence of {len(program)} rules in {utils.one_line(string)}")
         validate("one atom", program[0].body, length=1,
-                 help_msg=f"Unexpected conjunction of {len(program[0].body)} atoms in {utils.one_line(string)}")
+                 help_msg="{message}", message=f"Unexpected conjunction of {len(program[0].body)} atoms in {utils.one_line(string)}")
         atom = program[0].body[0].atom.symbol
         validate("arity", atom.arguments, length=1,
-                 help_msg=f"Unexpected sequence of {len(atom.arguments)} terms in {utils.one_line(string)}")
+                 help_msg="{message}", message=f"Unexpected sequence of {len(atom.arguments)} terms in {utils.one_line(string)}")
         return SymbolicTerm(atom.arguments[0], utils.extract_parsed_string(rule, atom.arguments[0].location),
                             key=SymbolicTerm.__key)
 
@@ -105,25 +105,25 @@ class SymbolicTerm:
 
     def int_value(self) -> int:
         """The value of a number term; raise `ValueError` for other terms."""
-        validate("number term", self.is_int(), equals=True, help_msg=f"Not a number: {self}")
+        validate("number term", self.is_int(), equals=True, help_msg="{message}", message=f"Not a number: {self}")
         return self.__value.symbol.number
 
     def string_value(self) -> str:
         """The content of a string term, with escape sequences resolved; raise `ValueError` for other terms."""
-        validate("string term", self.is_string(), equals=True, help_msg=f"Not a string: {self}")
+        validate("string term", self.is_string(), equals=True, help_msg="{message}", message=f"Not a string: {self}")
         return self.__value.symbol.string
 
     @property
     def function_name(self) -> str:
         """The name of a function or constant term (empty for tuples); raise `ValueError` for other terms."""
-        validate("function term", self.is_function(), equals=True, help_msg=f"Not a function: {self}")
+        validate("function term", self.is_function(), equals=True, help_msg="{message}", message=f"Not a function: {self}")
         return self.__value.name if self.__value.ast_type == clingo.ast.ASTType.Function else self.__value.symbol.name
 
     @property
     def function_arity(self) -> int:
         """The number of arguments of a function or tuple term (0 for constants); raise `ValueError` for other
         terms."""
-        validate("function term", self.is_function(), equals=True, help_msg=f"Not a function: {self}")
+        validate("function term", self.is_function(), equals=True, help_msg="{message}", message=f"Not a function: {self}")
         return len(self.__value.arguments if self.__value.ast_type == clingo.ast.ASTType.Function else
                    self.__value.symbol.arguments)
 

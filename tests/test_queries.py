@@ -300,7 +300,7 @@ b.
 :~ b. [1@1]
     """)
     res = compute_minimal_unsatisfiable_subsets(program, PositiveIntegerOrUnbounded.of_unbounded())
-    assert [[str(rule) for rule in mus] for mus in res] == [["a(1..n).", ":- a(n)."]]
+    assert [[str(rule) for rule in mus] for mus in res] == [["#const n = 2.", "a(1..n).", ":- a(n)."]]
 
 
 def test_validate_in_all_models_of_program_without_models():
@@ -419,3 +419,133 @@ def test_pack_xasp_navigator_url_opens_the_browser(monkeypatch):
     monkeypatch.setattr(queries.webbrowser, "open", lambda url, **kwargs: opened.append(url))
     url = queries.pack_xasp_navigator_url(_support_graph(), open_in_browser=True)
     assert opened == [url]
+
+
+@pytest.mark.parametrize("program,model", [
+    ("{q}.", "q"),
+    ("{q} :- p. p.", "p q"),
+    ("a | b.", "a"),
+    ("a | b. a :- b. b :- a.", "a b"),
+    ("{a;b} = 1.", "a"),
+    ("c :- #count{1:a; 2:b} >= 1. {a;b}.", "a c"),
+])
+def test_enumerate_counter_models_of_stable_models(program, model):
+    assert enumerate_counter_models(SymbolicProgram.parse(program), Model.of_atoms(model.split())) == ()
+
+
+@pytest.mark.parametrize("program,model,expected", [
+    ("{q}. p :- q.", "p", [""]),
+    ("a | b. c.", "a b c", ["a c", "b c"]),
+    ("a :- b.", "a b", ["", "a"]),
+    ("{a;b} >= 1. c :- a.", "a b c", []),
+    ("{a;b} >= 1. c :- a.", "a c d", ["a c"]),
+])
+def test_enumerate_counter_models_are_proper_subsets_of_the_model(program, model, expected):
+    models = enumerate_counter_models(SymbolicProgram.parse(program), Model.of_atoms(model.split()))
+    assert sorted(str(model) for model in models) == expected
+
+
+def test_enumerate_counter_models_ignores_show():
+    models = enumerate_counter_models(SymbolicProgram.parse("a :- b. #show a/0."), Model.of_atoms("a", "b"))
+    assert sorted(str(model) for model in models) == ["", "a"]
+
+
+def test_validate_cannot_be_true_in_any_stable_model_with_choice_rules():
+    with pytest.raises(ValueError):
+        validate_cannot_be_true_in_any_stable_model(SymbolicProgram.parse("{__a}."), GroundAtom.parse("__a"))
+
+
+def test_validate_cannot_be_extended_to_stable_model_with_disjunction():
+    with pytest.raises(ValueError):
+        validate_cannot_be_extended_to_stable_model(SymbolicProgram.parse("__a | __b."),
+                                                    true_atoms=[GroundAtom.parse("__a")])
+
+
+def test_validate_functions_accept_iterators():
+    with pytest.raises(ValueError):
+        validate_in_all_models(SymbolicProgram.parse("{a}."), true_atoms=(atom for atom in [GroundAtom.parse("a")]))
+    with pytest.raises(ValueError):
+        validate_in_all_models(SymbolicProgram.parse("a."), false_atoms=iter([GroundAtom.parse("a")]))
+    with pytest.raises(ValueError):
+        validate_cannot_be_extended_to_stable_model(SymbolicProgram.parse("{__a}."),
+                                                    true_atoms=iter([GroundAtom.parse("__a")]))
+
+
+def test_validate_functions_ignore_show():
+    with pytest.raises(ValueError):
+        validate_in_all_models(SymbolicProgram.parse("a. #show b/0."), false_atoms=[GroundAtom.parse("a")])
+    validate_in_all_models_of_the_reduct(SymbolicProgram.parse("q :- not r. p :- q. #show q/0."),
+                                         model=Model.of_atoms("q"), true_atoms=[GroundAtom.parse("p")])
+
+
+def test_validate_in_all_models_of_the_reduct_with_choice_rules():
+    validate_in_all_models_of_the_reduct(SymbolicProgram.parse("{b} :- a. c :- b."), model=Model.of_atoms("a", "b"),
+                                         true_atoms=[GroundAtom.parse("c")])
+
+
+@pytest.mark.parametrize("program,expected", [
+    ("{a;b}. #show a/0.", ["", "a"]),
+    ("{a}. #show 1 : a.", ["", "1 a"]),
+    ("{a}. #show. #show 1 : a. #show \"s\" : not a.", ["1", "s"]),
+    ("{a;b}=1.", ["a", "b"]),
+    ("{p(1..2)}. -q :- p(1). #show -q/0.", ["", "-q"]),
+])
+def test_enumerate_models_with_show(program, expected):
+    assert sorted(str(model) for model in enumerate_models(SymbolicProgram.parse(program))) == expected
+
+
+def test_enumerate_models_up_to_counts_distinct_shown_models():
+    assert len(enumerate_models(SymbolicProgram.parse("{a;b;c}. #show a/0."), up_to=2)) == 2
+    assert len(enumerate_models(SymbolicProgram.parse("{a;b;c}. #show a/0."), up_to=3)) == 2
+
+
+@pytest.mark.parametrize("program,answer_set,query", [
+    ("p(1+1).", "p(2).", "p(2)."),
+    ("p(1..2). q(X) :- p(X).", "p(1..2). q(1..2).", "q(1)."),
+    ("p(1;2). q(X) :- p(X).", "p(1..2). q(1..2).", "q(2)."),
+    ("{p(1..2)} = 1. :- p(2).", "p(1).", "p(1)."),
+    ("q(X+1) :- p(X). p(1).", "p(1). q(2).", "q(2)."),
+])
+def test_explanation_graph_evaluates_arithmetic_intervals_and_pools(program, answer_set, query):
+    answer_set_model = Model.of_program(answer_set)
+    graph = explanation_graph(SymbolicProgram.parse(program), answer_set_model, [], Model.of_program(query))
+    nodes = [element for element in graph if element.predicate_name == "node"]
+    assert nodes
+    for node in nodes:
+        name = node.arguments[0].string
+        if name != "None":
+            assert (node.arguments[1].name == "true") == (GroundAtom.parse(name) in answer_set_model)
+
+
+def test_explanation_graph_rejects_unsupported_intervals_and_aggregates():
+    with pytest.raises(ValueError):
+        explanation_graph(SymbolicProgram.parse("p(1..2) | q."), Model.of_program("p(1). p(2)."), [],
+                          Model.of_program("p(1)."))
+    with pytest.raises(ValueError):
+        explanation_graph(SymbolicProgram.parse("{a}. c :- #count{1:a} >= 1."), Model.of_program("a. c."), [],
+                          Model.of_program("c."))
+
+
+def test_explanation_graph_takes_query_atoms_not_in_herbrand_base_from_the_answer_set():
+    graph = explanation_graph(SymbolicProgram.parse("a :- b. b."), Model.of_atoms("a", "b"), [GroundAtom.parse("b")],
+                              Model.of_atoms("a"))
+    assert '"a",true,(support,' in graph.as_facts
+
+
+@requires_clingo_and_wasp
+@pytest.mark.parametrize("program,expected", [
+    ("c. :- not a. a :- not c.", [[":- not a."]]),
+    ("{a}. :- not a. :- a.", [[":- not a."]]),
+    (":- . a.", [[":- ."]]),
+])
+def test_compute_minimal_unsatisfiable_subsets_are_minimal(program, expected):
+    res = compute_minimal_unsatisfiable_subsets(SymbolicProgram.parse(program), PositiveIntegerOrUnbounded.of_unbounded())
+    assert [[str(rule) for rule in mus] for mus in res] == expected
+
+
+@requires_clingo_and_wasp
+def test_compute_minimal_unsatisfiable_subsets_with_external():
+    res = compute_minimal_unsatisfiable_subsets(SymbolicProgram.parse("#external e. a :- e. e. :- a."))
+    assert [[str(rule) for rule in mus] for mus in res] == [["#external e. [false]", "a :- e.", "e.", ":- a."]]
+    with pytest.raises(ValueError):
+        compute_minimal_unsatisfiable_subsets(SymbolicProgram.parse("#external e. [true] :- e."))
