@@ -1,6 +1,9 @@
 import dataclasses
 import hashlib
+import json
+import os
 import re
+import tempfile
 from dataclasses import InitVar
 from pathlib import Path
 from typing import Optional
@@ -195,6 +198,8 @@ class Template:
     def __init_core_templates():
         if Template.__core_templates is not None:
             return
+        if Template.__load_core_templates_cache():
+            return
         Template.__core_templates = {}
         ids = ApplicationIds("dumbo")
 
@@ -322,6 +327,94 @@ __debug__("Expecting some instance of ", predicate({arity}), ", found none") :- 
             with open(Template.__core_templates_directory / file) as templates_file:
                 Template.__expand_program(SymbolicProgram.parse(templates_file.read()), ids=ids,
                                           register_templates=True)
+        Template.__save_core_templates_cache()
+
+    # ------------------------------------------------------------------------------------------------------------
+    # cache of the core templates
+    # ------------------------------------------------------------------------------------------------------------
+
+    __CACHE_FORMAT = 1
+
+    @staticmethod
+    def core_templates_cache_file() -> Optional[Path]:
+        """The file caching the expanded core templates, or None if caching is disabled (`DUMBO_ASP_NO_CACHE`).
+
+        The folder is `DUMBO_ASP_CACHE_DIR` if set, else `dumbo-asp` in the user cache folder. The name depends on a
+        digest of the sources of the package, of the core template files and of the clingo version, so any change
+        produces a new cache.
+        """
+        if os.environ.get("DUMBO_ASP_NO_CACHE"):
+            return None
+        folder = os.environ.get("DUMBO_ASP_CACHE_DIR")
+        if not folder:
+            base = os.environ.get("LOCALAPPDATA") if os.name == "nt" else os.environ.get("XDG_CACHE_HOME")
+            folder = Path(base) if base else Path.home() / ".cache"
+            folder = folder / "dumbo-asp"
+        digest = hashlib.sha256(f"{Template.__CACHE_FORMAT} {clingo.__version__}".encode())
+        package = Path(__file__).parent.parent
+        for path in sorted(package.rglob("*.py")) + [Template.__core_templates_directory / file
+                                                     for file in Template.__core_templates_files]:
+            digest.update(str(path.relative_to(package)).encode())
+            digest.update(path.read_bytes())
+        return Path(folder) / f"core-templates-{digest.hexdigest()[:24]}.json"
+
+    @staticmethod
+    def __load_core_templates_cache() -> bool:
+        try:
+            path = Template.core_templates_cache_file()
+            if path is None or not path.exists():
+                return False
+            data = json.loads(path.read_text())
+            templates = {}
+            for entry in data["templates"]:
+                metadata = entry["metadata"]
+                templates[entry["name"]] = Template(
+                    Template.Name.parse(entry["name"]),
+                    SymbolicProgram.parse(entry["program"]),
+                    entry["documentation"],
+                    Template.Metadata(
+                        topic=metadata["topic"],
+                        interface=tuple(Template.PredicateInfo(*predicate) for predicate in metadata["interface"]),
+                        example=metadata["example"],
+                        tests=tuple(Template.TestCase(*test) for test in metadata["tests"]),
+                    ),
+                    static_id=entry["static_id"],
+                    shared_costs=entry["shared_costs"],
+                )
+        except Exception:  # a missing, stale or corrupted cache is rebuilt
+            return False
+        Template.__core_templates = templates
+        return True
+
+    @staticmethod
+    def __save_core_templates_cache() -> None:
+        try:
+            path = Template.core_templates_cache_file()
+            if path is None:
+                return
+            data = {"format": Template.__CACHE_FORMAT, "templates": [{
+                "name": name,
+                "program": str(template.program),
+                "documentation": template.documentation,
+                "metadata": {
+                    "topic": template.metadata.topic,
+                    "interface": [[predicate.name, predicate.arity, predicate.role, predicate.description]
+                                  for predicate in template.metadata.interface],
+                    "example": template.metadata.example,
+                    "tests": [[test.input, test.expected] for test in template.metadata.tests],
+                },
+                "static_id": template.static_id,
+                "shared_costs": template.shared_costs,
+            } for name, template in Template.__core_templates.items()]}
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile("w", dir=path.parent, suffix=".tmp", delete=False) as file:
+                json.dump(data, file)
+            os.replace(file.name, path)
+            for stale in path.parent.glob("core-templates-*.json"):
+                if stale != path:
+                    stale.unlink(missing_ok=True)
+        except OSError:  # caching is an optimization: a read-only or missing home is fine
+            pass
 
     @staticmethod
     def core_template(name: str) -> "Template":

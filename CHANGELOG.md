@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Changed
+
+- **Faster start-up:** a script that imports dumbo-asp and expands a program now starts in about 0.2s instead of
+  3.7s (0.6s on the first run, which builds the cache of the core templates).
+  - The expanded core templates are cached in the user cache folder (`~/.cache/dumbo-asp`, or `DUMBO_ASP_CACHE_DIR`;
+    `DUMBO_ASP_NO_CACHE` disables it). The cache file is named after a digest of the package sources, the template
+    files and the clingo version, so it is rebuilt after any change; stale and corrupted cache files are replaced.
+    Tests use a temporary cache folder.
+  - Runtime type checks (typeguard) are off unless the environment variable `DUMBO_ASP_TYPECHECK` is set: they took
+    1.6s at import (typeguard re-parses a module for every decorated class) and slowed down every call. The tests
+    turn them on in `tests/conftest.py`.
+  - `SymbolicRule.head_atom` is cached, and the arguments of atoms and terms are built from their AST instead of
+    being printed and parsed again (new `SymbolicTerm.of`).
+
+## 0.5.2 (2026-12-19)
+
 ### Added
 
 - 23 core templates, extracted from the encodings of the ASP Competition 2015 and 2017 benchmarks:
@@ -23,13 +39,6 @@
 - `@dumbo/adjacent grid cells` and `@dumbo/king adjacent grid cells` are built on `@dumbo/grid moves by offsets`.
 - Core template files are loaded with `ordering` before `graphs` and `grids`, so that grid and graph templates can
   apply ordering templates.
-- **Faster start-up:** a script that imports dumbo-asp and expands a program now starts in about 0.6s instead of
-  3.7s.
-  - Runtime type checks (typeguard) are off unless the environment variable `DUMBO_ASP_TYPECHECK` is set: they took
-    1.6s at import (typeguard re-parses a module for every decorated class) and slowed down every call. The tests
-    turn them on in `tests/conftest.py`.
-  - `SymbolicRule.head_atom` is cached, and the arguments of atoms and terms are built from their AST instead of
-    being printed and parsed again (new `SymbolicTerm.of`).
 
 ## 0.5.1 (2026-12-17)
 

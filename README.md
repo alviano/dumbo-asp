@@ -19,6 +19,10 @@ $ poetry add dumbo-asp
 Runtime type checks of the API (with [typeguard](https://typeguard.readthedocs.io/)) are off by default, as they slow
 down import and execution; set the environment variable `DUMBO_ASP_TYPECHECK=1` to turn them on (the tests do).
 
+The expanded core templates are cached in `~/.cache/dumbo-asp` (`$XDG_CACHE_HOME`, or `%LOCALAPPDATA%` on Windows), so
+only the first run after installing or upgrading pays for building them. Set `DUMBO_ASP_CACHE_DIR` to use another
+folder, or `DUMBO_ASP_NO_CACHE=1` to disable the cache; `Template.core_templates_cache_file()` gives the file in use.
+
 ## Templates
 
 A template is defined by `__template__("name"). ... __end__.` and applied by
