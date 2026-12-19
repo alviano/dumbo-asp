@@ -1,6 +1,6 @@
 [project]
 name = "dumbo-asp"
-version = "0.5.2"
+version = "0.6.0"
 description = "Utilities for Answer Set Programming"
 authors = [{ name = "Mario Alviano", email = "mario.alviano@gmail.com" }]
 readme = "README.md"
