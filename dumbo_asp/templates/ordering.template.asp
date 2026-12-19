@@ -8,11 +8,13 @@ __template__("@dumbo/successor in natural order").
     __output__("next", 2, "(X,Y) if Y is the smallest element greater than X").
     __output__("first", 1, "the smallest element").
     __output__("last", 1, "the largest element").
+
     __example__.
         day(3). day(7). day(a). day(1).
         __apply_template__("@dumbo/successor in natural order", (element, day), (next, after), (first, monday), (last, sunday)).
         __expect_model__(after(1,3), after(3,7), after(7,a), monday(1), sunday(a)).
     __end_example__.
+
     __test__("one element").
         day(5).
         __apply_template__("@dumbo/successor in natural order", (element, day), (next, after), (first, monday), (last, sunday)).
@@ -32,11 +34,13 @@ __template__("@dumbo/rank in natural order").
     __topic__("ordering").
     __input__("element", 1, "the elements").
     __output__("rank", 2, "(Element,Position)").
+
     __example__.
         runner(c). runner(a). runner(b).
         __apply_template__("@dumbo/rank in natural order", (element, runner), (rank, place)).
         __expect_model__(place(a,1), place(b,2), place(c,3)).
     __end_example__.
+
     __test__("numbers before symbols").
         runner(b). runner(-1). runner(10).
         __apply_template__("@dumbo/rank in natural order", (element, runner), (rank, place)).
@@ -53,11 +57,13 @@ __template__("@dumbo/guess permutation").
     __topic__("ordering").
     __input__("element", 1, "the elements to order").
     __output__("position", 2, "(Element,Position)").
+
     __example__.
         task(a). task(b). slot(a,2).
         __apply_template__("@dumbo/guess permutation", (element, task), (position, slot)).
         __expect_model__(slot(a,2), slot(b,1)).
     __end_example__.
+
     __test__.
         task(a). task(b). slot(a,3).
         __apply_template__("@dumbo/guess permutation", (element, task), (position, slot)).
@@ -80,11 +86,13 @@ __template__("@dumbo/at most k in sliding window").
     __input__("on", 2, "(Sequence,Pos)").
     __input__("window", 1, "the length of the window").
     __input__("max_in_window", 1, "the maximum number of on positions in a window").
+
     __example__.
         week(3). max_days(2). works(ann,1). works(ann,2). works(ann,4). works(ann,5).
         __apply_template__("@dumbo/at most k in sliding window", (on, works), (window, week), (max_in_window, max_days)).
         __expect__(sat).
     __end_example__.
+
     __test__.
         week(3). max_days(2). works(ann,1). works(ann,2). works(ann,3).
         __apply_template__("@dumbo/at most k in sliding window", (on, works), (window, week), (max_in_window, max_days)).
@@ -103,11 +111,13 @@ __template__("@dumbo/value changes along sequence").
     __input__("value", 3, "(Sequence,Pos,Value)").
     __output__("change", 2, "(Sequence,Pos) where the value changes").
     __output__("changes", 2, "(Sequence,Number of changes)").
+
     __example__.
         shift(ann,1,day). shift(ann,2,day). shift(ann,3,night). shift(ann,5,day).
         __apply_template__("@dumbo/value changes along sequence", (value, shift), (change, switch), (changes, switches)).
         __expect_model__(switch(ann,3), switch(ann,5), switches(ann,2)).
     __end_example__.
+
     __test__("constant sequence").
         shift(bob,1,day). shift(bob,4,day).
         __apply_template__("@dumbo/value changes along sequence", (value, shift), (change, switch), (changes, switches)).
@@ -131,11 +141,13 @@ __template__("@dumbo/successor in natural order per group").
     __output__("next", 3, "(Group,X,Y) if Y is the smallest element of Group greater than X").
     __output__("first", 2, "(Group,Smallest element)").
     __output__("last", 2, "(Group,Largest element)").
+
     __example__.
         scheduled_on(9,mon). scheduled_on(14,mon). scheduled_on(10,tue).
         __apply_template__("@dumbo/successor in natural order per group", (in_group, scheduled_on), (next, then), (first, opens), (last, closes)).
         __expect_model__(then(mon,9,14), opens(mon,9), closes(mon,14), opens(tue,10), closes(tue,10)).
     __end_example__.
+
     __test__("numbers and symbols").
         scheduled_on(b,g). scheduled_on(1,g). scheduled_on(a,g).
         __apply_template__("@dumbo/successor in natural order per group", (in_group, scheduled_on), (next, then), (first, opens), (last, closes)).
@@ -157,11 +169,13 @@ __template__("@dumbo/guess increasing mapping").
     __input__("source", 1, "the elements to map").
     __input__("target", 1, "the possible images").
     __output__("map", 2, "(Source,Target)").
+
     __example__.
         pattern_pos(1..2). text_pos(1..2).
         __apply_template__("@dumbo/guess increasing mapping", (source, pattern_pos), (target, text_pos), (map, matched_at)).
         __expect_model__(matched_at(1,1), matched_at(2,2)).
     __end_example__.
+
     __test__.
         pattern_pos(1..3). text_pos(1..2).
         __apply_template__("@dumbo/guess increasing mapping", (source, pattern_pos), (target, text_pos), (map, matched_at)).
@@ -185,17 +199,20 @@ __template__("@dumbo/guess permutation per group").
     __topic__("ordering").
     __input__("in_group", 2, "(Element,Group)").
     __output__("position", 2, "(Element,Position within its group)").
+
     __example__.
         in_layer(a,1). in_layer(b,1). in_layer(c,2). slot(a,2).
         __apply_template__("@dumbo/guess permutation per group", (in_group, in_layer), (position, slot)).
         __expect_model__(slot(a,2), slot(b,1), slot(c,1)).
     __end_example__.
+
     __test__.
         in_layer(a,1). in_layer(b,1).
         :- slot(a,P), slot(b,P).
         __apply_template__("@dumbo/guess permutation per group", (in_group, in_layer), (position, slot)).
         __expect__(sat).
     __end_test__.
+
     __test__.
         in_layer(a,1). in_layer(b,1).
         :- not slot(a,1).

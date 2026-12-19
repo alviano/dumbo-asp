@@ -58,6 +58,12 @@ Arity variants (e.g. `@dumbo/exact copy (arity 0)` ... `(arity 9)`) are shown as
 variants are mentioned in the entry of their base template. `Template.catalogue_entries()` and
 `Template.search_entries()` return the same data as objects.
 
+### Syntax highlighting
+
+[`editors/dumbo-asp`](editors/dumbo-asp) is a TextMate grammar for ASP with the constructs of dumbo-asp (templates,
+examples, tests, expectations), for VS Code, and as the bundle `editors/dumbo-asp.tmbundle` for PyCharm
+(*Settings → Editor → TextMate Bundles*): see its README.
+
 ### Metadata of a template
 
 Every core template declares its metadata next to its definition:

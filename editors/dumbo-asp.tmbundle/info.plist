@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>contactName</key>
+	<string>dumbo-asp</string>
+	<key>description</key>
+	<string>Answer Set Programming (clingo) with dumbo-asp templates, examples and tests</string>
+	<key>name</key>
+	<string>dumbo-asp</string>
+	<key>uuid</key>
+	<string>0b7c4e2a-3d1f-4a6b-9e8c-2f5a7d1c3b90</string>
+</dict>
+</plist>

@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-19)
+
+### Added
+
+- Syntax highlighting for PyCharm and VS Code (`editors/dumbo-asp`, a TextMate grammar): clingo syntax plus
+  template, example and test blocks, metadata, `__apply_template__`, expectations and local predicates; blocks fold.
 
 ### Changed
 

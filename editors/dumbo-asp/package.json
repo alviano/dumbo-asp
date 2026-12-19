@@ -1,0 +1,23 @@
+{
+  "name": "dumbo-asp",
+  "displayName": "dumbo-asp",
+  "description": "Syntax highlighting for Answer Set Programming (clingo) with dumbo-asp templates, examples and tests",
+  "version": "0.1.0",
+  "publisher": "dumbo-asp",
+  "license": "Apache-2.0",
+  "engines": {"vscode": "^1.60.0"},
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [{
+      "id": "dumbo-asp",
+      "aliases": ["dumbo-asp", "ASP", "clingo"],
+      "extensions": [".asp", ".lp"],
+      "configuration": "./language-configuration.json"
+    }],
+    "grammars": [{
+      "language": "dumbo-asp",
+      "scopeName": "source.dumbo-asp",
+      "path": "./syntaxes/dumbo-asp.tmLanguage.json"
+    }]
+  }
+}

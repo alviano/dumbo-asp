@@ -1,0 +1,214 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "dumbo-asp",
+  "scopeName": "source.dumbo-asp",
+  "fileTypes": [
+    "asp",
+    "lp"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#dumbo"
+    },
+    {
+      "include": "#directives"
+    },
+    {
+      "include": "#operators"
+    },
+    {
+      "include": "#terms"
+    },
+    {
+      "include": "#punctuation"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.block.dumbo-asp",
+          "begin": "%\\*",
+          "end": "\\*%"
+        },
+        {
+          "name": "comment.line.percentage.dumbo-asp",
+          "match": "%.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "comment": "template names, e.g. \"@dumbo/transitive closure\"",
+          "match": "(\\\")(@[^\\\"\\\\/]+/)([^\\\"\\\\]*)(\\\")",
+          "captures": {
+            "1": {
+              "name": "string.quoted.double.dumbo-asp punctuation.definition.string.begin.dumbo-asp"
+            },
+            "2": {
+              "name": "entity.name.namespace.dumbo-asp"
+            },
+            "3": {
+              "name": "entity.name.type.template.dumbo-asp"
+            },
+            "4": {
+              "name": "string.quoted.double.dumbo-asp punctuation.definition.string.end.dumbo-asp"
+            }
+          }
+        },
+        {
+          "name": "string.quoted.double.dumbo-asp",
+          "begin": "\"",
+          "end": "\"",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.dumbo-asp"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.dumbo-asp"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.dumbo-asp",
+              "match": "\\\\."
+            },
+            {
+              "name": "markup.inline.raw.dumbo-asp",
+              "match": "`[^`\\\"]*`"
+            }
+          ]
+        }
+      ]
+    },
+    "dumbo": {
+      "patterns": [
+        {
+          "comment": "blocks: templates, examples and tests",
+          "name": "keyword.control.block.dumbo-asp",
+          "match": "\\b__(template|end|test|end_test|example|end_example)__\\b"
+        },
+        {
+          "name": "keyword.other.apply.dumbo-asp",
+          "match": "\\b__apply_template__\\b"
+        },
+        {
+          "comment": "metadata of a template",
+          "name": "storage.type.metadata.dumbo-asp",
+          "match": "\\b__(doc|topic|input|output|shared_costs)__\\b"
+        },
+        {
+          "comment": "expectations of tests",
+          "name": "support.function.expectation.dumbo-asp",
+          "match": "\\b__(expect|expect_model|expect_models|expect_true|expect_false|expect_possible|expect_cost|project)__\\b"
+        },
+        {
+          "name": "keyword.other.debug.dumbo-asp",
+          "match": "\\b__debug(_off)?__\\b"
+        },
+        {
+          "comment": "local predicates and constants of templates",
+          "name": "variable.other.local.dumbo-asp",
+          "match": "\\b__[a-z][A-Za-z0-9_']*"
+        }
+      ]
+    },
+    "directives": {
+      "patterns": [
+        {
+          "name": "keyword.control.directive.dumbo-asp",
+          "match": "#(show|const|minimize|minimise|maximize|maximise|program|include|external|heuristic|project|defined|edge|script|end|theory)\\b"
+        },
+        {
+          "name": "support.function.aggregate.dumbo-asp",
+          "match": "#(count|sum\\+?|min|max)\\b"
+        },
+        {
+          "name": "constant.language.dumbo-asp",
+          "match": "#(true|false|inf|sup|infimum|supremum)\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.logical.dumbo-asp",
+          "match": "\\bnot\\b"
+        },
+        {
+          "name": "keyword.operator.rule.dumbo-asp",
+          "match": ":-|:~"
+        },
+        {
+          "name": "keyword.operator.range.dumbo-asp",
+          "match": "\\.\\."
+        },
+        {
+          "name": "keyword.operator.comparison.dumbo-asp",
+          "match": "<=|>=|!=|==|<|>|="
+        },
+        {
+          "name": "keyword.operator.arithmetic.dumbo-asp",
+          "match": "\\*\\*|[-+*/\\\\&?^~]"
+        },
+        {
+          "name": "keyword.operator.priority.dumbo-asp",
+          "match": "@"
+        },
+        {
+          "name": "keyword.operator.separator.dumbo-asp",
+          "match": "[|;:]"
+        }
+      ]
+    },
+    "terms": {
+      "patterns": [
+        {
+          "name": "variable.language.anonymous.dumbo-asp",
+          "match": "\\b_\\b"
+        },
+        {
+          "name": "variable.other.dumbo-asp",
+          "match": "\\b_*[A-Z][A-Za-z0-9_']*"
+        },
+        {
+          "name": "entity.name.function.predicate.dumbo-asp",
+          "match": "\\b[a-z][A-Za-z0-9_']*(?=\\s*\\()"
+        },
+        {
+          "name": "constant.numeric.integer.dumbo-asp",
+          "match": "\\b[0-9]+\\b"
+        },
+        {
+          "name": "constant.other.symbol.dumbo-asp",
+          "match": "\\b[a-z][A-Za-z0-9_']*"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.terminator.rule.dumbo-asp",
+          "match": "\\."
+        },
+        {
+          "name": "punctuation.separator.comma.dumbo-asp",
+          "match": ","
+        },
+        {
+          "name": "punctuation.section.brackets.dumbo-asp",
+          "match": "[(){}\\[\\]]"
+        }
+      ]
+    }
+  }
+}

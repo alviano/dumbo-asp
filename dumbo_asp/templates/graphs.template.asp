@@ -7,11 +7,13 @@ __template__("@dumbo/reachable nodes").
     __input__("start", 1, "the source nodes").
     __input__("link", 2, "directed edges").
     __output__("reach", 1, "nodes reachable from some start node (start nodes included)").
+
     __example__.
         depot(a). road(a,b). road(b,c). road(d,a).
         __apply_template__("@dumbo/reachable nodes", (start, depot), (link, road), (reach, served)).
         __expect_model__(served(a), served(b), served(c)).
     __end_example__.
+
     __test__("cycle and two start nodes").
         depot(a). depot(c). road(a,b). road(b,a). road(d,c).
         __apply_template__("@dumbo/reachable nodes", (start, depot), (link, road), (reach, served)).
@@ -32,21 +34,25 @@ __template__("@dumbo/connected graph").
     __topic__("graphs").
     __input__("node", 1, "the nodes").
     __input__("link", 2, "directed edges").
+
     __example__.
         room(1). room(2). room(3). door(1,2). door(2,3).
         __apply_template__("@dumbo/connected graph", (node, room), (link, door)).
         __expect__(sat).
     __end_example__.
+
     __test__.
         room(1). room(2). room(3). door(1,2).
         __apply_template__("@dumbo/connected graph", (node, room), (link, door)).
         __expect__(unsat).
     __end_test__.
+
     __test__.
         room(1). room(2). room(3). door(1,2). door(1,3).
         __apply_template__("@dumbo/connected graph", (node, room), (link, door)).
         __expect__(sat).
     __end_test__.
+
     __test__("graph on grid coordinates").
         cell(1,1). cell(1,2). cell(2,2).
         node((R,C)) :- cell(R,C).
@@ -54,11 +60,13 @@ __template__("@dumbo/connected graph").
         __apply_template__("@dumbo/connected graph").
         __expect__(sat).
     __end_test__.
+
     __test__("reachability from the smallest node only").
         node(1). node(2). node(3). link(1,2). link(1,3). link(3,2).
         __apply_template__("@dumbo/connected graph").
         __expect__(sat).
     __end_test__.
+
     __test__("links are directed").
         node(1). node(2). node(3). link(2,1). link(3,2).
         __apply_template__("@dumbo/connected graph").
@@ -79,6 +87,7 @@ __template__("@dumbo/connected undirected graph").
     __topic__("graphs").
     __input__("node", 1, "the nodes").
     __input__("link", 2, "edges, in either or both directions").
+
     __example__.
         island(1,1,1). island(1,3,2). island(3,3,1). bridge(1,1,1,3,1). bridge(3,3,1,3,1).
         isl((R,C)) :- island(R,C,_).
@@ -86,6 +95,7 @@ __template__("@dumbo/connected undirected graph").
         __apply_template__("@dumbo/connected undirected graph", (node, isl), (link, adj)).
         __expect__(sat).
     __end_example__.
+
     __test__.
         island(1,1,1). island(1,3,1). island(3,3,1). bridge(1,1,1,3,1).
         isl((R,C)) :- island(R,C,_).
@@ -93,6 +103,7 @@ __template__("@dumbo/connected undirected graph").
         __apply_template__("@dumbo/connected undirected graph", (node, isl), (link, adj)).
         __expect__(unsat).
     __end_test__.
+
     __test__("links in one direction").
         node(1). node(2). node(3). link(2,1). link(3,2).
         __apply_template__("@dumbo/connected undirected graph").
@@ -112,11 +123,13 @@ __template__("@dumbo/spanning tree of undirected graph").
     __input__("node", 1, "the nodes").
     __input__("link", 2, "edges; only links X-Y with X < Y are used, so give them in that direction or in both").
     __output__("tree", 2, "guessed edges X-Y (X < Y) of a spanning tree").
+
     __example__.
         city(1). city(2). city(3). road(1,2). road(2,3).
         __apply_template__("@dumbo/spanning tree of undirected graph", (node, city), (link, road), (tree, built)).
         __expect_model__(built(1,2), built(2,3)).
     __end_example__.
+
     __test__("path graph").
         link(2,1). link(2,3).
         __apply_template__("@dumbo/collect arguments (arity 2)", (input, link), (output, node)).
@@ -143,6 +156,7 @@ __template__("@dumbo/all simple directed paths and their length").
     __output__("path", 1, "paths, as reversed lists (Last,(...,(First,nil)))").
     __output__("in_path", 2, "Node occurs in Path").
     __output__("path_length", 2, "Path has Length links").
+
     __example__.
         stop(1). stop(2). line(1,2).
         __apply_template__("@dumbo/all simple directed paths and their length", (node, stop), (link, line)).
@@ -150,6 +164,7 @@ __template__("@dumbo/all simple directed paths and their length").
             in_path(2,(2,(1,nil))), in_path(1,(2,(1,nil))), path_length((1,nil),0), path_length((2,nil),0),
             path_length((2,(1,nil)),1)).
     __end_example__.
+
     __test__("cycle and self-loop").
         stop(1). stop(2). line(1,2). line(2,1). line(2,2).
         __apply_template__("@dumbo/all simple directed paths and their length", (node, stop), (link, line)).
@@ -187,6 +202,7 @@ __template__("@dumbo/all simple directed paths").
     __input__("max_length", 1, "optional bound on the number of links of a path").
     __output__("path", 1, "paths, as reversed lists (Last,(...,(First,nil)))").
     __output__("in_path", 2, "Node occurs in Path").
+
     __example__.
         stop(1). stop(2). stop(3). line(1,2). line(2,3). max_hops(1).
         __apply_template__("@dumbo/all simple directed paths", (node, stop), (link, line), (max_length, max_hops)).
@@ -194,6 +210,7 @@ __template__("@dumbo/all simple directed paths").
             in_path(1,(1,nil)), in_path(2,(2,nil)), in_path(3,(3,nil)), in_path(1,(2,(1,nil))),
             in_path(2,(2,(1,nil))), in_path(2,(3,(2,nil))), in_path(3,(3,(2,nil)))).
     __end_example__.
+
     __test__("all paths").
         link(1,2). link(2,3). link(2,4).
         __apply_template__("@dumbo/collect arguments (arity 2)", (input, link), (output, node)).
@@ -201,6 +218,7 @@ __template__("@dumbo/all simple directed paths").
         __expect_model__(path((1,nil)), path((2,nil)), path((3,nil)), path((4,nil)), path((2,(1,nil))), path((3,(2,nil))),
             path((4,(2,nil))), path((3,(2,(1,nil)))), path((4,(2,(1,nil))))).
     __end_test__.
+
     __test__("paths of at most one link").
         link(1,2). link(2,3). link(2,4).
         __apply_template__("@dumbo/collect arguments (arity 2)", (input, link), (output, node)).
@@ -209,6 +227,7 @@ __template__("@dumbo/all simple directed paths").
         __expect_true__(path((2,(1,nil))), path((3,(2,nil))), path((4,(2,nil)))).
         __expect_false__(path((3,(2,(1,nil)))), path((4,(2,(1,nil))))).
     __end_test__.
+
     __test__("cycle and self-loop").
         stop(1). stop(2). line(1,2). line(2,1). line(2,2).
         __apply_template__("@dumbo/all simple directed paths", (node, stop), (link, line), (max_length, max_hops)).
@@ -231,12 +250,14 @@ __template__("@dumbo/all simple directed paths of given length").
     __input__("length", 1, "the number of links of the paths").
     __output__("path", 1, "paths, as reversed lists (Last,(...,(First,nil)))").
     __output__("in_path", 2, "Node occurs in Path").
+
     __example__.
         stop(1). stop(2). stop(3). line(1,2). line(2,3). hops(2).
         __apply_template__("@dumbo/all simple directed paths of given length", (node, stop), (link, line), (length, hops)).
         __expect_model__(path((3,(2,(1,nil)))), in_path(1,(3,(2,(1,nil)))), in_path(2,(3,(2,(1,nil)))),
             in_path(3,(3,(2,(1,nil))))).
     __end_example__.
+
     __test__("paths of two links").
         link(1,2). link(2,3). link(2,4).
         __apply_template__("@dumbo/collect arguments (arity 2)", (input, link), (output, node)).
@@ -262,11 +283,13 @@ __template__("@dumbo/cycle detection").
     __topic__("graphs").
     __input__("link", 2, "directed edges").
     __output__("cycle", 1, "nodes on some directed cycle (including self-loops)").
+
     __example__.
         depends_on(a,b). depends_on(b,a). depends_on(b,c).
         __apply_template__("@dumbo/cycle detection", (link, depends_on), (cycle, in_cycle)).
         __expect_model__(in_cycle(a), in_cycle(b)).
     __end_example__.
+
     __test__("one cycle").
         link(1,2). link(2,3). link(2,4). link(3,1).
         __apply_template__("@dumbo/cycle detection").
@@ -289,11 +312,13 @@ __template__("@dumbo/strongly connected components").
     __input__("link", 2, "directed edges").
     __output__("scc", 1, "SCC IDs (smallest node of the SCC)").
     __output__("in_scc", 2, "Node belongs to SCC ID").
+
     __example__.
         city(1). city(2). city(3). road(1,2). road(2,1). road(2,3).
         __apply_template__("@dumbo/strongly connected components", (node, city), (link, road)).
         __expect_model__(scc(1), scc(3), in_scc(1,1), in_scc(2,1), in_scc(3,3)).
     __end_example__.
+
     __test__("one cycle and a sink").
         link(1,2). link(2,3). link(2,4). link(3,1).
         __apply_template__("@dumbo/collect arguments (arity 2)", (input, link), (output, node)).
@@ -321,11 +346,13 @@ __template__("@dumbo/condensation graph").
     __output__("scc", 1, "SCC IDs (smallest node of the SCC)").
     __output__("in_scc", 2, "Node belongs to SCC ID").
     __output__("scc_link", 2, "links between different SCCs").
+
     __example__.
         city(1). city(2). city(3). road(1,2). road(2,1). road(2,3).
         __apply_template__("@dumbo/condensation graph", (node, city), (link, road)).
         __expect_model__(scc(1), scc(3), in_scc(1,1), in_scc(2,1), in_scc(3,3), scc_link(1,3)).
     __end_example__.
+
     __test__("one cycle and a sink").
         link(1,2). link(2,3). link(2,4). link(3,1).
         __apply_template__("@dumbo/collect arguments (arity 2)", (input, link), (output, node)).
@@ -347,11 +374,13 @@ __template__("@dumbo/hamiltonian cycle").
     __input__("node", 1, "the nodes").
     __input__("link", 2, "directed edges").
     __output__("cycle", 2, "guessed edges of the cycle").
+
     __example__.
         city(1). city(2). city(3). road(1,2). road(2,3). road(3,1).
         __apply_template__("@dumbo/hamiltonian cycle", (node, city), (link, road), (cycle, tour)).
         __expect_model__(tour(1,2), tour(2,3), tour(3,1)).
     __end_example__.
+
     __test__.
         city(1). city(2). city(3). road(1,2). road(2,3). road(3,2).
         __apply_template__("@dumbo/hamiltonian cycle", (node, city), (link, road), (cycle, tour)).
@@ -373,16 +402,19 @@ __template__("@dumbo/hamiltonian path").
     __input__("node", 1, "the nodes").
     __input__("link", 2, "directed edges").
     __output__("path", 2, "guessed edges of the path").
+
     __example__.
         city(1). city(2). city(3). road(1,2). road(2,3). road(3,2).
         __apply_template__("@dumbo/hamiltonian path", (node, city), (link, road), (path, route)).
         __expect_model__(route(1,2), route(2,3)).
     __end_example__.
+
     __test__.
         city(1). city(2). city(3). road(1,2). road(1,3).
         __apply_template__("@dumbo/hamiltonian path", (node, city), (link, road), (path, route)).
         __expect__(unsat).
     __end_test__.
+
     __test__.
         city(1).
         __apply_template__("@dumbo/hamiltonian path", (node, city), (link, road), (path, route)).
@@ -408,11 +440,13 @@ __template__("@dumbo/graph coloring").
     __input__("link", 2, "edges, in either or both directions").
     __input__("color", 1, "the available colors").
     __output__("assign", 2, "(Node,Color) for each node").
+
     __example__.
         country(a). country(b). colour(r). colour(g). border(a,b). painted(a,r).
         __apply_template__("@dumbo/graph coloring", (node, country), (link, border), (color, colour), (assign, painted)).
         __expect_model__(painted(a,r), painted(b,g)).
     __end_example__.
+
     __test__.
         country(a). country(b). country(c). colour(r). colour(g). border(a,b). border(b,c). border(a,c).
         __apply_template__("@dumbo/graph coloring", (node, country), (link, border), (color, colour), (assign, painted)).
@@ -431,11 +465,13 @@ __template__("@dumbo/independent set").
     __topic__("graphs").
     __input__("link", 2, "edges, in either or both directions").
     __input__("selected", 1, "the selected nodes").
+
     __example__.
         conflict(a,b). conflict(b,c). invited(a). invited(c).
         __apply_template__("@dumbo/independent set", (link, conflict), (selected, invited)).
         __expect__(sat).
     __end_example__.
+
     __test__.
         conflict(a,b). conflict(b,c). invited(a). invited(b).
         __apply_template__("@dumbo/independent set", (link, conflict), (selected, invited)).
@@ -453,11 +489,13 @@ __template__("@dumbo/clique").
     __topic__("graphs").
     __input__("link", 2, "edges, in either or both directions").
     __input__("selected", 1, "the selected nodes").
+
     __example__.
         friend(a,b). friend(b,c). friend(c,a). group(a). group(b). group(c).
         __apply_template__("@dumbo/clique", (link, friend), (selected, group)).
         __expect__(sat).
     __end_example__.
+
     __test__.
         friend(a,b). friend(b,c). group(a). group(b). group(c).
         __apply_template__("@dumbo/clique", (link, friend), (selected, group)).
@@ -475,11 +513,13 @@ __template__("@dumbo/vertex cover").
     __topic__("graphs").
     __input__("link", 2, "edges").
     __input__("selected", 1, "the selected nodes").
+
     __example__.
         corridor(a,b). corridor(b,c). guard(b).
         __apply_template__("@dumbo/vertex cover", (link, corridor), (selected, guard)).
         __expect__(sat).
     __end_example__.
+
     __test__.
         corridor(a,b). corridor(b,c). guard(a).
         __apply_template__("@dumbo/vertex cover", (link, corridor), (selected, guard)).
@@ -498,11 +538,13 @@ __template__("@dumbo/dominating set").
     __input__("node", 1, "the nodes").
     __input__("link", 2, "edges, in either or both directions").
     __input__("selected", 1, "the selected nodes").
+
     __example__.
         town(a). town(b). town(c). road(a,b). road(c,b). hospital(b).
         __apply_template__("@dumbo/dominating set", (node, town), (link, road), (selected, hospital)).
         __expect__(sat).
     __end_example__.
+
     __test__.
         town(a). town(b). town(c). road(a,b). road(c,b). hospital(a).
         __apply_template__("@dumbo/dominating set", (node, town), (link, road), (selected, hospital)).
@@ -524,11 +566,13 @@ __template__("@dumbo/perfect matching").
     __input__("node", 1, "the nodes").
     __input__("link", 2, "edges, in either or both directions").
     __output__("matching", 2, "(X,Y) with X < Y for each matched pair").
+
     __example__.
         dancer(1..4). compatible(1,2). compatible(2,3). compatible(3,4).
         __apply_template__("@dumbo/perfect matching", (node, dancer), (link, compatible), (matching, couple)).
         __expect_model__(couple(1,2), couple(3,4)).
     __end_example__.
+
     __test__.
         dancer(1..3). compatible(1,2). compatible(2,3).
         __apply_template__("@dumbo/perfect matching", (node, dancer), (link, compatible), (matching, couple)).
@@ -549,16 +593,19 @@ __template__("@dumbo/bipartite graph").
     __input__("node", 1, "the nodes").
     __input__("link", 2, "edges, in either or both directions").
     __output__("part", 1, "the nodes of one of the two parts").
+
     __example__.
         person(1..4). rivals(1,2). rivals(2,3). rivals(3,4). rivals(4,1).
         __apply_template__("@dumbo/bipartite graph", (node, person), (link, rivals), (part, team_a)).
         __expect__(sat).
     __end_example__.
+
     __test__.
         person(1..3). rivals(1,2). rivals(2,3). rivals(3,1).
         __apply_template__("@dumbo/bipartite graph", (node, person), (link, rivals), (part, team_a)).
         __expect__(unsat).
     __end_test__.
+
     __test__.
         person(1..2). rivals(1,2). team_a(1).
         __apply_template__("@dumbo/bipartite graph", (node, person), (link, rivals), (part, team_a)).
@@ -580,11 +627,13 @@ __template__("@dumbo/node degrees").
     __input__("link", 2, "directed edges").
     __output__("in_degree", 2, "(Node,Number of incoming links)").
     __output__("out_degree", 2, "(Node,Number of outgoing links)").
+
     __example__.
         page(a). page(b). page(c). hyperlink(a,b). hyperlink(c,b).
         __apply_template__("@dumbo/node degrees", (node, page), (link, hyperlink), (in_degree, cited), (out_degree, cites)).
         __expect_model__(cited(a,0), cited(b,2), cited(c,0), cites(a,1), cites(b,0), cites(c,1)).
     __end_example__.
+
     __test__("self-loop").
         page(a). hyperlink(a,a).
         __apply_template__("@dumbo/node degrees", (node, page), (link, hyperlink), (in_degree, cited), (out_degree, cites)).
@@ -604,11 +653,13 @@ __template__("@dumbo/shortest distance").
     __input__("start", 1, "the source nodes").
     __input__("link", 2, "directed edges").
     __output__("distance", 2, "(Node,Length of a shortest path from some start node)").
+
     __example__.
         home(a). road(a,b). road(b,c). road(a,c). road(c,d).
         __apply_template__("@dumbo/shortest distance", (start, home), (link, road), (distance, hops)).
         __expect_model__(hops(a,0), hops(b,1), hops(c,1), hops(d,2)).
     __end_example__.
+
     __test__("two start nodes and an unreachable node").
         home(a). home(c). road(a,b). road(b,c). road(c,d). road(e,a).
         __apply_template__("@dumbo/shortest distance", (start, home), (link, road), (distance, hops)).
@@ -630,11 +681,13 @@ __template__("@dumbo/weighted shortest distance").
     __input__("start", 1, "the source nodes").
     __input__("link", 3, "(From,To,Weight) directed edges with positive integer weight").
     __output__("distance", 2, "(Node,Length of a shortest path from some start node)").
+
     __example__.
         home(a). road(a,b,5). road(a,c,1). road(c,b,2). road(b,d,1).
         __apply_template__("@dumbo/weighted shortest distance", (start, home), (link, road), (distance, km)).
         __expect_model__(km(a,0), km(b,3), km(c,1), km(d,4)).
     __end_example__.
+
     __test__("cycle").
         home(a). road(a,b,2). road(b,a,1). road(b,c,2). road(a,c,5).
         __apply_template__("@dumbo/weighted shortest distance", (start, home), (link, road), (distance, km)).
@@ -653,11 +706,13 @@ __template__("@dumbo/acyclic graph").
     ).
     __topic__("graphs").
     __input__("link", 2, "directed edges").
+
     __example__.
         before(a,b). before(b,c). before(a,c).
         __apply_template__("@dumbo/acyclic graph", (link, before)).
         __expect__(sat).
     __end_example__.
+
     __test__.
         before(a,b). before(b,c). before(c,a).
         __apply_template__("@dumbo/acyclic graph", (link, before)).
@@ -681,12 +736,14 @@ __template__("@dumbo/topological levels").
     __input__("node", 1, "the nodes").
     __input__("link", 2, "directed edges, without cycles").
     __output__("level", 2, "(Node,Level)").
+
     __example__.
         course(a). course(b). course(c). course(d). prerequisite(a,b). prerequisite(b,c). prerequisite(a,c).
         prerequisite(d,c).
         __apply_template__("@dumbo/topological levels", (node, course), (link, prerequisite), (level, semester)).
         __expect_model__(semester(a,0), semester(b,1), semester(c,2), semester(d,0)).
     __end_example__.
+
     __test__("longest path wins").
         course(a). course(b). course(c). course(d). course(e). prerequisite(a,b). prerequisite(b,c). prerequisite(c,d). prerequisite(a,d).
         __apply_template__("@dumbo/topological levels", (node, course), (link, prerequisite), (level, semester)).
@@ -709,11 +766,13 @@ __template__("@dumbo/rooted spanning tree").
     __input__("link", 2, "directed edges").
     __input__("root", 1, "the root of the tree").
     __output__("parent", 2, "(Child,Parent)").
+
     __example__.
         pc(s). pc(a). pc(b). server(s). cable(s,a). cable(a,b).
         __apply_template__("@dumbo/rooted spanning tree", (node, pc), (link, cable), (root, server), (parent, uplink)).
         __expect_model__(uplink(a,s), uplink(b,a)).
     __end_example__.
+
     __test__.
         pc(s). pc(a). pc(b). server(s). cable(s,a). cable(b,a).
         __apply_template__("@dumbo/rooted spanning tree", (node, pc), (link, cable), (root, server), (parent, uplink)).
@@ -737,17 +796,20 @@ __template__("@dumbo/guess path between two nodes").
     __input__("source", 1, "the start of the path").
     __input__("target", 1, "the end of the path").
     __output__("path", 2, "guessed edges of the path").
+
     __example__.
         road(a,b). road(b,c). road(a,c). road(c,a). home(a). work(c).
         :- route(a,c).
         __apply_template__("@dumbo/guess path between two nodes", (link, road), (source, home), (target, work), (path, route)).
         __expect_model__(route(a,b), route(b,c)).
     __end_example__.
+
     __test__.
         road(a,b). road(c,b). home(a). work(c).
         __apply_template__("@dumbo/guess path between two nodes", (link, road), (source, home), (target, work), (path, route)).
         __expect__(unsat).
     __end_test__.
+
     __test__.
         road(a,b). road(b,c). road(c,d). road(d,c). home(a). work(b).
         :- not route(c,d).
@@ -774,21 +836,25 @@ __template__("@dumbo/eulerian path").
     __topic__("graphs").
     __input__("link", 2, "edges, in either or both directions").
     __input__("closed", 0, "optional: require a circuit").
+
     __example__.
         bridge(a,b). bridge(b,c). bridge(c,a). bridge(c,d).
         __apply_template__("@dumbo/eulerian path", (link, bridge)).
         __expect__(sat).
     __end_example__.
+
     __test__.
         bridge(a,b). bridge(b,c). bridge(c,a). bridge(c,d). closed.
         __apply_template__("@dumbo/eulerian path", (link, bridge)).
         __expect__(unsat).
     __end_test__.
+
     __test__.
         bridge(a,b). bridge(a,c). bridge(a,d).
         __apply_template__("@dumbo/eulerian path", (link, bridge)).
         __expect__(unsat).
     __end_test__.
+
     __test__.
         bridge(a,b). bridge(c,d).
         __apply_template__("@dumbo/eulerian path", (link, bridge)).
@@ -812,11 +878,13 @@ __template__("@dumbo/articulation points").
     __topic__("graphs").
     __input__("link", 2, "edges, in either or both directions").
     __output__("articulation", 1, "the articulation points").
+
     __example__.
         cable(a,b). cable(b,c). cable(c,a). cable(c,d).
         __apply_template__("@dumbo/articulation points", (link, cable), (articulation, critical)).
         __expect_model__(critical(c)).
     __end_example__.
+
     __test__.
         cable(a,b). cable(b,c). cable(c,a).
         __apply_template__("@dumbo/articulation points", (link, cable), (articulation, critical)).
@@ -840,11 +908,13 @@ __template__("@dumbo/bridges").
     __topic__("graphs").
     __input__("link", 2, "edges, in either or both directions").
     __output__("bridge", 2, "(X,Y) with X < Y for each bridge").
+
     __example__.
         cable(a,b). cable(b,c). cable(c,a). cable(c,d).
         __apply_template__("@dumbo/bridges", (link, cable), (bridge, critical_cable)).
         __expect_model__(critical_cable(c,d)).
     __end_example__.
+
     __test__("tree with links in both directions").
         cable(a,b). cable(b,a). cable(b,c).
         __apply_template__("@dumbo/bridges", (link, cable), (bridge, critical_cable)).
@@ -869,11 +939,13 @@ __template__("@dumbo/path positions").
     __input__("path", 2, "the edges of a simple path or loop").
     __input__("start", 1, "optional first node (required for loops)").
     __output__("position", 2, "(Node,Position), from 1").
+
     __example__.
         route(b,c). route(a,b). route(c,d).
         __apply_template__("@dumbo/path positions", (path, route), (position, stop_number)).
         __expect_model__(stop_number(a,1), stop_number(b,2), stop_number(c,3), stop_number(d,4)).
     __end_example__.
+
     __test__.
         route(b,c). route(c,a). route(a,b). start(c).
         __apply_template__("@dumbo/path positions", (path, route), (position, stop_number)).
@@ -900,12 +972,14 @@ __template__("@dumbo/guess connected subset").
     __input__("link", 2, "edges, in either or both directions").
     __input__("terminal", 1, "optional nodes that must be selected").
     __output__("selected", 1, "the guessed connected set").
+
     __example__.
         town(a). town(b). town(c). town(d). road(a,b). road(b,c). road(c,d). must_serve(a). must_serve(c).
         :- served(d).
         __apply_template__("@dumbo/guess connected subset", (node, town), (link, road), (terminal, must_serve), (selected, served)).
         __expect_model__(served(a), served(b), served(c)).
     __end_example__.
+
     __test__.
         town(a). town(b). town(c). road(a,b). must_serve(a). must_serve(c).
         __apply_template__("@dumbo/guess connected subset", (node, town), (link, road), (terminal, must_serve), (selected, served)).
@@ -931,16 +1005,19 @@ __template__("@dumbo/subgraph isomorphism").
     __input__("link", 2, "the links of the graph").
     __input__("induced", 0, "optional: require an induced subgraph").
     __output__("map", 2, "(PatternNode,Node)").
+
     __example__.
         p(1). p(2). pl(1,2). v(a). v(b). v(c). e(b,c).
         __apply_template__("@dumbo/subgraph isomorphism", (pattern_node, p), (pattern_link, pl), (node, v), (link, e), (map, m)).
         __expect_model__(m(1,b), m(2,c)).
     __end_example__.
+
     __test__.
         p(1). p(2). p(3). pl(1,2). pl(2,3). pl(3,1). v(a). v(b). v(c). e(a,b). e(b,c).
         __apply_template__("@dumbo/subgraph isomorphism", (pattern_node, p), (pattern_link, pl), (node, v), (link, e), (map, m)).
         __expect__(unsat).
     __end_test__.
+
     __test__.
         p(1). p(2). pl(1,2). v(a). v(b). e(a,b). e(b,a). induced.
         __apply_template__("@dumbo/subgraph isomorphism", (pattern_node, p), (pattern_link, pl), (node, v), (link, e), (map, m)).
@@ -962,11 +1039,13 @@ __template__("@dumbo/degree-constrained subgraph").
     __input__("link", 2, "edges, in either or both directions").
     __input__("degree_bounds", 3, "(Node,Min,Max)").
     __output__("subgraph", 2, "(X,Y) with X < Y for each chosen edge").
+
     __example__.
         road(a,b). road(b,c). road(c,a). lanes(a,2,2). lanes(b,2,2). lanes(c,2,2).
         __apply_template__("@dumbo/degree-constrained subgraph", (link, road), (degree_bounds, lanes), (subgraph, built)).
         __expect_model__(built(a,b), built(a,c), built(b,c)).
     __end_example__.
+
     __test__.
         road(a,b). road(b,c). lanes(a,1,1). lanes(b,0,1). lanes(c,1,1).
         __apply_template__("@dumbo/degree-constrained subgraph", (link, road), (degree_bounds, lanes), (subgraph, built)).
@@ -988,11 +1067,13 @@ __template__("@dumbo/connected per group").
     __topic__("graphs").
     __input__("in_group", 2, "(Node,Group)").
     __input__("link", 2, "edges, in either or both directions").
+
     __example__.
         district(a,1). district(b,1). district(c,2). border(a,b). border(b,c).
         __apply_template__("@dumbo/connected per group", (in_group, district), (link, border)).
         __expect__(sat).
     __end_example__.
+
     __test__.
         district(a,1). district(b,2). district(c,1). border(a,b). border(b,c).
         __apply_template__("@dumbo/connected per group", (in_group, district), (link, border)).
@@ -1016,12 +1097,14 @@ __template__("@dumbo/routing tree to targets").
     __input__("root", 1, "the source(s)").
     __input__("target", 1, "the nodes to reach").
     __output__("route", 2, "the guessed links").
+
     __example__.
         wire(s,a). wire(a,b). wire(a,c). wire(s,c). sender(s). receiver(b). receiver(c).
         :- used(s,c).
         __apply_template__("@dumbo/routing tree to targets", (link, wire), (root, sender), (target, receiver), (route, used)).
         __expect_model__(used(s,a), used(a,b), used(a,c)).
     __end_example__.
+
     __test__.
         wire(s,a). wire(b,a). sender(s). receiver(b).
         __apply_template__("@dumbo/routing tree to targets", (link, wire), (root, sender), (target, receiver), (route, used)).
@@ -1045,11 +1128,13 @@ __template__("@dumbo/reachable nodes per scenario").
     __input__("link", 2, "directed edges").
     __input__("blocked", 2, "(Scenario,Node) that cannot be entered").
     __output__("reach", 2, "(Scenario,Node)").
+
     __example__.
         source(s1,t). source(s2,t). pipe(t,a). pipe(a,b). broken(s1,a).
         __apply_template__("@dumbo/reachable nodes per scenario", (start, source), (link, pipe), (blocked, broken), (reach, served)).
         __expect_model__(served(s1,t), served(s2,t), served(s2,a), served(s2,b)).
     __end_example__.
+
     __test__("cycle and two start nodes").
         source(s1,a). source(s1,c). pipe(a,b). pipe(b,a). pipe(b,d). broken(s1,d).
         __apply_template__("@dumbo/reachable nodes per scenario", (start, source), (link, pipe), (blocked, broken), (reach, served)).
@@ -1070,12 +1155,14 @@ __template__("@dumbo/edge crossings between layers").
     __input__("in_layer", 2, "(Node,Layer)").
     __input__("position", 2, "(Node,Position in its layer)").
     __output__("crossing", 4, "(X1,Y1,X2,Y2) for crossing links X1-Y1 and X2-Y2").
+
     __example__.
         edge(a,x). edge(b,y). layer(a,1). layer(b,1). layer(x,2). layer(y,2). pos(a,1). pos(b,2). pos(x,2).
         pos(y,1).
         __apply_template__("@dumbo/edge crossings between layers", (link, edge), (in_layer, layer), (position, pos), (crossing, cross)).
         __expect_model__(cross(a,x,b,y)).
     __end_example__.
+
     __test__.
         edge(a,x). edge(b,y). layer(a,1). layer(b,1). layer(x,2). layer(y,2). pos(a,1). pos(b,2). pos(x,1).
         pos(y,2).
@@ -1101,12 +1188,14 @@ __template__("@dumbo/stable matching").
     __input__("right_pref", 3, "(Right,Left,Score)").
     __input__("strong", 0, "optional: require strong stability").
     __output__("match", 2, "(Left,Right)").
+
     __example__.
         student_likes(ann,s1,2). student_likes(ann,s2,1). student_likes(bob,s1,2). student_likes(bob,s2,1).
         school_likes(s1,ann,1). school_likes(s1,bob,2). school_likes(s2,ann,2). school_likes(s2,bob,1).
         __apply_template__("@dumbo/stable matching", (left_pref, student_likes), (right_pref, school_likes), (match, admitted)).
         __expect_model__(admitted(bob,s1), admitted(ann,s2)).
     __end_example__.
+
     __test__.
         student_likes(ann,s1,2). student_likes(ann,s2,1). student_likes(bob,s1,2). student_likes(bob,s2,1).
         school_likes(s1,ann,1). school_likes(s1,bob,1). school_likes(s2,ann,1). school_likes(s2,bob,1). strong.
