@@ -68,20 +68,53 @@ __template__("@dumbo/transitive closure").
     __topic__("closures").
     __input__("relation", 2, "the relation").
     __output__("closure", 2, "X-Z if Z is reachable from X in one or more steps").
-    __example__("__apply_template__(\"@dumbo/transitive closure\", (relation, parent), (closure, ancestor)).").
-    __test__("parent(a,b). parent(b,c).", "ancestor(a,b). ancestor(b,c). ancestor(a,c).").
+    __example__.
+        parent(a,b). parent(b,c).
+        __apply_template__("@dumbo/transitive closure", (relation, parent), (closure, ancestor)).
+        __expect_model__(ancestor(a,b), ancestor(b,c), ancestor(a,c)).
+    __end_example__.
+    __test__("closure into the relation itself").
+        link(a,b). link(b,a).
+        __apply_template__("@dumbo/transitive closure", (relation, link), (closure, link)).
+        __expect_model__(link(a,b), link(b,a), link(a,a), link(b,b)).
+    __end_test__.
 
     closure(X,Y) :- relation(X,Y).
     closure(X,Z) :- closure(X,Y), relation(Y,Z).
 __end__.
 ```
 
-A test runs its input facts together with the example. The expected outcome is `SAT`, `UNSAT`, or the facts
-that must be exactly the atoms of the output predicates (renamed as in the example), and of any other predicate
-occurring in the expected facts, in the unique answer set (the unique optimal one, if there are weak constraints).
-`template.run_tests()` runs the tests of a template, and `template.lint()` reports missing metadata and
-predicates that are used but not declared (or the other way around). The same atoms can be used in your own
-templates.
+The **example** `__example__. ... __end_example__.` is a concrete usage of the template: some input, the
+`__apply_template__` call, and possibly the expected result. It is run as a test too: it must have an answer set,
+and meet its expectations if it states some. `Template.search()` shows its `__apply_template__` lines, and
+`Template.describe()` the whole example and the tests.
+
+`template.run_tests()` runs the example and the tests of a template, and `template.lint()` reports missing
+metadata or tests, malformed tests, and predicates that are used but not declared (or the other way around). The
+same atoms can be used in your own templates.
+
+#### Tests
+
+A **test** `__test__("name"). ... __end_test__.` (the name is optional: `__test__.`) is a program of its own: it
+applies the template (and any other) and states what it expects with these facts, removed before solving (atoms
+are written as they are, with no quoting); the example can use them too:
+
+| expectation                    | holds if                                                                       |
+|--------------------------------|--------------------------------------------------------------------------------|
+| `__expect__(sat)`              | there is some answer set                                                       |
+| `__expect__(unsat)`            | there is no answer set                                                         |
+| `__expect_model__(atom, ...)`  | in every answer set, the atoms of the compared predicates are exactly these     |
+| `__expect_models__(n)`         | there are exactly `n` models                                                   |
+| `__expect_true__(atom, ...)`   | the atoms are in every answer set                                              |
+| `__expect_false__(atom, ...)`  | the atoms are in no answer set                                                 |
+| `__expect_possible__(atom, ...)` | each atom is in some answer set                                              |
+| `__expect_cost__(cost, ...)`   | the cost of the optimal answer sets, one integer per level (highest first)     |
+
+`__project__(name, ...)` restricts models to the given predicates: `__expect_models__` counts different
+restrictions, and `__expect_model__` compares the projected predicates plus those in its arguments (all predicates
+not starting with `__` if neither names one, so `__expect_model__.` expects an empty model). Without
+`__project__`, models are the answer sets without predicates starting with `__`. With weak constraints, only
+optimal answer sets count, and all expectations but `unsat` and `__expect_models__(0)` also require an answer set.
 
 ### Tuple packing: graph templates on grid coordinates
 

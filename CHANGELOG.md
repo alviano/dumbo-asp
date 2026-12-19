@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Tests and examples of templates are blocks of ASP code.** A test `__test__("name"). ... __end_test__.` (name
+  optional) is a program that applies the template and states its expectations with `__expect__(sat|unsat)`,
+  `__expect_model__(atom, ...)`, `__expect_models__(n)`, `__expect_true__`, `__expect_false__`,
+  `__expect_possible__` and `__expect_cost__`, and `__project__(name, ...)` to restrict models; atoms are written
+  without quoting. The example `__example__. ... __end_example__.` is a concrete usage (input, application,
+  possibly expectations), and runs as a test: it must have an answer set and meet its expectations.
+- **Breaking:** the one-line forms `__example__("...")` and `__test__("input", "expected")` are rejected;
+  `Template.TestCase` is `(program, name="")`, and `Template.example_mapping()` is removed.
+- `Template.lint()` reports templates without tests (no expectations in the example and no `__test__`), tests
+  without expectations, unknown or malformed expectations, and duplicate test names. `Template.describe()` shows
+  the example and the tests; `Template.search()` shows the `__apply_template__` lines of the example.
+- The core templates were converted: 249 examples with input data, and 547 tests in all (including examples with
+  expectations), every template having at least two except `@dumbo/init`. 31 tests were moved from the pytest
+  suite, and 55 templates that had a single test got a test of an edge case (empty input, cycles, ties, loops,
+  negative values, ...).
+
+### Fixed
+
+- `@dumbo/all simple directed paths` and `@dumbo/all simple directed paths and their length` did not terminate on
+  graphs with cycles (without `max_length/1`), and produced non-simple paths for self-loops.
+- `@dumbo/equivalence closure` (and its `guaranteed` variant) missed links implied by transitivity through
+  symmetry, e.g. `a-c` from `a-b` and `c-b`.
+
 ## 0.6.0 (2026-12-19)
 
 ### Changed

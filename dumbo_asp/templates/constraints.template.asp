@@ -9,10 +9,25 @@ __template__("@dumbo/satisfy clauses").
     __input__("weight", 2, "optional (Clause,W) for soft clauses").
     __input__("level", 1, "optional priority of the cost (default 0)").
     __output__("true", 1, "the variables assigned true").
-    __example__("__apply_template__(\"@dumbo/satisfy clauses\", (positive, pos), (negative, neg), (true, holds)).").
-    __test__("pos(c1,x). neg(c1,y). pos(c2,y). neg(c3,x).", "UNSAT").
-    __test__("pos(c1,x). neg(c1,y). pos(c2,y). neg(c3,x). weight(c3,1).", "holds(x). holds(y).").
-    __test__("pos(c1,x). neg(c2,x). weight(c1,3). weight(c2,1).", "holds(x).").
+    __example__.
+        pos(c1,x). neg(c1,y). pos(c2,y). neg(c3,x). weight(c3,1).
+        __apply_template__("@dumbo/satisfy clauses", (positive, pos), (negative, neg), (true, holds)).
+    __end_example__.
+    __test__.
+        pos(c1,x). neg(c1,y). pos(c2,y). neg(c3,x).
+        __apply_template__("@dumbo/satisfy clauses", (positive, pos), (negative, neg), (true, holds)).
+        __expect__(unsat).
+    __end_test__.
+    __test__.
+        pos(c1,x). neg(c1,y). pos(c2,y). neg(c3,x). weight(c3,1).
+        __apply_template__("@dumbo/satisfy clauses", (positive, pos), (negative, neg), (true, holds)).
+        __expect_model__(holds(x), holds(y)).
+    __end_test__.
+    __test__.
+        pos(c1,x). neg(c2,x). weight(c1,3). weight(c2,1).
+        __apply_template__("@dumbo/satisfy clauses", (positive, pos), (negative, neg), (true, holds)).
+        __expect_model__(holds(x)).
+    __end_test__.
 
     __zero(0).
     __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
@@ -41,10 +56,29 @@ __template__("@dumbo/qualitative constraint network").
     __input__("composition", 3, "(R1,R2,R3): R3 is possible for the composition of R1 and R2").
     __input__("allowed", 3, "optional (X,Y,R): the relations allowed between X and Y").
     __output__("label", 3, "(X,Y,R) for every ordered pair of distinct entities").
-    __example__("__apply_template__(\"@dumbo/qualitative constraint network\", (entity, point), (base, rel), (converse, conv), (composition, comp), (allowed, may_be), (label, is)).").
-    __test__("point(a;b;c). rel(lt;eq;gt). conv(lt,gt). conv(gt,lt). conv(eq,eq). comp(lt,lt,lt). comp(lt,eq,lt). comp(lt,gt,(lt;eq;gt)). comp(eq,R,R) :- rel(R). comp(gt,gt,gt). comp(gt,eq,gt). comp(gt,lt,(lt;eq;gt)). may_be(a,b,lt). may_be(b,c,lt). may_be(c,a,lt).", "UNSAT").
-    __test__("point(a;b;c). rel(lt;eq;gt). conv(lt,gt). conv(gt,lt). conv(eq,eq). comp(lt,lt,lt). comp(lt,eq,lt). comp(lt,gt,(lt;eq;gt)). comp(eq,R,R) :- rel(R). comp(gt,gt,gt). comp(gt,eq,gt). comp(gt,lt,(lt;eq;gt)). may_be(a,b,lt). may_be(b,c,lt). may_be(c,a,(gt;eq)).",
-             "is(a,b,lt). is(b,c,lt). is(a,c,lt). is(b,a,gt). is(c,b,gt). is(c,a,gt).").
+    __example__.
+        point(a;b;c). rel(lt;eq;gt). conv(lt,gt). conv(gt,lt). conv(eq,eq). comp(lt,lt,lt). comp(lt,eq,lt).
+        comp(lt,gt,(lt;eq;gt)).
+        comp(eq,R,R) :- rel(R).
+        comp(gt,gt,gt). comp(gt,eq,gt). comp(gt,lt,(lt;eq;gt)). may_be(a,b,lt). may_be(b,c,lt). may_be(c,a,(gt;eq)).
+        __apply_template__("@dumbo/qualitative constraint network", (entity, point), (base, rel), (converse, conv), (composition, comp), (allowed, may_be), (label, is)).
+    __end_example__.
+    __test__.
+        point(a;b;c). rel(lt;eq;gt). conv(lt,gt). conv(gt,lt). conv(eq,eq). comp(lt,lt,lt). comp(lt,eq,lt).
+        comp(lt,gt,(lt;eq;gt)).
+        comp(eq,R,R) :- rel(R).
+        comp(gt,gt,gt). comp(gt,eq,gt). comp(gt,lt,(lt;eq;gt)). may_be(a,b,lt). may_be(b,c,lt). may_be(c,a,lt).
+        __apply_template__("@dumbo/qualitative constraint network", (entity, point), (base, rel), (converse, conv), (composition, comp), (allowed, may_be), (label, is)).
+        __expect__(unsat).
+    __end_test__.
+    __test__.
+        point(a;b;c). rel(lt;eq;gt). conv(lt,gt). conv(gt,lt). conv(eq,eq). comp(lt,lt,lt). comp(lt,eq,lt).
+        comp(lt,gt,(lt;eq;gt)).
+        comp(eq,R,R) :- rel(R).
+        comp(gt,gt,gt). comp(gt,eq,gt). comp(gt,lt,(lt;eq;gt)). may_be(a,b,lt). may_be(b,c,lt). may_be(c,a,(gt;eq)).
+        __apply_template__("@dumbo/qualitative constraint network", (entity, point), (base, rel), (converse, conv), (composition, comp), (allowed, may_be), (label, is)).
+        __expect_model__(is(a,b,lt), is(b,c,lt), is(a,c,lt), is(b,a,gt), is(c,b,gt), is(c,a,gt)).
+    __end_test__.
 
     __pair(X,Y) :- entity(X), entity(Y), X < Y.
     __excluded(X,Y,R) :- __pair(X,Y), base(R), allowed(X,Y,_), not allowed(X,Y,R).

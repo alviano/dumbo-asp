@@ -15,17 +15,18 @@ def test_core_template_has_complete_metadata(name):
 
 @pytest.mark.parametrize("name", Template.core_template_names())
 def test_core_template_example_and_tests(name):
-    template = Template.core_template(name)
-    assert template.metadata.tests
-    template.run_tests()
+    Template.core_template(name).run_tests()
 
 
 def test_run_test_detects_wrong_expectation():
     template = Template.core_template("@dumbo/transitive closure")
     with pytest.raises(Template.TestFailure):
-        template.run_test(Template.TestCase("parent(a,b). parent(b,c).", "ancestor(a,b). ancestor(b,c)."))
+        template.run_test(Template.TestCase(
+            'parent(a,b). parent(b,c). __apply_template__("@dumbo/transitive closure", (relation, parent), '
+            '(closure, ancestor)). __expect_model__(ancestor(a,b), ancestor(b,c)).'))
     with pytest.raises(Template.TestFailure):
-        template.run_test(Template.TestCase("parent(a,b).", "UNSAT"))
+        template.run_test(Template.TestCase(
+            'parent(a,b). __apply_template__("@dumbo/transitive closure", (relation, parent)). __expect__(unsat).'))
 
 
 def test_metadata_of_user_templates():
@@ -35,8 +36,11 @@ __template__("@test/double").
     __topic__("utilities").
     __input__("number", 1, "the numbers").
     __output__("double", 1, "twice the numbers").
-    __example__("__apply_template__(\\"@test/double\\", (number, n), (double, d)).").
-    __test__("n(1). n(3).", "d(2). d(6).").
+    __example__.
+        n(1). n(3).
+        __apply_template__("@test/double", (number, n), (double, d)).
+        __expect_model__(d(2), d(6)).
+    __end_example__.
     double(2*X) :- number(X).
 __end__.
     """), return_templates=True)
@@ -48,13 +52,35 @@ __end__.
     assert template.lint() == ()
     template.run_tests()
     with pytest.raises(Template.TestFailure):
-        template.run_test(Template.TestCase("n(1).", "d(3)."))
+        template.run_test(Template.TestCase('n(1). __apply_template__("@test/double", (number, n), (double, d)). '
+                                            '__expect_model__(d(3)).'))
 
 
 def test_metadata_atoms_are_not_part_of_the_instantiated_program():
     template = Template.core_template("@dumbo/transitive closure")
     assert "__topic__" not in str(template.program)
     assert "__example__" not in str(template.program)
+    assert "__expect" not in str(template.program)
+
+
+@pytest.mark.parametrize("old", ['__example__("a.").', '__test__("a.", "SAT").'])
+def test_one_line_example_and_tests_are_rejected(old):
+    with pytest.raises(ValueError, match="is a block of rules"):
+        Template.expand_program(SymbolicProgram.parse(f'__template__("@test/old"). {old} __end__.'))
+
+
+def test_example_runs_as_a_test():
+    _, templates = Template.expand_program(SymbolicProgram.parse("""
+__template__("@test/fails").
+    __example__.
+        __apply_template__("@test/fails").
+    __end_example__.
+    :- not a.
+__end__.
+    """), return_templates=True)
+    with pytest.raises(Template.TestFailure, match="test 'example': expected SAT"):
+        templates["@test/fails"].run_tests()
+    assert "missing tests: add expectations to __example__, or a __test__ block" in templates["@test/fails"].lint()
 
 
 def test_lint_reports_undeclared_predicates():
@@ -64,8 +90,10 @@ __template__("@test/undeclared").
     __topic__("utilities").
     __input__("a", 1, "declared and used").
     __input__("c", 1, "declared, not used").
-    __example__("__apply_template__(\\"@test/undeclared\\").").
-    __test__("", "SAT").
+    __example__.
+        __apply_template__("@test/undeclared").
+        __expect__(sat).
+    __end_example__.
     b(X) :- a(X).
 __end__.
     """), return_templates=True)
@@ -145,7 +173,8 @@ def test_describe():
     text = Template.describe("@dumbo/runs in line")
     assert "Interface:" in text
     assert "output run/4:" in text
-    assert "Test: filled(1,1)." in text
+    assert "Example:\n  filled(1,1).\n  filled(1,2).\n  filled(1,4).\n" in text
+    assert "Test 'gaps and order':" in text
     assert "Variants: @dumbo/exact copy (arity 0)" in Template.describe("@dumbo/exact copy (arity N)")
     assert "guaranteed" in Template.describe("@dumbo/transitive closure")
     with pytest.raises(ValueError):

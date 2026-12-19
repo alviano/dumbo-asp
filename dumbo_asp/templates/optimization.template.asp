@@ -7,9 +7,18 @@ __template__("@dumbo/minimize selected").
     __input__("selected", 1, "the selected elements, usually guessed").
     __input__("weight", 2, "optional (Element,Weight); elements without weight cost 1").
     __input__("level", 1, "optional priority of the cost (default 0)").
-    __example__("__apply_template__(\"@dumbo/minimize selected\", (selected, open_depot), (weight, opening_cost)).").
-    __test__("{open_depot(a); open_depot(b)} >= 1. opening_cost(a,5). opening_cost(b,3).", "open_depot(b).").
-    __test__("{open_depot(a); open_depot(b); open_depot(c)} >= 2. opening_cost(a,5).", "open_depot(b). open_depot(c).").
+    __example__.
+        {open_depot(a); open_depot(b)} >= 1.
+        opening_cost(a,5). opening_cost(b,3).
+        __apply_template__("@dumbo/minimize selected", (selected, open_depot), (weight, opening_cost)).
+        __expect_model__(open_depot(b)).
+    __end_example__.
+    __test__.
+        {open_depot(a); open_depot(b); open_depot(c)} >= 2.
+        opening_cost(a,5).
+        __apply_template__("@dumbo/minimize selected", (selected, open_depot), (weight, opening_cost)).
+        __expect_model__(open_depot(b), open_depot(c)).
+    __end_test__.
 
     __zero(0).
     __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
@@ -27,8 +36,20 @@ __template__("@dumbo/maximize selected").
     __input__("selected", 1, "the selected elements, usually guessed").
     __input__("weight", 2, "optional (Element,Weight); elements without weight are worth 1").
     __input__("level", 1, "optional priority of the objective (default 0)").
-    __example__("__apply_template__(\"@dumbo/maximize selected\", (selected, invited), (weight, friendship)).").
-    __test__("{invited(a); invited(b)} <= 1. friendship(a,2). friendship(b,7).", "invited(b).").
+    __example__.
+        {invited(a); invited(b)} <= 1.
+        friendship(a,2). friendship(b,7).
+        __apply_template__("@dumbo/maximize selected", (selected, invited), (weight, friendship)).
+        __expect_model__(invited(b)).
+    __end_example__.
+    __test__("default weight 1").
+        {invited(a); invited(b); invited(c)} <= 2. friendship(a,3).
+        __apply_template__("@dumbo/maximize selected", (selected, invited), (weight, friendship)).
+        __project__(invited).
+        __expect_models__(2).
+        __expect_true__(invited(a)).
+        __expect_cost__(-4).
+    __end_test__.
 
     __zero(0).
     __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
@@ -46,8 +67,18 @@ __template__("@dumbo/minimize the maximum").
     __input__("value", 2, "(Element,Value), usually depending on a guess").
     __input__("level", 1, "optional priority of the cost (default 0)").
     __output__("maximum", 1, "the largest value").
-    __example__("__apply_template__(\"@dumbo/minimize the maximum\", (value, end_time), (maximum, makespan)).").
-    __test__("{end_time(a,3); end_time(a,5)} = 1. {end_time(b,4); end_time(b,6)} = 1.", "makespan(4).").
+    __example__.
+        {end_time(a,3); end_time(a,5)} = 1.
+        {end_time(b,4); end_time(b,6)} = 1.
+        __apply_template__("@dumbo/minimize the maximum", (value, end_time), (maximum, makespan)).
+        __expect_model__(makespan(4)).
+    __end_example__.
+    __test__("a fixed value").
+        {end_time(a,1); end_time(a,7)} = 1. end_time(b,3).
+        __apply_template__("@dumbo/minimize the maximum", (value, end_time), (maximum, makespan)).
+        __expect_model__(makespan(3)).
+        __expect_cost__(3).
+    __end_test__.
 
     __zero(0).
     __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
@@ -67,8 +98,19 @@ __template__("@dumbo/minimum spanning tree").
     __input__("link", 3, "(X,Y,Weight) undirected edges").
     __input__("level", 1, "optional priority of the cost (default 0)").
     __output__("tree", 2, "edges X-Y (X < Y) of a minimum spanning tree").
-    __example__("__apply_template__(\"@dumbo/minimum spanning tree\", (node, city), (link, road), (tree, built)).").
-    __test__("city(a). city(b). city(c). road(a,b,1). road(b,c,2). road(a,c,5).", "built(a,b). built(b,c).").
+    __example__.
+        city(a). city(b). city(c). road(a,b,1). road(b,c,2). road(a,c,5).
+        __apply_template__("@dumbo/minimum spanning tree", (node, city), (link, road), (tree, built)).
+        __expect_model__(built(a,b), built(b,c)).
+    __end_example__.
+    __test__("ties and links in both directions").
+        city(a). city(b). city(c). road(a,b,1). road(b,a,9). road(b,c,2). road(c,b,2). road(a,c,2).
+        __apply_template__("@dumbo/minimum spanning tree", (node, city), (link, road), (tree, built)).
+        __project__(built).
+        __expect_models__(2).
+        __expect_true__(built(a,b)).
+        __expect_cost__(3).
+    __end_test__.
 
     __zero(0).
     __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
@@ -89,9 +131,20 @@ __template__("@dumbo/soft exactly k per group").
     __input__("in_group", 2, "Element belongs to Group").
     __input__("selected", 1, "the selected elements, usually guessed").
     __input__("level", 1, "optional priority of the cost (default 0)").
-    __example__("__apply_template__(\"@dumbo/soft exactly k per group\", (quota, wished_shifts), (in_group, shift_of), (selected, assigned)).").
-    __test__("wished_shifts(ann,2). shift_of((ann,1..3),ann). {assigned((ann,1..3))} >= 3.", "assigned((ann,1)). assigned((ann,2)). assigned((ann,3)).").
-    __test__("wished_shifts(ann,2). shift_of((ann,1..3),ann). {assigned((ann,1..3))} <= 2. :- assigned((ann,2)). :- assigned((ann,3)).", "assigned((ann,1)).").
+    __example__.
+        wished_shifts(ann,2). shift_of((ann,1..3),ann).
+        {assigned((ann,1..3))} >= 3.
+        __apply_template__("@dumbo/soft exactly k per group", (quota, wished_shifts), (in_group, shift_of), (selected, assigned)).
+        __expect_model__(assigned((ann,1)), assigned((ann,2)), assigned((ann,3))).
+    __end_example__.
+    __test__.
+        wished_shifts(ann,2). shift_of((ann,1..3),ann).
+        {assigned((ann,1..3))} <= 2.
+        :- assigned((ann,2)).
+        :- assigned((ann,3)).
+        __apply_template__("@dumbo/soft exactly k per group", (quota, wished_shifts), (in_group, shift_of), (selected, assigned)).
+        __expect_model__(assigned((ann,1))).
+    __end_test__.
 
     __zero(0).
     __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
@@ -109,9 +162,17 @@ __template__("@dumbo/minimize chosen option cost").
     __input__("option", 3, "(Group,Option,Cost), integer costs").
     __input__("level", 1, "optional priority of the cost (default 0)").
     __output__("chosen", 2, "(Group,Option)").
-    __example__("__apply_template__(\"@dumbo/minimize chosen option cost\", (option, plan_for), (chosen, adopted)).").
-    __test__("plan_for(a,p1,5). plan_for(a,p2,3). plan_for(a,p3,9). plan_for(b,q1,2).", "adopted(a,p2). adopted(b,q1).").
-    __test__("plan_for(a,p1,5). plan_for(a,p2,3). plan_for(a,p3,9). plan_for(b,q1,4). plan_for(b,q2,1). :- adopted(a,p2).", "adopted(a,p1). adopted(b,q2).").
+    __example__.
+        plan_for(a,p1,5). plan_for(a,p2,3). plan_for(a,p3,9). plan_for(b,q1,2).
+        __apply_template__("@dumbo/minimize chosen option cost", (option, plan_for), (chosen, adopted)).
+        __expect_model__(adopted(a,p2), adopted(b,q1)).
+    __end_example__.
+    __test__.
+        plan_for(a,p1,5). plan_for(a,p2,3). plan_for(a,p3,9). plan_for(b,q1,4). plan_for(b,q2,1).
+        :- adopted(a,p2).
+        __apply_template__("@dumbo/minimize chosen option cost", (option, plan_for), (chosen, adopted)).
+        __expect_model__(adopted(a,p1), adopted(b,q2)).
+    __end_test__.
 
     __zero(0).
     __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
