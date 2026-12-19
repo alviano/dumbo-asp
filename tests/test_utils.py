@@ -1,7 +1,7 @@
 import pytest
 from clingo.ast import Location, Position
 
-from dumbo_asp.utils import one_line, NEW_LINE_SYMBOL, replace_in_parsed_string
+from dumbo_asp.utils import NEW_LINE_SYMBOL, one_line, replace_in_parsed_string
 
 
 @pytest.mark.parametrize("lines", [
@@ -25,6 +25,7 @@ me :- body.
 
 def test_type_checks_are_active_in_tests():
     import typeguard
+
     from dumbo_asp.primitives.predicates import Predicate
     with pytest.raises(typeguard.TypeCheckError):
         Predicate.parse(123)

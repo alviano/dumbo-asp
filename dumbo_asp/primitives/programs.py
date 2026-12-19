@@ -1,9 +1,9 @@
 import base64
 import dataclasses
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import InitVar
 from functools import cached_property
-from collections.abc import Iterable
 
 import clingo
 import clingo.ast
@@ -23,6 +23,10 @@ from dumbo_asp.utils import typechecked
 @typechecked
 @dataclasses.dataclass(frozen=True)
 class SymbolicProgram:
+    """An immutable sequence of `SymbolicRule` (rules, but also weak constraints and directives).
+
+    Create programs with `SymbolicProgram.parse` or `SymbolicProgram.of`; transformations return new programs.
+    """
     __rules: tuple[SymbolicRule, ...]
     __parsed_string: str | None
 
@@ -34,9 +38,13 @@ class SymbolicProgram:
 
     @staticmethod
     def of(*args: SymbolicRule | Iterable[SymbolicRule]) -> "SymbolicProgram":
-        rules = []
+        """The program made of the given rules and of the rules in the given iterables, in order.
+
+        The string representation of the program has one rule per line.
+        """
+        rules: list[SymbolicRule] = []
         for arg in args:
-            if type(arg) is SymbolicRule:
+            if isinstance(arg, SymbolicRule):
                 rules.append(arg)
             else:
                 rules.extend(arg)
@@ -98,7 +106,8 @@ class SymbolicProgram:
 
     @cached_property
     def herbrand_base_false_predicate_only(self) -> Model:
-        return self.herbrand_base.filter(when=lambda at: at.predicate == Predicate.false().with_arity(2))
+        return self.herbrand_base.filter(when=lambda at: isinstance(at, GroundAtom) and
+                                         at.predicate == Predicate.false().with_arity(2))
 
     @cached_property
     def rules_grouped_by_false_predicate(self):
@@ -112,9 +121,18 @@ class SymbolicProgram:
         return res, variables
 
     def serialize(self, *, base64_encode: bool = True) -> tuple[GroundAtom, ...]:
+        """The program as ground atoms: see `serialize_as_strings`."""
         return tuple(GroundAtom.parse(atom) for atom in self.serialize_as_strings(base64_encode=base64_encode))
 
     def serialize_as_strings(self, *, base64_encode: bool = True) -> list[str]:
+        """The program as ground atoms (strings, without final dot), rule by rule: `rule(R)`, `choice(R, LB, UB)` for
+        choice rules, `head(R, A)`, `pos_body(R, A)` and `neg_body(R, A)`.
+
+        Rules `R` and atoms `A` are strings, base64 encoded unless `base64_encode` is False. Ground comparisons in
+        bodies are evaluated and dropped when they do not affect the rule. Raise `ValueError` if the program contains
+        statements other than rules (e.g. directives) or unsupported constructs (conditional heads and literals,
+        double negation).
+        """
         res = []
         for rule in self:
             res.extend(rule.serialize_as_strings(base64_encode=base64_encode))
@@ -128,6 +146,11 @@ class SymbolicProgram:
         return tuple(res)
 
     def process_constants(self) -> "SymbolicProgram":
+        """The program with constants defined by facts `__const__(name, value)` replaced by their values.
+
+        A definition applies to the rules that follow it, and is disabled (commented out). Raise `ValueError` if
+        `__const__` has an arity other than 2.
+        """
         return self.__processed_constants
 
     # cached in the instance (functools.cache on methods would keep every program alive)
@@ -136,7 +159,7 @@ class SymbolicProgram:
         rules = []
         constants = {}
         for rule in self:
-            if rule.is_fact:
+            if rule.is_fact and not rule.head_atom.strongly_negated:
                 head_atom = rule.head_atom
                 if head_atom.predicate_name == "__const__":
                     validate("arity", head_atom.predicate_arity, equals=2, help_msg="Error in defining constant")
@@ -149,6 +172,12 @@ class SymbolicProgram:
         return SymbolicProgram.of(rules)
 
     def process_with_statements(self) -> "SymbolicProgram":
+        """The program with the bodies of rules and weak constraints between a fact `__with__(atom1, ..., atomN)` and
+        the matching `__end_with__` extended with the given atoms (blocks can be nested).
+
+        The `__with__` and `__end_with__` facts are disabled (commented out). Raise `ValueError` if some `__with__` is
+        not terminated, or if `__end_with__` has arguments.
+        """
         return self.__processed_with_statements
 
     @cached_property
@@ -156,7 +185,7 @@ class SymbolicProgram:
         rules = []
         statements_queue = []
         for rule in self:
-            if rule.is_fact:
+            if rule.is_fact and not rule.head_atom.strongly_negated:
                 head_atom = rule.head_atom
                 if head_atom.predicate_name == "__with__":
                     statements_queue.append(tuple(SymbolicAtom.parse(str(argument))
@@ -179,10 +208,20 @@ class SymbolicProgram:
         return SymbolicProgram.of(rules)
 
     def apply_predicate_renaming(self, **kwargs: Predicate) -> "SymbolicProgram":
+        """The program with predicates renamed: keys are `name` (any arity) or `name/arity`, values the new names.
+
+        For example, `program.apply_predicate_renaming(a=Predicate.parse("b"), **{"c/1": Predicate.parse("d")})`.
+        """
         return SymbolicProgram.of(rule.apply_predicate_renaming(**kwargs) for rule in self)
 
     def expand_global_safe_variables(self, *, rule: SymbolicRule, variables: Iterable[str],
                                      herbrand_base: Model | None = None) -> "SymbolicProgram":
+        """The program with `rule` replaced by its instances obtained by grounding the given global safe `variables`.
+
+        Instances are computed w.r.t. `herbrand_base`, by default the Herbrand base of the program (computed by
+        ignoring negative literals, so an overapproximation of the derivable atoms). Raise `ValueError` if some of the
+        variables is not a global safe variable of `rule`.
+        """
         rules = []
         for __rule in self.__rules:
             if rule != __rule or not __rule.is_rule:
@@ -199,9 +238,11 @@ class SymbolicProgram:
             rules_to_variables: dict[SymbolicRule, Iterable[str]],
             herbrand_base: Model | None = None,
     ) -> "SymbolicProgram":
+        """Like `expand_global_safe_variables`, for several rules at once: each rule in `rules_to_variables` is
+        replaced by its instances obtained by grounding the associated variables."""
         if not rules_to_variables:
             return self
-        rules = []
+        rules: list[SymbolicRule] = []
         for __rule in self.__rules:
             if __rule in rules_to_variables.keys() and __rule.is_rule:
                 rules.extend(__rule.expand_global_safe_variables(
@@ -214,7 +255,13 @@ class SymbolicProgram:
 
     def expand_global_and_local_variables(self, *, expand_also_disabled_rules: bool = False,
                                           herbrand_base: Model | None = None) -> "SymbolicProgram":
-        rules = []
+        """The program with every rule replaced by its ground instances, where also the local variables of
+        conditional literals are expanded (aggregates are kept as they are).
+
+        Instances are computed w.r.t. `herbrand_base`, by default the Herbrand base of the program. Disabled rules are
+        kept as they are, unless `expand_also_disabled_rules` is True; other statements are kept as they are.
+        """
+        rules: list[SymbolicRule] = []
         for rule in self.__rules:
             if rule.is_rule and (not rule.disabled or expand_also_disabled_rules):
                 rules.extend(
@@ -227,12 +274,22 @@ class SymbolicProgram:
         return SymbolicProgram.of(rules)
 
     def move_before(self, *pattern: SymbolicAtom) -> "SymbolicProgram":
+        """The program with the rules containing an atom matching some of the `pattern` atoms moved to the top.
+
+        The relative order of rules is otherwise preserved.
+        """
         def key(rule: SymbolicRule):
             return 0 if rule.match(*pattern) else 1
         return SymbolicProgram.of(sorted([rule for rule in self.__rules], key=key))
 
     def to_zero_simplification_version(self, *, extra_atoms: Iterable[GroundAtom] = (), 
                                        compact=False) -> "SymbolicProgram":
+        """A version of the program that clingo cannot simplify, for computing its (non-simplified) ground program.
+
+        Each rule gets the extra head atom `__false__(RuleID, Substitution)`, or `__false__` if `compact` is True,
+        which is then guessed and forbidden by a constraint, so the stable models are those of the original program.
+        `extra_atoms` are added as choice rules (conditioned on `__false__`) to be part of the Herbrand base.
+        """
         false_predicate = Predicate.false().name
         return SymbolicProgram.of(
             [rule.to_zero_simplification_version(compact=compact) if rule.is_rule else rule for rule in self],

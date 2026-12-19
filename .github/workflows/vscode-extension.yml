@@ -1,0 +1,45 @@
+name: vscode-extension
+
+# Packages the VS Code extension in editors/dumbo-asp on every change. Pushing a tag vscode-vX.Y.Z (X.Y.Z must be the
+# version in editors/dumbo-asp/package.json) also publishes it to the Visual Studio Marketplace and to Open VSX, with
+# the tokens in the repository secrets VSCE_PAT and OVSX_PAT (a registry is skipped if its secret is not set).
+
+on:
+  push:
+    branches: [main]
+    paths: ["editors/dumbo-asp/**", "LICENSE", ".github/workflows/vscode-extension.yml"]
+    tags: ["vscode-v*"]
+  pull_request:
+    paths: ["editors/dumbo-asp/**"]
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    env:
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+    defaults:
+      run:
+        working-directory: editors/dumbo-asp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: The tag is the version of the extension
+        if: startsWith(github.ref, 'refs/tags/vscode-v')
+        run: test "${GITHUB_REF_NAME}" = "vscode-v$(node -p 'require("./package.json").version')"
+      - name: Package
+        run: |
+          cp ../../LICENSE .
+          npx --yes @vscode/vsce package --out dumbo-asp.vsix
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: editors/dumbo-asp/dumbo-asp.vsix
+      - name: Publish to the Visual Studio Marketplace
+        if: startsWith(github.ref, 'refs/tags/vscode-v') && env.VSCE_PAT != ''
+        run: npx --yes @vscode/vsce publish --packagePath dumbo-asp.vsix
+      - name: Publish to Open VSX
+        if: startsWith(github.ref, 'refs/tags/vscode-v') && env.OVSX_PAT != ''
+        run: npx --yes ovsx publish dumbo-asp.vsix

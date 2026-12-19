@@ -134,3 +134,6 @@ ignore_*.py
 test_ignore_*.py
 
 out_of_git
+# packaging of the VS Code extension
+editors/dumbo-asp/LICENSE
+editors/dumbo-asp/*.vsix

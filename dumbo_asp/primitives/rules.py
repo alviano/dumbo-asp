@@ -1,10 +1,10 @@
 import base64
 import dataclasses
 import re
+from collections.abc import Iterable
 from dataclasses import InitVar
 from functools import cached_property
-from typing import Any, Final
-from collections.abc import Iterable
+from typing import Final
 
 import clingo
 import clingo.ast
@@ -13,13 +13,12 @@ from dumbo_utils.primitives import PrivateKey
 from dumbo_utils.validation import validate
 
 from dumbo_asp import utils
-from dumbo_asp.primitives.atoms import SymbolicAtom, GroundAtom
+from dumbo_asp.primitives.atoms import GroundAtom, SymbolicAtom
 from dumbo_asp.primitives.models import Model
 from dumbo_asp.primitives.parsers import Parser
 from dumbo_asp.primitives.predicates import Predicate
 from dumbo_asp.primitives.terms import SymbolicTerm
 from dumbo_asp.utils import extract_parsed_string, typechecked
-
 
 ANONYMOUS_VARIABLE_PREFIX: Final = "AnonVar_2837c0c3_fe3d_4b61_95f8_7c756a83c5dd"
 SUBSTITUTE_VARIABLE_PREFIX: Final = "§2837c0c3"
@@ -30,9 +29,34 @@ STATEMENT_TYPES: Final = tuple(ast_type for ast_type in clingo.ast.ASTType if as
 ))
 
 
+def _is_strongly_negated_atom(node: clingo.ast.AST) -> bool:
+    """Whether the AST node is a strongly negated atom, as `-p(X)`."""
+    return node.ast_type == clingo.ast.ASTType.UnaryOperation and \
+        node.operator_type == clingo.ast.UnaryOperator.Minus and node.argument.ast_type == clingo.ast.ASTType.Function
+
+
+def _has_variables(node: clingo.ast.AST) -> bool:
+    """Whether the AST node contains variables."""
+    found = False
+
+    class Visitor(clingo.ast.Transformer):
+        def visit_Variable(self, variable):
+            nonlocal found
+            found = True
+            return variable
+
+    Visitor().visit(node)
+    return found
+
+
 @typechecked
 @dataclasses.dataclass(frozen=True)
 class SymbolicRule:
+    """A statement of an ASP program: a rule, a weak constraint or a directive, possibly disabled (commented out).
+
+    Build one with `SymbolicRule.parse` or `SymbolicRule.of`. The parsed string is kept, so that the transformations
+    of the rule preserve its layout and comments where possible.
+    """
     __value: clingo.ast.AST
     __parsed_string: str | None
     disabled: bool
@@ -59,11 +83,13 @@ class SymbolicRule:
 
     @staticmethod
     def of(value: clingo.ast.AST, disabled: bool = False) -> "SymbolicRule":
+        """Wrap a clingo AST statement; the string representation is the one of clingo (the original layout is lost)."""
         validate("value", value.ast_type, is_in=STATEMENT_TYPES)
         return SymbolicRule(value, None, disabled=disabled, key=SymbolicRule.__key)
 
     @property
     def ast_type(self) -> clingo.ast.ASTType:
+        """The clingo AST type of the statement (`Rule`, `Minimize`, `ShowSignature`, ...)."""
         return self.__value.ast_type
 
     @property
@@ -84,12 +110,21 @@ class SymbolicRule:
         res = self.__parsed_string or str(self.__value)
         return f"%* {res} *%" if self.disabled else res
 
-    def transform(self, transformer: clingo.ast.Transformer) -> Any:
+    def transform(self, transformer: clingo.ast.Transformer) -> None:
+        """Visit the statement with `transformer`; the result of the visit is discarded, and the rule is unchanged."""
         transformer(self.__value)
 
     @property
     def is_fact(self) -> bool:
-        return self.is_normal_rule and len(self.__value.body) == 0
+        """True for rules with empty body and one atom as head, possibly strongly negated (`a.`, `-a.`, and `#false.`
+        included); false for pools, as `a(1;2).`, which are several facts."""
+        if not self.is_rule or len(self.__value.body) != 0:
+            return False
+        if self.is_normal_rule:
+            return True
+        head = self.__value.head
+        return head.ast_type == clingo.ast.ASTType.Literal and head.sign == clingo.ast.Sign.NoSign and \
+            head.atom.ast_type == clingo.ast.ASTType.SymbolicAtom and _is_strongly_negated_atom(head.atom.symbol)
 
     @property
     def is_normal_rule(self) -> bool:
@@ -106,14 +141,17 @@ class SymbolicRule:
 
     @property
     def is_choice_rule(self) -> bool:
+        """True for rules whose head is a choice, as `{a; b} = 1 :- c.`."""
         return self.is_rule and self.__value.head.ast_type == clingo.ast.ASTType.Aggregate
 
     @property
     def is_disjunctive_rule(self) -> bool:
+        """True for rules whose head is a disjunction, as `a | b :- c.`."""
         return self.is_rule and self.__value.head.ast_type == clingo.ast.ASTType.Disjunction
 
     @property
     def is_constraint(self) -> bool:
+        """True for rules with head `#false`, as `:- a, not b.`."""
         return self.is_normal_rule and self.head_atom == SymbolicAtom.of_false()
 
     @cached_property
@@ -126,6 +164,12 @@ class SymbolicRule:
 
     @property
     def head_elements(self) -> tuple[str, ...]:
+        """The elements of the head, as strings, in order of appearance.
+
+        They are the atoms of normal and disjunctive heads (pools are expanded; strongly negated atoms keep their
+        `-`), and the elements of choices (with their conditions, as `a(X): b(X)`). The head `#false` has no elements.
+        Raise `ValueError` if the statement is not a rule.
+        """
         self.__require_rule("head_elements")
         res = []
 
@@ -138,12 +182,23 @@ class SymbolicRule:
                 res.append(str(node))
                 return node
 
+            def visit_UnaryOperation(self, node):
+                if _is_strongly_negated_atom(node):
+                    res.append(str(node))
+                    return node
+                if node.operator_type == clingo.ast.UnaryOperator.Minus and \
+                        node.argument.ast_type == clingo.ast.ASTType.Pool:  # -a(1;2) is -a(1) and -a(2)
+                    res.extend(f"-{argument}" for argument in node.argument.arguments)
+                    return node
+                return node.update(**self.visit_children(node))
+
         Transformer().visit(self.__value.head)
         return tuple(res)
 
     @staticmethod
     def __compute_choice_bounds(choice):
-        left, right = 0, "unbounded"
+        left = "0"
+        right = "unbounded"
         if choice.left_guard is not None:
             validate("left guard", choice.left_guard.comparison != ComparisonOperator.NotEqual, equals=True)
             if choice.left_guard.comparison == ComparisonOperator.LessThan:
@@ -170,36 +225,57 @@ class SymbolicRule:
 
     @property
     def choice_lower_bound(self) -> str:
+        """The lower bound of the choice in the head, as a string (as `"1"` or `"N + 1"`); `"0"` if missing."""
         validate("choice rule", self.is_choice_rule, equals=True)
         return self.__compute_choice_bounds(self.__value.head)[0]
 
     @property
     def choice_upper_bound(self) -> str:
+        """The upper bound of the choice in the head, as a string (as `"3"` or `"N - 1"`); `"unbounded"` if missing."""
         validate("choice rule", self.is_choice_rule, equals=True)
         return self.__compute_choice_bounds(self.__value.head)[1]
 
     @property
     def positive_body(self) -> tuple[SymbolicAtom, ...]:
-        return tuple(SymbolicAtom.of(literal.atom.symbol)
-                     for literal in self.__value.body
-                     if literal.sign == clingo.ast.Sign.NoSign and "symbol" in literal.atom.keys())
+        """The positive literals of the body, as atoms; same as `positive_body_literals`."""
+        return self.positive_body_literals
 
     @property
     def positive_body_literals(self) -> tuple[SymbolicAtom, ...]:
+        """The positive literals of the body, as atoms, possibly strongly negated; comparisons, aggregates and
+        conditional literals are skipped. Raise `ValueError` if the statement is not a rule.
+        """
+        self.__require_rule("positive_body_literals")
         return tuple(SymbolicAtom.of(literal.atom.symbol)
                      for literal in self.__value.body
                      if literal.sign == clingo.ast.Sign.NoSign and "symbol" in literal.atom.keys())
 
     @property
     def negative_body_literals(self) -> tuple[SymbolicAtom, ...]:
+        """The atoms of the negative literals (`not a`) of the body, possibly strongly negated.
+
+        Double negation, comparisons, aggregates and conditional literals are skipped. Raise `ValueError` if the
+        statement is not a rule.
+        """
+        self.__require_rule("negative_body_literals")
         return tuple(SymbolicAtom.of(literal.atom.symbol)
                      for literal in self.__value.body
                      if literal.sign == clingo.ast.Sign.Negation and "symbol" in literal.atom.keys())
 
     def serialize(self, *, base64_encode: bool = True) -> tuple[GroundAtom, ...]:
+        """Serialize the rule as ground atoms; see `serialize_as_strings`."""
         return tuple(GroundAtom.parse(atom) for atom in self.serialize_as_strings(base64_encode=base64_encode))
 
     def serialize_as_strings(self, *, base64_encode: bool = True) -> list[str]:
+        """Serialize the rule as strings of atoms `rule/1`, `head/2`, `choice/3`, `pos_body/2` and `neg_body/2`.
+
+        The first argument of each atom is the rule, and the second one is an atom of the head or of the body;
+        strings are encoded in base64 if `base64_encode` is true, and quoted otherwise. Choices also give their lower
+        and upper bounds (see `choice_lower_bound`). Ground comparisons that hold (as `1 < 2`) are dropped from the
+        positive body, and those that do not hold are dropped from the negative body. Raise `ValueError` on
+        directives, weak constraints, conditional heads, double negation, aggregates and conditional literals in the
+        body.
+        """
         def b64(s):
             return f'"{base64.b64encode(str(s).encode()).decode()}"' if base64_encode else \
                 str(clingo.String(str(s)))
@@ -233,7 +309,7 @@ class SymbolicRule:
             else:
                 raise ValueError(f"Serialization of double negation is not supported: {literal}")
 
-            if literal.atom.ast_type == clingo.ast.ASTType.Comparison:
+            if literal.atom.ast_type == clingo.ast.ASTType.Comparison and not _has_variables(literal.atom):
                 if Model.empty().compute_substitutions(
                     arguments="",
                     number_of_arguments=0,
@@ -332,7 +408,7 @@ class SymbolicRule:
         #heuristic, #external, #project and #show directives), and of signatures in #show, #project and #defined.
         Terms are not predicates: for example, `f` in `p(f(X))`, `X = f(1)`, `#count{f(X) : p(X)}` or `[1@1,f(X)]`.
         """
-        res = {}
+        res: dict[tuple[str, int], None] = {}
 
         def add_symbol(symbol):
             if symbol.ast_type == clingo.ast.ASTType.Function:
@@ -369,9 +445,14 @@ class SymbolicRule:
         return tuple(Predicate.parse(*pred) for pred in res)
 
     def disable(self) -> "SymbolicRule":
+        """Rule disabled (commented out): it keeps its structure, but it is printed as `%* ... *%`."""
         return SymbolicRule(self.__value, self.__parsed_string, True, key=self.__key)
 
     def with_extended_body(self, atom: SymbolicAtom, sign: clingo.ast.Sign = clingo.ast.Sign.NoSign) -> "SymbolicRule":
+        """Rule with `atom` added at the end of the body, positive or negated according to `sign`.
+
+        Also for weak constraints; comments and layout of the parsed string are preserved for rules.
+        """
         literal = f"{atom}" if sign == clingo.ast.Sign.NoSign else \
             f"not {atom}" if sign == clingo.ast.Sign.Negation else \
             f"not not {atom}"
@@ -394,6 +475,12 @@ class SymbolicRule:
 
     def with_chopped_body(self, *,
                           with_backward_search=False, backward_search_symbols=(';', ',', ' :-', ':-')) -> "SymbolicRule":
+        """Rule without the last literal of the body (that must be nonempty).
+
+        The text between the last two literals of the body (or between head and body) is removed as well, unless
+        `with_backward_search` is true: in this case, it is cut at the last of the `backward_search_symbols` (and
+        `ValueError` is raised if none is found).
+        """
         self.__require_rule("with_chopped_body")
         validate("body", self.__value.body, min_len=1, help_msg="Cannot chop on empty body")
         the_rule = SymbolicRule.parse(str(self.__value)) if self.__parsed_string is None else self
@@ -419,6 +506,7 @@ class SymbolicRule:
         return self.parse(new_rule, self.disabled)
 
     def body_as_string(self, *, separator: str = "; ", drop_negative_literals: bool = False) -> str:
+        """The literals of the body, joined by `separator`; negated ones are dropped if `drop_negative_literals`."""
         self.__require_rule("body_as_string")
         return separator.join(
             str(x) for x in self.__value.body
@@ -429,6 +517,7 @@ class SymbolicRule:
         )
 
     def apply_variable_substitution(self, **kwargs: SymbolicTerm) -> "SymbolicRule":
+        """Rule with variables replaced by terms, as in `apply_variable_substitution(X=SymbolicTerm.of_int(1))`."""
         class Transformer(clingo.ast.Transformer):
             def visit_Variable(self, node):
                 if str(node) not in kwargs.keys():
@@ -438,6 +527,9 @@ class SymbolicRule:
         return self.of(Transformer().visit(self.__value), self.disabled)
 
     def apply_term_substitution(self, **kwargs: SymbolicTerm) -> "SymbolicRule":
+        """Rule with constant terms (numbers, strings and constants) replaced, as in
+        `apply_term_substitution(a=SymbolicTerm.of_int(1))`; functions with arguments are not replaced.
+        """
         class Transformer(clingo.ast.Transformer):
             def visit_SymbolicTerm(self, node):
                 if str(node) not in kwargs.keys():
@@ -447,6 +539,11 @@ class SymbolicRule:
         return self.of(Transformer().visit(self.__value), self.disabled)
 
     def apply_predicate_renaming(self, **kwargs: Predicate) -> "SymbolicRule":
+        """Rule with predicates renamed, as in `apply_predicate_renaming(p=Predicate.parse("q"))`.
+
+        A key `name/arity` renames only that arity, and takes precedence over a plain `name`, which renames all
+        arities. Signatures in `#show`, `#project` and `#defined` are renamed too; terms are not, as `p` in `q(p)`.
+        """
         def renamed(name: str, arity: int) -> str | None:
             for key in [f"{name}/{arity}", name]:
                 if key in kwargs.keys():
@@ -584,37 +681,60 @@ class SymbolicRule:
             variables: Iterable[str],
             herbrand_base: Model,
     ) -> tuple["SymbolicRule", ...]:
+        """The instances of the rule obtained by replacing the given global safe variables with their values.
+
+        The values are computed by evaluating the body on `herbrand_base`, so that rules with false bodies are not
+        produced; the other variables are kept. Raise `ValueError` if a variable is not in `global_safe_variables`.
+        """
         return self.__expand_global_safe_variables(variables=variables, herbrand_base=herbrand_base,
                                                    expand_also_local_variables=False)
 
     def expand_global_and_local_variables(self, *, herbrand_base: Model) -> tuple["SymbolicRule", ...]:
+        """The ground instances of the rule over `herbrand_base`, with also conditional literals expanded.
+
+        All global safe variables are replaced (see `expand_global_safe_variables`), and each conditional literal of the
+        body is replaced by its instances whose condition is true in `herbrand_base` (`#true` if there are none).
+        Aggregates are not expanded.
+        """
         return self.__expand_global_safe_variables(variables=self.global_safe_variables, herbrand_base=herbrand_base,
                                                    expand_also_local_variables=True)
 
     def match(self, *pattern: SymbolicAtom) -> bool:
+        """True if some atom of the statement (in head, body, aggregates or directives) matches one of the patterns."""
+        matched = False
+
         class Transformer(clingo.ast.Transformer):
             def visit_SymbolicAtom(self, node):
-                atom = SymbolicAtom.of(node.symbol)
-                if atom.match(*pattern):
-                    Transformer.matched = True
+                nonlocal matched
+                if SymbolicAtom.of(node.symbol).match(*pattern):
+                    matched = True
                 return node
-        Transformer.matched = False
 
         Transformer().visit(self.__value)
-        return Transformer.matched
+        return matched
 
     def to_zero_simplification_version(self, *, compact=False) -> "SymbolicRule":
+        """Rule extended with a `__false__` atom in the head, so that it is not simplified away by the grounder.
+
+        The atom is added to choices, as a new head of constraints, and as a disjunct otherwise. Unless `compact` is
+        true, the atom has the base64 encoding of the rule, the names and the values of its global safe variables as
+        arguments.
+        Raise `ValueError` if the statement is not a rule.
+        """
         self.__require_rule("to_zero_simplification_version")
+        if self.disabled:
+            enabled = SymbolicRule(self.__value, self.__parsed_string, False, key=SymbolicRule.__key)
+            return enabled.to_zero_simplification_version(compact=compact).disable()
         if compact:
             atom = Predicate.false().name
         else:
-            rule_vars_as_strings = ','.join(f'"{var}"' for var in self.global_safe_variables)
-            rule_id = f'("{base64.b64encode(str(self).encode()).decode()}", ' \
-                      f'({rule_vars_as_strings}{"," if len(rule_vars_as_strings) == 1 else ""}))'
-            rule_vars = ','.join(self.global_safe_variables)
+            variables = self.global_safe_variables
+            comma = "," if len(variables) == 1 else ""  # a tuple of one element: (X,)
+            rule_vars_as_strings = ','.join(f'"{var}"' for var in variables)
+            rule_id = f'("{base64.b64encode(str(self).encode()).decode()}", ({rule_vars_as_strings}{comma}))'
+            rule_vars = ','.join(variables)
 
-            atom = f'{Predicate.false().name}({rule_id}, ' \
-                   f'({rule_vars}{"," if len(rule_vars) == 1 else ""}))'
+            atom = f'{Predicate.false().name}({rule_id}, ({rule_vars}{comma}))'
 
         if self.is_choice_rule:
             if self.__value.head.elements:

@@ -1,9 +1,9 @@
 import re
 import subprocess
 import webbrowser
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Final
-from collections.abc import Iterable, Sequence
 
 import clingo
 import igraph
@@ -77,7 +77,7 @@ def compute_minimal_unsatisfiable_subsets(
     muses = [Model.of_atoms(line.split()[2:]) for line in lines if line]
     if not over_the_ground_program:
         return [SymbolicProgram.of(program[atom.arguments[0].number - 1] for atom in mus) for mus in muses]
-    res = []
+    subsets = []
     for mus in muses:
         rules = []
         for atom in mus:
@@ -86,8 +86,8 @@ def compute_minimal_unsatisfiable_subsets(
                 variable: SymbolicTerm.parse(str(atom.arguments[index]))
                 for index, variable in enumerate(rule.global_safe_variables, start=1)
             }))
-        res.append(SymbolicProgram.of(rules))
-    return res
+        subsets.append(SymbolicProgram.of(rules))
+    return subsets
 
 
 @typechecked
@@ -124,6 +124,12 @@ def enumerate_counter_models(
         *,
         up_to: int = 0,
 ) -> tuple[Model, ...]:
+    """
+    Enumerate counter models of `model`: the models of the reduct of the program w.r.t. `model` obtained from a
+    subset of `model` and not containing all atoms of `model` (up to `up_to` of them, all if 0).
+    If `model` is a model of the program, they are the models of the reduct strictly contained in `model`, so `model`
+    is a stable model if and only if there are no counter models. Only shown atoms are reported.
+    """
     validate("up_to", up_to, min_value=0)
 
     the_program = Model.of_atoms(
@@ -143,6 +149,11 @@ def validate_in_all_models(
         false_atoms: Iterable[GroundAtom] = (),
         unknown_atoms: Iterable[GroundAtom] = (),
 ) -> None:
+    """
+    Check that `true_atoms` are true and `false_atoms` are false in all models of the program (classical models, not
+    only stable models). Raise `ValueError` if some atom has a different value in some model; if the program has no
+    models, the check passes. All given atoms, including `unknown_atoms`, are prevented from being simplified by clingo.
+    """
     the_program = Model.of_atoms(
         reify_program(
             Model.of_atoms(true_atoms, false_atoms, unknown_atoms).as_choice_rules +
@@ -169,6 +180,11 @@ def validate_in_all_models_of_the_reduct(
         model: Model,
         true_atoms: Iterable[GroundAtom] = (),
 ) -> None:
+    """
+    Check that `true_atoms` are true in all minimal models of the reduct of the program w.r.t. `model` that contain
+    `model`, i.e., that they are derived from the atoms of `model` by the reduct. Raise `ValueError` if some atom is
+    false in some of these models; if there are no such models (e.g. a constraint is violated), the check passes.
+    """
     the_program = Model.of_atoms(
         reify_program(
             '\n'.join(f"#external {atom}." for atom in model) +
@@ -192,6 +208,13 @@ def validate_cannot_be_true_in_any_stable_model(
         unknown_atoms: Iterable[GroundAtom] = (),
         local_prefix: str = "__",
 ) -> None:
+    """
+    Check that `atom` is false in all stable models of the program extended with any set of facts over non-local
+    atoms (atoms whose predicate name does not start with `local_prefix`). Raise `ValueError` if `atom` is true in
+    some of these stable models.
+    The check considers the models of the program as simplified by clingo, so atoms that only occur in rule bodies
+    (e.g. inputs of the program) should be given as `unknown_atoms`.
+    """
     false_in_all_models = False
     try:
         validate_in_all_models(program=program, false_atoms=(atom,), unknown_atoms=unknown_atoms)
@@ -219,6 +242,13 @@ def validate_cannot_be_extended_to_stable_model(
         unknown_atoms: Iterable[GroundAtom] = (),
         local_prefix: str = "__",
 ) -> None:
+    """
+    Check that no stable model of the program extended with any set of facts over non-local atoms (atoms whose
+    predicate name does not start with `local_prefix`) has `true_atoms` true and `false_atoms` false. Raise
+    `ValueError` if some of these stable models extends the partial assignment.
+    As for `validate_cannot_be_true_in_any_stable_model`, atoms that only occur in rule bodies should be given as
+    `unknown_atoms`.
+    """
     false_in_all_models = False
     try:
         fail = f"__fail_{utils.uuid()}"
@@ -260,9 +290,13 @@ def __collect_models(program: str, options: list[str]) -> tuple[Model, ...]:
 
 @typechecked
 def pack_asp_chef_url(recipe: str, the_input: str | Model | Iterable[Model]) -> str:
-    if type(the_input) is Model:
+    """
+    The URL of the ASP Chef `recipe` (a URL) with `the_input` as input, replacing the input packed in the URL, if any.
+    A model is given as facts, and several models are separated by `§`; the URL opens the recipe (`/open#`).
+    """
+    if isinstance(the_input, Model):
         the_input = the_input.as_facts
-    elif type(the_input) is not str:
+    elif not isinstance(the_input, str):
         the_input = '§'.join(model.as_facts for model in the_input)
     url = recipe.replace("/#", "/open#", 1)
     url = re.sub(r"#[^#;]*;", "#", url, count=1)  # drop the input already packed in the URL, if any
@@ -280,6 +314,15 @@ def pack_xasp_navigator_url(
         with_backward_search: bool = False,
         backward_search_symbols=(';', ',', ' :-', ':-'),
 ):
+    """
+    The URL of the xASP navigator showing `graph_model`, an explanation graph as computed by `explanation_graph`
+    (atoms `node(Atom, Value, Reason)` and `link(Source, Target, Rule)`), and open it in the browser if
+    `open_in_browser` is True.
+    With `as_forest_with_roots`, the graph is unfolded into a forest from the given roots (raise `ValueError` if empty).
+    Links are labelled by their rule, shortened by `SymbolicRule.with_chopped_body` (with `with_backward_search` and
+    `backward_search_symbols`); links without a rule take the rule of their source node, shortened likewise only if
+    `with_chopped_body` is True.
+    """
     reason_map: Final = {
         "true": {
             "assumption": "true assumption",
@@ -300,7 +343,7 @@ def pack_xasp_navigator_url(
     graph = igraph.Graph(directed=True)
 
     atom_to_rule = {}
-    for node in graph_model.filter(when=lambda atom: atom.predicate_name == "node"):
+    for node in graph_model.filter(when=lambda atom: isinstance(atom, GroundAtom) and atom.predicate_name == "node"):
         name = node.arguments[0].string
         value = node.arguments[1].name
         reason = node.arguments[2].arguments[0].name.replace('_', ' ')
@@ -313,7 +356,7 @@ def pack_xasp_navigator_url(
                 ))
         graph.add_vertex(name, label=f"{name}\n{reason_map[value][reason]}")
 
-    for link in graph_model.filter(when=lambda atom: atom.predicate_name == "link"):
+    for link in graph_model.filter(when=lambda atom: isinstance(atom, GroundAtom) and atom.predicate_name == "link"):
         source = link.arguments[0].string
         target = link.arguments[1].string
         label = str(
@@ -369,17 +412,18 @@ def __explanation_graph_trim_selectors(
     selectors: list[GroundAtom],
     selector_to_literal: dict[GroundAtom, int],
 ) -> None:
-    def on_core(core):
-        on_core.res = core
+    found: list[int] = []
 
-    on_core.res = []
+    def on_core(core):
+        found[:] = core
+
     control.solve(
         assumptions=[selector_to_literal[selector] for selector in selectors]
         + [-1],
         on_core=on_core,
     )
-    if on_core.res is not None and (len(on_core.res) == 0 or on_core.res[-1] != -1):
-        while selectors and selector_to_literal[selectors[-1]] not in on_core.res:
+    if len(found) == 0 or found[-1] != -1:
+        while selectors and selector_to_literal[selectors[-1]] not in found:
             selectors.pop()
     else:
         selectors.clear()
@@ -396,7 +440,7 @@ def __explanation_graph_pus_program(
     query_atoms = set(query)
     answer_set_atoms = set(answer_set)
     query_literals = []
-    constraints = []
+    constraints: list[SymbolicRule] = []
     for atom in herbrand_base:
         if atom in query_atoms:
             query_literals.append(str(atom) if atom in answer_set_atoms else f"not {atom}")
@@ -443,10 +487,10 @@ def __explanation_graph_pus_program(
     control.ground([("base", [])])
     selector_to_literal = {}
     literal_to_selector = {}
-    for atom in control.symbolic_atoms.by_signature("__pus__", 2):
-        selector = GroundAtom.parse(str(atom.symbol))
-        selector_to_literal[selector] = atom.literal
-        literal_to_selector[atom.literal] = selector
+    for symbolic_atom in control.symbolic_atoms.by_signature("__pus__", 2):
+        selector = GroundAtom.parse(str(symbolic_atom.symbol))
+        selector_to_literal[selector] = symbolic_atom.literal
+        literal_to_selector[symbolic_atom.literal] = selector
 
     class Stopper(clingo.Propagator):
         def init(self, init):
@@ -529,6 +573,7 @@ def explanation_graph(
     def collect(model):
         for at in model.symbols(shown=True):
             atom = GroundAtom(at)
+            key: tuple[str | clingo.Symbol, ...]
             if atom.predicate_name in ["assign", "constraint"]:
                 key = (atom.predicate_name, atom.arguments[0])
             elif atom.predicate_name == "cannot_support":

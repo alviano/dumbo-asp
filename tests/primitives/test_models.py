@@ -180,3 +180,18 @@ def test_of_control_with_default_configuration_returns_the_first_or_best_model()
     control.add("{a;b}=1. #minimize{1:a; 2:b}.")
     control.ground([("base", [])])
     assert str(Model.of_control(control)) == "a"
+
+
+def test_of_elements_takes_non_terms_as_strings():
+    assert list(Model.of_elements("hello world")) == ["hello world"]
+
+
+def test_block_up_of_empty_model_blocks_everything():
+    assert Model.empty().block_up == ":- ."
+
+
+def test_block_up_rejects_numbers_and_strings():
+    with pytest.raises(ValueError):
+        _ = Model.of_elements("a", 1).block_up
+    with pytest.raises(ValueError):
+        _ = Model.of_elements("a", '"s"').block_up

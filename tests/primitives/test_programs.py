@@ -4,7 +4,7 @@ from dumbo_asp.primitives.atoms import GroundAtom, SymbolicAtom
 from dumbo_asp.primitives.models import Model
 from dumbo_asp.primitives.predicates import Predicate
 from dumbo_asp.primitives.programs import SymbolicProgram
-from dumbo_asp.primitives.rules import SymbolicRule, ANONYMOUS_VARIABLE_PREFIX
+from dumbo_asp.primitives.rules import ANONYMOUS_VARIABLE_PREFIX, SymbolicRule
 from dumbo_asp.primitives.terms import SymbolicTerm
 
 
@@ -327,3 +327,10 @@ def test_processed_programs_are_cached_in_the_instance_only():
     del program
     gc.collect()
     assert reference() is None
+
+
+def test_strongly_negated_const_and_with_are_ordinary_facts():
+    program = SymbolicProgram.parse("-__const__(n,1). p(n).")
+    assert str(program.process_constants()) == "-__const__(n,1).\np(n)."
+    program = SymbolicProgram.parse("-__with__(a). b.")
+    assert str(program.process_with_statements()) == "-__with__(a).\nb."

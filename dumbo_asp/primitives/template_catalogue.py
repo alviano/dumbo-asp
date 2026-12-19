@@ -1,7 +1,7 @@
 """The catalogue of the core templates: listing by topic, search, and full description."""
 import dataclasses
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from dumbo_asp.primitives.core_template_families import FAMILIES, FAMILY_REPRESENTATIVE_ARITY
 from dumbo_asp.utils import typechecked
@@ -51,6 +51,18 @@ class CatalogueEntry:
 class TemplateCatalogue:
     """The catalogue of the core templates (a base class of `Template`)."""
 
+    if TYPE_CHECKING:  # provided by Template
+        TOPICS: ClassVar[tuple[str, ...]]
+
+        @staticmethod
+        def core_template(name: str) -> Any: ...
+
+        @staticmethod
+        def is_core_template(name: str) -> bool: ...
+
+        @staticmethod
+        def core_template_names() -> tuple[str, ...]: ...
+
     @classmethod
     def _family_of(cls, name: str) -> tuple[str, bool] | None:
         """The family name of a template generated for several arities, and whether it is the representative."""
@@ -69,7 +81,7 @@ class TemplateCatalogue:
         reported in the entry of their base template."""
         cls.core_template_names()
         names = cls.core_template_names()
-        members = {}
+        members: dict[str, list[str]] = {}
         representatives = {}
         for name in names:
             if name.endswith(" guaranteed") and cls.is_core_template(name[:-len(" guaranteed")]):
@@ -180,7 +192,7 @@ class TemplateCatalogue:
         Entries are added in order of relevance while the text stays within `max_chars` (the first is always shown).
         Use `Template.describe(name)` for the full metadata of an entry.
         """
-        res = []
+        res: list[str] = []
         length = 0
         for entry in cls.search_entries(query, topic=topic, limit=limit):
             text = cls.format_entry(entry)
@@ -203,7 +215,7 @@ class TemplateCatalogue:
             lines = [f"{name} [{entry.topic}]", template.documentation.replace('\n', ' ')]
         else:
             template = cls.core_template(next(member for member in entry.templates
-                                                   if cls._family_of(member)[1]))
+                                              if (cls._family_of(member) or ("", False))[1]))
             lines = [f"{entry.name} [{entry.topic}]", entry.description,
                      f"Variants: {', '.join(entry.templates)}", f"Shown for: {template.name}"]
         if entry.guaranteed and name != entry.guaranteed:

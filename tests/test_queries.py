@@ -7,9 +7,16 @@ from dumbo_asp.primitives.atoms import GroundAtom
 from dumbo_asp.primitives.models import Model
 from dumbo_asp.primitives.programs import SymbolicProgram
 from dumbo_asp.primitives.templates import Template
-from dumbo_asp.queries import compute_minimal_unsatisfiable_subsets, validate_in_all_models, \
-    validate_cannot_be_true_in_any_stable_model, validate_cannot_be_extended_to_stable_model, enumerate_models, \
-    enumerate_counter_models, validate_in_all_models_of_the_reduct, explanation_graph
+from dumbo_asp.queries import (
+    compute_minimal_unsatisfiable_subsets,
+    enumerate_counter_models,
+    enumerate_models,
+    explanation_graph,
+    validate_cannot_be_extended_to_stable_model,
+    validate_cannot_be_true_in_any_stable_model,
+    validate_in_all_models,
+    validate_in_all_models_of_the_reduct,
+)
 
 requires_clingo_and_wasp = pytest.mark.skipif(
     shutil.which("clingo") is None or shutil.which("wasp") is None,
@@ -349,3 +356,66 @@ def test_compute_minimal_unsatisfiable_subsets_with_paths_containing_spaces(tmp_
 def test_compute_minimal_unsatisfiable_subsets_reports_missing_executables(tmp_path):
     with pytest.raises(FileNotFoundError):
         compute_minimal_unsatisfiable_subsets(SymbolicProgram.parse("a. :- a."), clingo_path=tmp_path / "no-clingo")
+
+
+def _decode_url_payload(payload: str):
+    import base64
+    import json
+    import zlib
+    return json.loads(base64.b64decode(zlib.decompress(base64.b64decode(payload))))
+
+
+@pytest.mark.parametrize("the_input, expected", [
+    (Model.of_atoms("a", "b(1)"), "a.\nb(1)."),
+    ([Model.of_atoms("a"), Model.of_atoms("b")], "a.§b."),
+    ((model for model in [Model.of_atoms("c")]), "c."),
+])
+def test_pack_asp_chef_url_packs_models(the_input, expected):
+    from dumbo_asp.queries import pack_asp_chef_url
+    url = pack_asp_chef_url("https://asp-chef.alviano.net/#RECIPE", the_input)
+    payload = url.split("#", 1)[1].split(";")[0]
+    assert _decode_url_payload(payload) == {"input": expected}
+
+
+def _support_graph():
+    program = SymbolicProgram.parse("noo :- a. a :- b. b.")
+    herbrand_base = [GroundAtom.parse(atom) for atom in ["a", "b", "noo"]]
+    return explanation_graph(program, Model.of_program("b. a."), herbrand_base, Model.of_program("a."))
+
+
+def test_pack_xasp_navigator_url():
+    from dumbo_asp.queries import pack_xasp_navigator_url
+    url = pack_xasp_navigator_url(_support_graph())
+    prefix = "https://xasp-navigator.alviano.net/#"
+    assert url.startswith(prefix) and url.endswith("%21")
+    graph = _decode_url_payload(url[len(prefix):-len("%21")])
+    labels = {node["id"]: node["label"] for node in graph["nodes"]}
+    # "None" is the sink of the leaves of the graph, as built by explanation_graph
+    assert sorted(labels.values()) == ["None\ntrue assumption", "a\nsupport", "b\nsupport"]
+    assert all(set(node) == {"id", "label", "x", "y"} for node in graph["nodes"])
+    assert [(labels[link["source"]], labels[link["target"]]) for link in graph["links"]] == [
+        ("a\nsupport", "b\nsupport")]
+    assert graph["links"][0]["label"].startswith("a :- b")
+
+
+def test_pack_xasp_navigator_url_as_forest_with_chopped_body():
+    from dumbo_asp.queries import pack_xasp_navigator_url
+    prefix = "https://xasp-navigator.alviano.net/#"
+    url = pack_xasp_navigator_url(_support_graph(), as_forest_with_roots=Model.of_atoms("a"),
+                                  with_chopped_body=True)
+    graph = _decode_url_payload(url[len(prefix):-len("%21")])
+    labels = {node["id"]: node["label"] for node in graph["nodes"]}
+    assert sorted(labels.values()) == ["None\ntrue assumption", "a\nsupport", "b\nsupport"]
+    assert [(labels[link["source"]], labels[link["target"]]) for link in graph["links"]] == [
+        ("a\nsupport", "b\nsupport")]  # unfolded from the root a
+    assert graph["links"][0]["label"] == "a :- b."  # chopped body
+    with pytest.raises(ValueError):
+        pack_xasp_navigator_url(_support_graph(), as_forest_with_roots=Model.empty())
+
+
+def test_pack_xasp_navigator_url_opens_the_browser(monkeypatch):
+    from dumbo_asp import queries
+    opened = []
+    monkeypatch.setattr(queries.webbrowser, "open", lambda url, **kwargs: opened.append(url))
+    url = queries.pack_xasp_navigator_url(_support_graph(), open_in_browser=True)
+    assert opened == [url]

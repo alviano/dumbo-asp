@@ -3,6 +3,7 @@ import hashlib
 import re
 from dataclasses import InitVar
 from pathlib import Path
+from typing import Any, ClassVar, Literal, overload
 
 import clingo
 import clingo.ast
@@ -12,12 +13,17 @@ from dumbo_utils.validation import validate
 
 from dumbo_asp import utils
 from dumbo_asp.primitives import template_cache
+from dumbo_asp.primitives.atoms import SymbolicAtom
 from dumbo_asp.primitives.core_template_families import register_families
 from dumbo_asp.primitives.predicates import Predicate
-from dumbo_asp.primitives.atoms import SymbolicAtom
 from dumbo_asp.primitives.programs import SymbolicProgram
-from dumbo_asp.primitives.template_catalogue import CatalogueEntry, TemplateCatalogue
-from dumbo_asp.primitives.template_testing import TemplateTesting, TestCase, TestFailure, TestOutcome
+from dumbo_asp.primitives.rules import SymbolicRule
+from dumbo_asp.primitives.template_catalogue import CatalogueEntry as _CatalogueEntry
+from dumbo_asp.primitives.template_catalogue import TemplateCatalogue
+from dumbo_asp.primitives.template_testing import TemplateTesting
+from dumbo_asp.primitives.template_testing import TestCase as _TestCase
+from dumbo_asp.primitives.template_testing import TestFailure as _TestFailure
+from dumbo_asp.primitives.template_testing import TestOutcome as _TestOutcome
 from dumbo_asp.primitives.terms import SymbolicTerm
 from dumbo_asp.utils import typechecked
 
@@ -36,6 +42,7 @@ class ApplicationIds:
         self.counter = 0
 
     def next(self) -> str:
+        """The next id: a fresh uuid, or `<prefix>_<n>` with `n` incremented at each call."""
         if self.prefix is None:
             return utils.uuid()
         self.counter += 1
@@ -87,7 +94,7 @@ class Template(TemplateTesting, TemplateCatalogue):
         topic: str = ""
         interface: tuple["Template.PredicateInfo", ...] = ()
         example: str = ""
-        tests: tuple["Template.TestCase", ...] = ()
+        tests: tuple[_TestCase, ...] = ()
 
         @property
         def inputs(self) -> tuple["Template.PredicateInfo", ...]:
@@ -97,10 +104,10 @@ class Template(TemplateTesting, TemplateCatalogue):
         def outputs(self) -> tuple["Template.PredicateInfo", ...]:
             return tuple(predicate for predicate in self.interface if predicate.role == "output")
 
-    TestCase = TestCase
-    TestFailure = TestFailure
-    TestOutcome = TestOutcome
-    CatalogueEntry = CatalogueEntry
+    TestCase = _TestCase
+    TestFailure = _TestFailure
+    TestOutcome = _TestOutcome
+    CatalogueEntry = _CatalogueEntry
 
     TOPICS = ("graphs", "closures", "sets and counting", "grids", "Latin squares", "ordering", "scheduling", "planning",
               "optimization", "symmetry breaking", "logic and constraints", "utilities", "debugging")
@@ -112,7 +119,7 @@ class Template(TemplateTesting, TemplateCatalogue):
     static_id: str = dataclasses.field(default_factory=lambda: utils.uuid())
     shared_costs: bool = False
 
-    __core_templates = None
+    __core_templates: ClassVar[dict[str, "Template"] | None] = None
     __core_templates_directory = Path(__file__).parent.parent / "templates"
     __core_templates_files = [f"{name}.template.asp" for name in [
         "dumbo",
@@ -129,7 +136,7 @@ class Template(TemplateTesting, TemplateCatalogue):
     ]]
     __METADATA_PREDICATES = ("__topic__", "__input__", "__output__", "__example__", "__test__")
     APPLICATION_TERM_PREFIX = "__application_"
-    __core_digest = None
+    __core_digest: ClassVar[str | None] = None
 
 
     @staticmethod
@@ -140,7 +147,8 @@ class Template(TemplateTesting, TemplateCatalogue):
         if cached is not None:
             Template.__core_templates = cached
             return
-        Template.__core_templates = {}
+        templates: dict[str, Template] = {}
+        Template.__core_templates = templates
         ids = ApplicationIds("dumbo")
 
         def register(template: str, documentation: str = "", *, topic: str, example: str,
@@ -148,8 +156,8 @@ class Template(TemplateTesting, TemplateCatalogue):
             """Register a core template; `example` and `tests` are the programs of the blocks."""
             name, program = template.strip().split('\n', maxsplit=1)
             name = f"@dumbo/{name}"
-            assert name not in Template.__core_templates
-            Template.__core_templates[name] = Template(
+            assert name not in templates
+            templates[name] = Template(
                 Template.Name.parse(name),
                 Template.expand_program(SymbolicProgram.parse(program.strip())),
                 documentation,
@@ -168,7 +176,14 @@ class Template(TemplateTesting, TemplateCatalogue):
             with open(Template.__core_templates_directory / file) as templates_file:
                 Template.__expand_program(SymbolicProgram.parse(templates_file.read()), ids=ids,
                                           register_templates=True)
-        template_cache.save(Template.core_templates_cache_file(), Template.__core_templates)
+        template_cache.save(Template.core_templates_cache_file(), templates)
+
+    @staticmethod
+    def __templates() -> dict[str, "Template"]:
+        """The core templates, loaded if needed."""
+        Template.__init_core_templates()
+        assert Template.__core_templates is not None
+        return Template.__core_templates
 
     @staticmethod
     def core_templates_cache_file() -> Path | None:
@@ -183,31 +198,29 @@ class Template(TemplateTesting, TemplateCatalogue):
 
     @staticmethod
     def core_template(name: str) -> "Template":
-        Template.__init_core_templates()
-        return Template.__core_templates[name]
+        """The core template with the given name (e.g. `@dumbo/transitive closure`); raise `KeyError` if missing."""
+        return Template.__templates()[name]
 
     @staticmethod
     def is_core_template(name: str) -> bool:
-        Template.__init_core_templates()
-        return name in Template.__core_templates
+        """Whether there is a core template with the given name."""
+        return name in Template.__templates()
 
     @staticmethod
     def core_templates() -> int:
-        Template.__init_core_templates()
-        return len(Template.__core_templates)
+        """The number of core templates."""
+        return len(Template.__templates())
 
     @staticmethod
     def core_template_names() -> tuple[str, ...]:
-        Template.__init_core_templates()
-        return tuple(Template.__core_templates.keys())
+        """The names of the core templates, in order of definition."""
+        return tuple(Template.__templates().keys())
 
     @staticmethod
     def core_templates_as_parsable_string() -> str:
-        Template.__init_core_templates()
-        res = []
-        for value in Template.__core_templates.values():
-            res.append(str(value))
-        return '\n'.join(res)
+        """The core templates (already expanded) as `__template__(...)` blocks, in a string accepted by
+        `SymbolicProgram.parse`."""
+        return '\n'.join(str(value) for value in Template.__templates().values())
 
     @staticmethod
     def __mapping_of(atom: SymbolicAtom) -> dict[str, Predicate]:
@@ -261,12 +274,23 @@ class Template(TemplateTesting, TemplateCatalogue):
         """A prefix for the local names of the expansion of the given program: a digest of the program text and of
         the core templates, so that the same program (and version of the core templates) gives the same expansion,
         and different programs give different names."""
-        Template.__init_core_templates()
         if Template.__core_digest is None:
             Template.__core_digest = hashlib.sha256(
                 Template.core_templates_as_parsable_string().encode()).hexdigest()
         digest = hashlib.sha256(f"{Template.__core_digest}\n{program}".encode()).hexdigest()
         return f"h{digest[:16]}"
+
+    @overload
+    @staticmethod
+    def expand_program(program: SymbolicProgram, *, limit: int = ..., register_templates: bool = ...,
+                       trace: bool = ..., return_templates: Literal[False] = ...,
+                       prefix: str | None = ...) -> SymbolicProgram: ...
+
+    @overload
+    @staticmethod
+    def expand_program(program: SymbolicProgram, *, limit: int = ..., register_templates: bool = ...,
+                       trace: bool = ..., return_templates: Literal[True],
+                       prefix: str | None = ...) -> tuple[SymbolicProgram, dict[str, "Template"]]: ...
 
     @staticmethod
     def expand_program(program: SymbolicProgram, *, limit: int = 100_000, register_templates: bool = False,
@@ -291,7 +315,7 @@ class Template(TemplateTesting, TemplateCatalogue):
                                          return_templates=return_templates)
 
     @staticmethod
-    def test_program(program: SymbolicProgram, *, lint: bool = True) -> tuple["TestOutcome", ...]:
+    def test_program(program: SymbolicProgram, *, lint: bool = True) -> tuple[_TestOutcome, ...]:
         """Run the tests of a program: the example and the tests of each template it defines (which can apply the
         other templates of the program), and its own test blocks outside templates, which run together with the
         rest of the program (its rules and templates). With `lint`, the problems of each template are failures too.
@@ -305,13 +329,13 @@ class Template(TemplateTesting, TemplateCatalogue):
         def run(template: str, test: str, function, *args, **kwargs) -> None:
             try:
                 function(*args, **kwargs)
-                res.append(TestOutcome(template, test))
+                res.append(_TestOutcome(template, test))
             except Exception as error:  # failures, but also errors in the test programs
-                res.append(TestOutcome(template, test, str(error) or type(error).__name__))
+                res.append(_TestOutcome(template, test, str(error) or type(error).__name__))
 
         for name, template in templates.items():
             if lint:
-                res.extend(TestOutcome(name, "lint", problem) for problem in template.lint())
+                res.extend(_TestOutcome(name, "lint", problem) for problem in template.lint())
             run(name, "example", template.run_test, template.example_test, expect_sat_by_default=True,
                 prefix=definitions)
             for index, test in enumerate(template.metadata.tests, start=1):
@@ -327,9 +351,10 @@ class Template(TemplateTesting, TemplateCatalogue):
                          register_templates: bool = False, trace: bool = False, return_templates: bool = False,
                          return_tests: bool = False):
         templates = {}
-        template_under_read = None
-        block_under_read = None
-        res = []
+        # the template being read: name, rules, the line of __template__, metadata, and flags
+        template_under_read: Any = None
+        block_under_read: Any = None  # the block being read: kind, name and lines
+        res: list[SymbolicRule] = []
         program_tests = []  # test blocks outside templates: they test the rest of the program
         source = []  # the rules of the program, without its own test blocks
         for rule in program:
@@ -392,7 +417,7 @@ class Template(TemplateTesting, TemplateCatalogue):
                                         static_id=ids.next(),
                                         shared_costs=template_under_read[4][0])
                 if register_templates:
-                    Template.__core_templates[template_under_read[0]] = the_template
+                    Template.__templates()[template_under_read[0]] = the_template
                 else:
                     templates[template_under_read[0]] = the_template
                 template_under_read = None
@@ -493,5 +518,7 @@ class Template(TemplateTesting, TemplateCatalogue):
                                   for rule in program)
 
     def predicates(self) -> tuple[Predicate, ...]:
+        """The predicates of the template program that are not local (i.e. not starting with `__`), in no particular
+        order."""
         return tuple(predicate for predicate in self.program.predicates if not predicate.name.startswith('__'))
 

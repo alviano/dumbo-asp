@@ -1,13 +1,13 @@
 import dataclasses
+from collections.abc import Callable, Iterable
 from dataclasses import InitVar
 from functools import cached_property
-from typing import Final, Any
-from collections.abc import Callable, Iterable
+from typing import Any, Final
 
 import clingo
 import clingo.ast
 from dumbo_utils.primitives import PrivateKey
-from dumbo_utils.validation import validate, ValidationError
+from dumbo_utils.validation import validate
 
 from dumbo_asp.primitives.atoms import GroundAtom
 from dumbo_asp.primitives.parsers import Parser
@@ -20,6 +20,11 @@ COMPUTE_SUBSTITUTION_UUID: Final = "cace95f4_70b9_44e4_ab5d_9ca8063c798b"
 @typechecked
 @dataclasses.dataclass(frozen=True, order=True)
 class Model:
+    """An immutable sequence of ground atoms, numbers and strings, as a (shown) stable model computed by clingo.
+
+    Create models with `Model.of_program`, `Model.of_control`, `Model.of_atoms`, `Model.of_elements` or `Model.empty`.
+    Unless created with `sort=False`, elements are sorted: numbers first, then strings, then atoms.
+    """
     value: tuple[GroundAtom | int | str, ...]
     is_sorted: bool
 
@@ -38,6 +43,7 @@ class Model:
 
     @staticmethod
     def empty():
+        """The model with no elements."""
         return Model(key=Model.__key, value=(), is_sorted=True)
 
     @staticmethod
@@ -50,8 +56,8 @@ class Model:
         (`--opt-mode=optN`), as `Model.of_program` does; otherwise, the first model (or the last, best model found by
         optimization) is returned.
         """
-        models = []
-        optimal_models = []
+        models: list[tuple[tuple[int, ...], list[clingo.Symbol]]] = []
+        optimal_models: list[tuple[tuple[int, ...], list[clingo.Symbol]]] = []
 
         def on_model(model):
             symbols = model.symbols(shown=True)
@@ -104,6 +110,10 @@ class Model:
             *args: str | clingo.Symbol | GroundAtom | Iterable[str | clingo.Symbol | GroundAtom],
             sort: bool = True,
     ) -> "Model":
+        """The model of the given atoms (strings are parsed), and of the atoms in the given iterables.
+
+        Raise `ValueError` if some element is not an atom (use `Model.of_elements` for numbers and strings).
+        """
         res = Model.of_elements(*args, sort=sort)
         validate("only atoms", res.contains_only_ground_atoms, equals=True,
                  help_msg="Use Model.of_elements() to create a model with numbers and strings")
@@ -114,6 +124,12 @@ class Model:
             *args: int | str | clingo.Symbol | GroundAtom | Iterable[int | str | clingo.Symbol | GroundAtom],
             sort: bool = True,
     ) -> "Model":
+        """The model of the given elements, and of the elements in the given iterables.
+
+        Python strings are parsed as atoms; other strings are taken as strings, without the enclosing double quotes
+        if any (so `"1"` gives the string `1`, not a number, and `hello world` the string `hello world`). Clingo
+        numbers and strings become `int` and `str`.
+        """
         def build(the_atom):
             if type(the_atom) in [GroundAtom, int]:
                 return the_atom
@@ -126,7 +142,7 @@ class Model:
             if type(the_atom) is str:
                 try:
                     return GroundAtom.parse(the_atom)
-                except ValidationError:
+                except ValueError:  # not an atom (ValidationError), or not a term at all (Parser.Error)
                     if the_atom[0] == '"' == the_atom[-1]:
                         return Parser.parse_ground_term(the_atom).string
                     return Parser.parse_ground_term(f'"{the_atom}"').string
@@ -138,6 +154,7 @@ class Model:
             if built_element is not None:
                 flattened.append(built_element)
             else:
+                assert isinstance(element, Iterable)
                 for atom in element:
                     built_element = build(atom)
                     validate("is atom", built_element, help_msg=f"Failed to build atom from {element}")
@@ -178,6 +195,7 @@ class Model:
 
     @property
     def as_facts(self) -> str:
+        """The model as facts, one per line; numbers and strings are wrapped as `__number(N)` and `__string("S")`."""
         def build(element):
             if type(element) is int:
                 return f"__number({element})."
@@ -189,6 +207,7 @@ class Model:
 
     @property
     def as_choice_rules(self) -> str:
+        """The model as choice rules `{atom}.`, one per line; numbers and strings are wrapped as in `as_facts`."""
         def build(element):
             if type(element) is int:
                 return f"{{__number({element})}}."
@@ -199,6 +218,11 @@ class Model:
         return '\n'.join(build(element) for element in self)
 
     def drop(self, predicate: Predicate | None = None, numbers: bool = False, strings: bool = False) -> "Model":
+        """The model without the atoms of `predicate` (of any arity, if the predicate has no arity), and without
+        numbers and strings if `numbers` and `strings` are True.
+
+        With no `predicate`, no atom is dropped.
+        """
         def when(element):
             if type(element) is GroundAtom:
                 return predicate is None or not predicate.match(element.predicate)
@@ -209,7 +233,8 @@ class Model:
 
         return self.filter(when)
 
-    def filter(self, when: Callable[[GroundAtom], bool]) -> "Model":
+    def filter(self, when: Callable[[GroundAtom | int | str], bool]) -> "Model":
+        """The model with the elements for which `when` is true (it is called on atoms, numbers and strings)."""
         return Model(key=self.__key, value=tuple(atom for atom in self if when(atom)), is_sorted=self.is_sorted)
 
     def map(self, fun: Callable[[GroundAtom], GroundAtom]) -> 'Model':
@@ -219,6 +244,11 @@ class Model:
         return Model(key=self.__key, value=mapped.sorted.value, is_sorted=self.is_sorted)
 
     def rename(self, predicate: Predicate, new_name: Predicate) -> "Model":
+        """The model with the atoms of `predicate` renamed to `new_name`.
+
+        Raise `ValueError` if the two predicates have different arities (both can have no arity, to rename atoms of
+        any arity).
+        """
         validate("same arity", predicate.arity == new_name.arity, equals=True,
                  help_msg="Predicates must have the same arity")
         return self.map(lambda atom: atom if not predicate.match(atom.predicate) else GroundAtom(
@@ -226,6 +256,10 @@ class Model:
         ))
 
     def substitute(self, predicate: Predicate, argument: int, term: clingo.Symbol) -> "Model":
+        """The model with the given `argument` (indexed from 1) of the atoms of `predicate` replaced by `term`.
+
+        Raise `ValueError` if `argument` is not between 1 and the arity of `predicate`.
+        """
         validate("argument", argument, min_value=1, max_value=predicate.arity, help_msg="Arguments are indexed from 1")
 
         def mapping(atom: GroundAtom) -> GroundAtom:
@@ -239,6 +273,11 @@ class Model:
         return self.map(mapping)
 
     def project(self, predicate: Predicate, argument: int) -> "Model":
+        """The model with the given `argument` (indexed from 1) removed from the atoms of `predicate`, which then have
+        one argument less (e.g. projecting `p/2` on argument 2 maps `p(1,2)` to `p(1)`).
+
+        Raise `ValueError` if `argument` is not between 1 and the arity of `predicate`.
+        """
         validate("argument", argument, min_value=1, max_value=predicate.arity, help_msg="Arguments are indexed from 1")
 
         def mapping(atom: GroundAtom) -> GroundAtom:
@@ -253,6 +292,10 @@ class Model:
 
     @property
     def block_up(self) -> str:
+        """A constraint discarding the models that contain all the atoms of this model (`:- .` for the empty model,
+        which discards every model); raise `ValueError` if the model contains numbers or strings."""
+        validate("atoms only", all(isinstance(element, GroundAtom) for element in self), equals=True,
+                 help_msg=f"Only atoms can be blocked: {self}")
         return ":- " + ", ".join([f"{atom}" for atom in self]) + '.'
 
     @cached_property
@@ -265,6 +308,13 @@ class Model:
 
     def compute_substitutions(self, *, arguments: str, number_of_arguments: int,
                               conjunctive_query: str) -> tuple[list[clingo.Symbol], ...]:
+        """The answers to `conjunctive_query` (the body of a rule) over the elements of the model: for each answer, the
+        values of `arguments` (a comma-separated list of `number_of_arguments` terms, usually variables).
+
+        For example, `arguments="X,Y", number_of_arguments=2, conjunctive_query="p(X), q(X,Y)"`. The query is grounded
+        (not solved) over the model given as choice rules, so negative literals over atoms of the model are not
+        evaluated (they do not exclude answers). Answers are in no particular order.
+        """
         Model.__compute_substitutions_calls += 1
         predicate: Final = f"__query_{COMPUTE_SUBSTITUTION_UUID}_{Model.__compute_substitutions_calls}__"
         self.__compute_substitutions_control.add(predicate, [], f"{predicate}({arguments}) :- {conjunctive_query}.")

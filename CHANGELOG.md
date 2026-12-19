@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.9.0 (2026-12-19)
+
+### Fixed
+
+- `SymbolicRule.to_zero_simplification_version` (and so `SymbolicProgram.to_zero_simplification_version`) writes the
+  names and the values of a single global variable as tuples of one element, `("X",)` and `(X,)`: before, the names
+  were never a tuple, and the values only if the name of the variable was one character long. It also works on
+  disabled rules (the result stays disabled), which raised a parsing error.
+- Strong negation: `SymbolicAtom` supports strongly negated atoms (`-p(X)`, with `strongly_negated` and matching
+  only atoms with the same sign), so `SymbolicAtom.of_ground_atom(-p(1))`, `positive_body_literals` and
+  `negative_body_literals` of rules with `-p` work, `head_elements` keeps the `-` (also of pools, `-a(1;2)`), and
+  `is_fact` is true for `-a.` (strongly negated `__const__` and `__with__` facts are left as they are).
+- `SymbolicAtom.parse("#false")` has a predicate (`#false/0`), so `predicate_arity` and `match` work on it.
+- `SymbolicTerm` supports negative numbers: `SymbolicTerm.of_int(-3)` and `SymbolicTerm.parse("-1")` give number
+  terms (they raised `ValueError`). `SymbolicTerm.of_string` escapes quotes, backslashes and newlines.
+- `ValueError` with a clear message, instead of `AttributeError`, `RuntimeError` or a bare `ValueError`, for:
+  `SymbolicTerm.int_value`, `string_value`, `function_name` and `function_arity` on other kinds of terms;
+  `SymbolicAtom.parse` of comparisons and aggregates; `Predicate.parse("p/x")`; and the body accessors of rules on
+  directives.
+- `SymbolicRule.serialize_as_strings` drops only ground comparisons that hold (or not, in the negative body):
+  comparisons with variables, as `X = 1`, were dropped too.
+- `SymbolicRule.choice_lower_bound` is the string `"0"` when missing (it was the int `0`).
+- `Model.of_elements` takes strings that are not terms (`"hello world"`) as strings, as documented, instead of
+  raising; `Model.block_up` raises `ValueError` on numbers and strings, which it wrote as atoms.
+- `SymbolicProgram.herbrand_base_false_predicate_only` and `pack_xasp_navigator_url` no longer fail on models with
+  numbers or strings.
+
+### Added
+
+- Docstrings for the public API (programs, rules, atoms, terms, predicates, models, queries, templates).
+- The package type-checks with mypy (in CI too): `Template.expand_program` has overloads, so its result is a
+  `SymbolicProgram` unless `return_templates=True`.
+- Releases are tagged (`v0.6.0` to `v0.8.0` so far), and pushing a tag `vX.Y.Z` publishes to PyPI from GitHub Actions
+  (trusted publishing) and creates a GitHub release with the notes of this file.
+- The VS Code extension (`editors/dumbo-asp`) has the metadata of the Marketplace, and is packaged in CI; pushing a
+  tag `vscode-vX.Y.Z` publishes it to the Visual Studio Marketplace and Open VSX.
+- Tests of `pack_asp_chef_url` with models, and of `pack_xasp_navigator_url`.
+
+### Changed
+
+- CI uses the v7 actions, caches the poetry environment and the build of wasp, reports coverage (failing below
+  94%), and Dependabot keeps actions and dependencies up to date.
+- Imports are sorted (ruff rule `I`).
+
 ## 0.8.0 (2026-12-19)
 
 ### Added

@@ -1,8 +1,10 @@
 """Tests and lint of templates: the `__test__` and `__example__` blocks, and their expectations."""
 import dataclasses
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import clingo
 
+from dumbo_asp.primitives.predicates import Predicate
 from dumbo_asp.primitives.programs import SymbolicProgram
 from dumbo_asp.utils import typechecked
 
@@ -39,6 +41,20 @@ class TestOutcome:
 @typechecked
 class TemplateTesting:
     """Tests and lint of a template (a base class of `Template`)."""
+
+    if TYPE_CHECKING:  # provided by Template
+        name: Any
+        metadata: Any
+        documentation: str
+        TOPICS: ClassVar[tuple[str, ...]]
+
+        @staticmethod
+        def is_core_template(name: str) -> bool: ...
+
+        @staticmethod
+        def expand_program(program: SymbolicProgram) -> SymbolicProgram: ...
+
+        def predicates(self) -> tuple[Predicate, ...]: ...
 
     EXPECTATIONS = ("__expect__", "__expect_model__", "__expect_models__", "__expect_true__", "__expect_false__",
                     "__expect_possible__", "__expect_cost__")
@@ -140,7 +156,9 @@ class TemplateTesting:
         enough = None if kinds & {"__expect_model__", "__expect_true__", "__expect_false__",
                                   "__expect_possible__"} else \
             max([1] + [arguments[0].number + 1 for name, arguments in expectations if name == "__expect_models__"])
-        answer_sets, models, costs = [], set(), set()
+        answer_sets: list[frozenset[clingo.Symbol]] = []
+        models: set[frozenset[clingo.Symbol]] = set()
+        costs: set[tuple[int, ...]] = set()
         truncated = False
 
         def on_model(model: clingo.Model) -> bool:
@@ -173,9 +191,9 @@ class TemplateTesting:
                 continue
             if name == "__expect_models__":
                 if len(models) != arguments[0].number:
-                    found = f"at least {len(models)}" if enough is not None and len(models) == enough else \
+                    count = f"at least {len(models)}" if enough is not None and len(models) == enough else \
                         str(len(models))
-                    fail(f"expected {arguments[0].number} models, found {found}")
+                    fail(f"expected {arguments[0].number} models, found {count}")
                 continue
             if not answer_sets:
                 fail(f"expected SAT, found UNSAT ({name})")
@@ -199,9 +217,9 @@ class TemplateTesting:
                     if all(atom not in answer_set for answer_set in answer_sets):
                         fail(f"expected {atom} in some answer set")
             elif name == "__expect_cost__":
-                expected = tuple(argument.number for argument in arguments)
-                if costs != {expected}:
-                    fail(f"expected cost {list(expected)}, found {', '.join(str(list(cost)) for cost in costs)}")
+                expected_cost = tuple(argument.number for argument in arguments)
+                if costs != {expected_cost}:
+                    fail(f"expected cost {list(expected_cost)}, found {', '.join(str(list(cost)) for cost in costs)}")
 
     @property
     def example_test(self) -> "TestCase":

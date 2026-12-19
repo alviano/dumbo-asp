@@ -21,6 +21,7 @@ from dumbo_asp.utils import typechecked
 @typechecked
 @dataclasses.dataclass(frozen=True)
 class GroundAtom:
+    """A ground atom wrapping a `clingo.Symbol` of type function, possibly strongly negated (e.g. `p(1,"a")`, `-p`)."""
     value: clingo.Symbol
 
     def __post_init__(self):
@@ -29,6 +30,10 @@ class GroundAtom:
 
     @staticmethod
     def parse(string: str) -> "GroundAtom":
+        """Parse a ground atom with `clingo.parse_term`, so arithmetic is evaluated (e.g. `p(1+1)` gives `p(2)`).
+
+        Raise `Parser.Error` on syntax errors, and `ValueError` if the term is not a function (e.g. `1` or `"a"`).
+        """
         return GroundAtom(Parser.parse_ground_term(string))
 
     @cached_property
@@ -37,11 +42,15 @@ class GroundAtom:
 
     @property
     def predicate_name(self) -> str:
+        """The name of the predicate of the atom (without the `-` of strong negation)."""
         return self.predicate.name
 
     @property
     def predicate_arity(self) -> int:
-        return self.predicate.arity
+        """The number of arguments of the atom."""
+        arity = self.predicate.arity
+        assert arity is not None  # the predicate of an atom has an arity
+        return arity
 
     @cached_property
     def arguments(self) -> tuple[clingo.Symbol, ...]:
@@ -49,6 +58,7 @@ class GroundAtom:
 
     @property
     def strongly_negated(self) -> bool:
+        """Whether the atom is strongly negated, as `-p(1)`."""
         return self.value.negative
 
     def __str__(self):
@@ -83,6 +93,8 @@ class GroundAtom:
 @typechecked
 @dataclasses.dataclass(frozen=True)
 class SymbolicAtom:
+    """A positive atom as it occurs in a rule, possibly with variables and strongly negated (e.g. `p(X,1)` or
+    `-p(X)`), or `#false`."""
     __value: clingo.ast.AST
     __parsed_string: str | None
 
@@ -93,7 +105,18 @@ class SymbolicAtom:
         self.__key.validate(key)
         validate("type", self.__value.ast_type,
                  is_in=[clingo.ast.ASTType.SymbolicAtom, clingo.ast.ASTType.Function,
-                        clingo.ast.ASTType.BooleanConstant])
+                        clingo.ast.ASTType.BooleanConstant, clingo.ast.ASTType.UnaryOperation])
+        if self.__value.ast_type == clingo.ast.ASTType.UnaryOperation:
+            validate("strong negation", self.__value.operator_type == clingo.ast.UnaryOperator.Minus and
+                     self.__value.argument.ast_type == clingo.ast.ASTType.Function, equals=True,
+                     help_msg=f"Not an atom: {self}")
+
+    @property
+    def __function(self) -> clingo.ast.AST:
+        """The function node of the atom (without strong negation)."""
+        if self.__value.ast_type == clingo.ast.ASTType.UnaryOperation:
+            return self.__value.argument
+        return self.__value
 
     @staticmethod
     @lru_cache
@@ -102,10 +125,17 @@ class SymbolicAtom:
 
     @staticmethod
     def of_ground_atom(atom: GroundAtom) -> "SymbolicAtom":
+        """The symbolic atom of a ground atom."""
         return SymbolicAtom.parse(str(atom))
 
     @staticmethod
     def parse(string: str) -> "SymbolicAtom":
+        """Parse one atom, possibly with variables and strongly negated, or `#false`; `str()` gives back the parsed
+        text.
+
+        Raise `Parser.Error` on syntax errors (columns refer to `string`), and `ValueError` for conjunctions,
+        default-negated literals, comparisons, aggregates and `#true`.
+        """
         rule: Final = f":- {string}."
         try:
             program = Parser.parse_program(rule)
@@ -119,6 +149,9 @@ class SymbolicAtom:
         literal = program[0].body[0]
         validate("positive", literal.sign, equals=clingo.ast.Sign.NoSign,
                  help_msg=f"Unexpected default negation in {utils.one_line(string)}")
+        validate("atom", literal.ast_type == clingo.ast.ASTType.Literal and
+                 literal.atom.ast_type in [clingo.ast.ASTType.SymbolicAtom, clingo.ast.ASTType.BooleanConstant],
+                 equals=True, help_msg=f"Not an atom: {utils.one_line(string)}")
         if "value" in literal.atom.keys():
             validate("#false", literal.atom.value, equals=0)
             atom = SymbolicAtom.parse("foo").__value.update(name="#false")
@@ -128,8 +161,10 @@ class SymbolicAtom:
 
     @staticmethod
     def of(value: clingo.ast.AST) -> "SymbolicAtom":
+        """The atom of a `clingo.ast` function node, possibly strongly negated (not copied), printed as clingo prints
+        it."""
         validate("value", value.ast_type, is_in=[
-            clingo.ast.ASTType.Function
+            clingo.ast.ASTType.Function, clingo.ast.ASTType.UnaryOperation,
         ])
         return SymbolicAtom(value, None, key=SymbolicAtom.__key)
 
@@ -137,34 +172,41 @@ class SymbolicAtom:
         return self.__parsed_string or str(self.__value)
 
     def make_copy_of_value(self) -> clingo.ast.AST:
+        """A deep copy of the underlying `clingo.ast` node, which can be modified freely."""
         return copy.deepcopy(self.__value)
 
     @cached_property
     def predicate(self) -> Predicate:
-        return Predicate.parse(self.__value.name, len(self.__value.arguments))
+        if self.__function.name == '#false':
+            return Predicate.of(clingo.Function('#false'))
+        return Predicate.parse(self.__function.name, len(self.__function.arguments))
 
     @property
     def predicate_name(self) -> str:
-        if self.__value.name == '#false':
-            return self.__value.name
+        """The name of the predicate of the atom (without the `-` of strong negation), or `#false` for `#false`."""
         return self.predicate.name
 
     @property
     def predicate_arity(self) -> int:
-        return self.predicate.arity
+        """The number of arguments of the atom."""
+        arity = self.predicate.arity
+        assert arity is not None  # the predicate of an atom has an arity
+        return arity
 
     @cached_property
     def arguments(self) -> tuple[SymbolicTerm, ...]:
-        return tuple(SymbolicTerm.of(argument) for argument in self.__value.arguments)
+        return tuple(SymbolicTerm.of(argument) for argument in self.__function.arguments)
 
     @property
     def strongly_negated(self) -> bool:
-        # symbolic atoms are functions (classically negated atoms, -p(X), are not supported)
-        return False
+        """Whether the atom is strongly negated, as `-p(X)`."""
+        return self.__value.ast_type == clingo.ast.ASTType.UnaryOperation
 
     def match(self, *pattern: "SymbolicAtom") -> bool:
+        """Whether the atom matches some pattern: same predicate and strong negation, and arguments matching by
+        `SymbolicTerm.match`."""
         for a_pattern in pattern:
-            if self.predicate == a_pattern.predicate and \
+            if self.predicate == a_pattern.predicate and self.strongly_negated == a_pattern.strongly_negated and \
                     all(argument.match(a_pattern.arguments[index]) for index, argument in enumerate(self.arguments)):
                 return True
         return False

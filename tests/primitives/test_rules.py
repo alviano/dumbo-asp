@@ -5,7 +5,7 @@ from dumbo_utils.validation import ValidationError
 from dumbo_asp.primitives.atoms import SymbolicAtom
 from dumbo_asp.primitives.models import Model
 from dumbo_asp.primitives.predicates import Predicate
-from dumbo_asp.primitives.rules import SymbolicRule, ANONYMOUS_VARIABLE_PREFIX
+from dumbo_asp.primitives.rules import ANONYMOUS_VARIABLE_PREFIX, SymbolicRule
 from dumbo_asp.primitives.terms import SymbolicTerm
 
 
@@ -245,3 +245,61 @@ def test_head_elements():
     assert ' '.join(atom for atom in SymbolicRule.parse("a(X) | c(X) :- b(X).").head_elements) == "a(X) c(X)"
     assert ' '.join(atom for atom in SymbolicRule.parse("{a(X); c(X)} :- b(X).").head_elements) == "a(X) c(X)"
     assert ' '.join(atom for atom in SymbolicRule.parse("{a(X) : X = 1..3} :- b(X).").head_elements) == "a(X): X = (1..3)"
+
+
+@pytest.mark.parametrize("variable", ["X", "Xy", "Long_name"])
+def test_rule_to_zero_simplification_version_one_variable_gives_tuples(variable):
+    rule = SymbolicRule.parse(f"a({variable}) :- b({variable}).").to_zero_simplification_version()
+    assert f'("{variable}",)), ({variable},))' in str(rule)
+
+
+@pytest.mark.parametrize("rule, expected", [
+    ("a.", True), ("-a.", True), ("#false.", True), ("a(1;2).", False), ("-a :- b.", False), ("{a}.", False),
+])
+def test_is_fact(rule, expected):
+    assert SymbolicRule.parse(rule).is_fact == expected
+
+
+def test_head_atom_of_strongly_negated_fact():
+    atom = SymbolicRule.parse("-a(1).").head_atom
+    assert str(atom) == "-a(1)" and atom.strongly_negated
+
+
+@pytest.mark.parametrize("rule, expected", [
+    ("-a | b :- c.", ("-a", "b")),
+    ("{-a; b}.", ("-a", "b")),
+    ("-a(1;2).", ("-a(1)", "-a(2)")),
+])
+def test_head_elements_keep_strong_negation(rule, expected):
+    assert SymbolicRule.parse(rule).head_elements == expected
+
+
+def test_body_literals_with_strong_negation():
+    rule = SymbolicRule.parse("a :- -e, b, not -f.")
+    assert [str(atom) for atom in rule.positive_body_literals] == ["-e", "b"]
+    assert rule.positive_body == rule.positive_body_literals
+    assert [str(atom) for atom in rule.negative_body_literals] == ["-f"]
+
+
+@pytest.mark.parametrize("accessor", ["positive_body", "positive_body_literals", "negative_body_literals"])
+def test_body_accessors_reject_directives(accessor):
+    with pytest.raises(ValueError, match="rules only"):
+        getattr(SymbolicRule.parse("#show a/1."), accessor)
+
+
+def test_choice_lower_bound_is_a_string():
+    assert SymbolicRule.parse("{a}.").choice_lower_bound == "0"
+    assert SymbolicRule.parse("1 <= {a}.").choice_lower_bound == "1"
+
+
+def test_serialize_keeps_comparisons_with_variables():
+    serialized = SymbolicRule.parse("a :- b, X = 1, 1 < 2, not 2 < 1.").serialize_as_strings(base64_encode=False)
+    bodies = [atom for atom in serialized if "_body(" in atom]
+    assert bodies == ['pos_body("a :- b, X = 1, 1 < 2, not 2 < 1.", "b")',
+                      'pos_body("a :- b, X = 1, 1 < 2, not 2 < 1.", "X = 1")']
+
+
+def test_to_zero_simplification_version_of_disabled_rule():
+    rule = SymbolicRule.parse("a(X) :- b(X).").disable().to_zero_simplification_version()
+    assert rule.disabled
+    assert str(rule).startswith("%* __false__(")

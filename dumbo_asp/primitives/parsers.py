@@ -6,11 +6,13 @@ import clingo
 import clingo.ast
 from dumbo_utils.primitives import PrivateKey
 from dumbo_utils.validation import validate
+
 from dumbo_asp.utils import typechecked
 
 
 @typechecked
 class Parser:
+    """Wrappers of the clingo parser that raise `Parser.Error` with the location of syntax errors."""
     # not frozen: exceptions must accept attributes set by Python (e.g. by add_note); eq=False keeps them hashable
     @dataclasses.dataclass(eq=False)
     class Error(ValueError):
@@ -107,6 +109,7 @@ class Parser:
 
     @staticmethod
     def parse_range(string: str) -> tuple[int, int]:
+        """The first and last column of a clingo range `begin-end`, or `(n, n)` for a single column `n`."""
         parts = string.split('-', maxsplit=1)
         if len(parts) == 1:
             return int(parts[0]), int(parts[0])
@@ -114,6 +117,7 @@ class Parser:
 
     @staticmethod
     def parse_ground_term(string: str) -> clingo.Symbol:
+        """Parse a ground term with `clingo.parse_term` (arithmetic is evaluated); raise `Parser.Error` if invalid."""
         try:
             return clingo.parse_term(string)
         except RuntimeError as err:
@@ -121,17 +125,18 @@ class Parser:
 
     @staticmethod
     def parse_program(string: str) -> list[clingo.ast.AST]:
-        def callback(ast):
-            callback.res.append(ast)
-        callback.res = []
+        """The statements of a program, without the initial `#program base.` and comments.
 
-        messages = []
+        Raise `Parser.Error` on the first syntax error reported by clingo.
+        """
+        res: list[clingo.ast.AST] = []
+        messages: list[tuple[clingo.MessageCode, str]] = []
         try:
-            clingo.ast.parse_string(string, callback, logger=lambda code, message: messages.append((code, message)))
-            validate("nonempty res", callback.res, min_len=1)
-            validate("base program", callback.res[0].ast_type == clingo.ast.ASTType.Program and
-                     callback.res[0].name == "base" and len(callback.res[0].parameters) == 0, equals=True)
-            return [x for x in callback.res[1:] if x.ast_type != clingo.ast.ASTType.Comment]
+            clingo.ast.parse_string(string, res.append, logger=lambda code, message: messages.append((code, message)))
+            validate("nonempty res", res, min_len=1)
+            validate("base program", res[0].ast_type == clingo.ast.ASTType.Program and
+                     res[0].name == "base" and len(res[0].parameters) == 0, equals=True)
+            return [x for x in res[1:] if x.ast_type != clingo.ast.ASTType.Comment]
         except RuntimeError:
             # clingo reports every syntax error (and possibly warnings): the first error is raised
             errors = [message[1] for message in messages if message[0] == clingo.MessageCode.RuntimeError]

@@ -1,6 +1,6 @@
 [project]
 name = "dumbo-asp"
-version = "0.8.0"
+version = "0.9.0"
 description = "Utilities for Answer Set Programming"
 authors = [{ name = "Mario Alviano", email = "mario.alviano@gmail.com" }]
 readme = "README.md"
@@ -36,6 +36,7 @@ Changelog = "https://github.com/alviano/dumbo-asp/blob/main/CHANGELOG.md"
 coverage = "^7.18.0"
 pytest = "^9.2.0"
 ruff = "^0.17.8"
+mypy = "^2.5.0"
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
@@ -49,4 +50,23 @@ line-length = 120
 target-version = "py313"
 
 [tool.ruff.lint]
-select = ["F", "E9", "B", "UP"]
+select = ["F", "E9", "B", "UP", "I"]
+
+[tool.mypy]
+python_version = "3.13"
+files = ["dumbo_asp"]
+check_untyped_defs = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+# dumbo-utils and python-igraph ship without type information
+module = ["dumbo_utils.*", "igraph"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["dumbo_asp"]
+
+[tool.coverage.report]
+fail_under = 94
+skip_covered = true
+show_missing = true

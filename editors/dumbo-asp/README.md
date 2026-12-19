@@ -4,6 +4,21 @@ A TextMate grammar for Answer Set Programming (clingo syntax) with the construct
 test blocks, metadata, `__apply_template__`, expectations, local `__predicates`, and template names such as
 `"@dumbo/transitive closure"`. It applies to `.asp` and `.lp` files, and folds the blocks.
 
+## VS Code (and VSCodium, Cursor, ...)
+
+Install **dumbo-asp** from the extensions view (the Visual Studio Marketplace, or Open VSX for VSCodium and other
+editors), or from the command line:
+
+```bash
+code --install-extension dumbo-asp.dumbo-asp
+```
+
+To use the grammar of a source checkout instead, link this folder into `~/.vscode/extensions/` and reload the window:
+
+```bash
+ln -s "$(pwd)/editors/dumbo-asp" ~/.vscode/extensions/dumbo-asp
+```
+
 ## PyCharm (and other JetBrains IDEs)
 
 1. *Settings → Editor → TextMate Bundles*, click **+** and choose the folder `editors/dumbo-asp.tmbundle` (the
@@ -33,11 +48,3 @@ Colors come from the general color scheme (*Settings → Editor → Color Scheme
 
 After changing the bundle (`python editors/build_tmbundle.py`), untick and tick it again in *TextMate Bundles*, and
 reopen the files.
-
-## VS Code
-
-Copy (or link) this folder into `~/.vscode/extensions/`, then reload the window:
-
-```bash
-ln -s "$(pwd)/editors/dumbo-asp" ~/.vscode/extensions/dumbo-asp
-```

@@ -24,8 +24,7 @@ def cache_file(sources: list[Path]) -> Path | None:
     folder = os.environ.get("DUMBO_ASP_CACHE_DIR")
     if not folder:
         base = os.environ.get("LOCALAPPDATA") if os.name == "nt" else os.environ.get("XDG_CACHE_HOME")
-        folder = Path(base) if base else Path.home() / ".cache"
-        folder = folder / "dumbo-asp"
+        folder = str((Path(base) if base else Path.home() / ".cache") / "dumbo-asp")
     digest = hashlib.sha256(f"{CACHE_FORMAT} {clingo.__version__}".encode())
     package = Path(__file__).parent.parent
     for path in sorted(package.rglob("*.py")) + sources:

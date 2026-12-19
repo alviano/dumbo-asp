@@ -5,19 +5,50 @@
   "version": "0.1.0",
   "publisher": "dumbo-asp",
   "license": "Apache-2.0",
-  "engines": {"vscode": "^1.60.0"},
-  "categories": ["Programming Languages"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alviano/dumbo-asp",
+    "directory": "editors/dumbo-asp"
+  },
+  "homepage": "https://github.com/alviano/dumbo-asp/tree/main/editors/dumbo-asp",
+  "bugs": {
+    "url": "https://github.com/alviano/dumbo-asp/issues"
+  },
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "answer set programming",
+    "asp",
+    "clingo",
+    "logic programming",
+    "dumbo-asp"
+  ],
   "contributes": {
-    "languages": [{
-      "id": "dumbo-asp",
-      "aliases": ["dumbo-asp", "ASP", "clingo"],
-      "extensions": [".asp", ".lp"],
-      "configuration": "./language-configuration.json"
-    }],
-    "grammars": [{
-      "language": "dumbo-asp",
-      "scopeName": "source.dumbo-asp",
-      "path": "./syntaxes/dumbo-asp.tmLanguage.json"
-    }]
+    "languages": [
+      {
+        "id": "dumbo-asp",
+        "aliases": [
+          "dumbo-asp",
+          "ASP",
+          "clingo"
+        ],
+        "extensions": [
+          ".asp",
+          ".lp"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "dumbo-asp",
+        "scopeName": "source.dumbo-asp",
+        "path": "./syntaxes/dumbo-asp.tmLanguage.json"
+      }
+    ]
   }
 }
