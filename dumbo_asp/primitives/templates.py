@@ -23,7 +23,10 @@ from dumbo_asp.primitives.template_catalogue import TemplateCatalogue
 from dumbo_asp.primitives.template_testing import TemplateTesting
 from dumbo_asp.primitives.template_testing import TestCase as _TestCase
 from dumbo_asp.primitives.template_testing import TestFailure as _TestFailure
+from dumbo_asp.primitives.template_testing import TestJob as _TestJob
 from dumbo_asp.primitives.template_testing import TestOutcome as _TestOutcome
+from dumbo_asp.primitives.template_testing import check_test as _check_test
+from dumbo_asp.primitives.template_testing import run_tests_in_workers as _run_tests_in_workers
 from dumbo_asp.primitives.terms import SymbolicTerm
 from dumbo_asp.utils import typechecked
 
@@ -315,36 +318,66 @@ class Template(TemplateTesting, TemplateCatalogue):
                                          return_templates=return_templates)
 
     @staticmethod
-    def test_program(program: SymbolicProgram, *, lint: bool = True) -> tuple[_TestOutcome, ...]:
+    def test_program(program: SymbolicProgram, *, lint: bool = True, timeout: float | None = None,
+                     base_path: Path | None = None, jobs: int = 1) -> tuple[_TestOutcome, ...]:
         """Run the tests of a program: the example and the tests of each template it defines (which can apply the
         other templates of the program), and its own test blocks outside templates, which run together with the
         rest of the program (its rules and templates). With `lint`, the problems of each template are failures too.
+
+        `timeout` (in seconds) applies to each test without `__timeout__`; relative paths of `__input_file__` are
+        relative to `base_path` (by default, the current directory; see also `with_resolved_input_files`).
+
+        With `jobs` > 1, tests run in parallel in that many worker processes; tests with a time limit run in worker
+        processes anyway, so that they are stopped also while grounding. Workers are started with the spawn method: a
+        script calling this with `jobs` or timeouts must guard its main code with `if __name__ == "__main__":`.
         """
+        validate("jobs", jobs, min_value=1)
         Template.__init_core_templates()
         _, templates, program_tests, source = Template.__expand_program(program, ids=ApplicationIds(),
                                                                          return_tests=True)
         definitions = '\n'.join(str(template) for template in templates.values())
-        res = []
+        slots: list[_TestOutcome | tuple[str, str, int]] = []  # an outcome, or (template, test, index of the job)
+        test_jobs: list[_TestJob] = []
 
-        def run(template: str, test: str, function, *args, **kwargs) -> None:
+        def outcome(template: str, test: str, result: BaseException | None) -> _TestOutcome:
+            if result is None:
+                return _TestOutcome(template, test)
+            if isinstance(result, _TestFailure):
+                return _TestOutcome(template, test, str(result), kind=result.kind, expected=result.expected,
+                                    found=result.found, sample=result.sample)
+            return _TestOutcome(template, test, str(result) or type(result).__name__, kind="error")
+
+        def add(template: str, test: str, prepare, *args, **kwargs) -> None:
             try:
-                function(*args, **kwargs)
-                res.append(_TestOutcome(template, test))
-            except Exception as error:  # failures, but also errors in the test programs
-                res.append(_TestOutcome(template, test, str(error) or type(error).__name__))
+                test_jobs.append(prepare(*args, timeout=timeout, base_path=base_path, **kwargs))
+                slots.append((template, test, len(test_jobs) - 1))
+            except Exception as error:  # malformed tests, missing input files, errors in the expansion
+                slots.append(outcome(template, test, error))
 
         for name, template in templates.items():
             if lint:
-                res.extend(_TestOutcome(name, "lint", problem) for problem in template.lint())
-            run(name, "example", template.run_test, template.example_test, expect_sat_by_default=True,
+                slots.extend(_TestOutcome(name, "lint", problem, kind="lint") for problem in template.lint())
+            add(name, "example", template.prepare_template_test, template.example_test, expect_sat_by_default=True,
                 prefix=definitions)
             for index, test in enumerate(template.metadata.tests, start=1):
-                run(name, test.name or f"#{index}", template.run_test, test, prefix=definitions)
+                add(name, test.name or f"#{index}", template.prepare_template_test, test, prefix=definitions)
         for index, test in enumerate(program_tests, start=1):
             label = test.name or f"#{index}"
-            run("", label, Template.run_test_program, test.program, title=f"program, test {label!r}",
-                prefix=str(source))
-        return tuple(res)
+            add("", label, Template.prepare_test, test.program, title=f"program, test {label!r}", prefix=str(source))
+
+        results: list[Exception | None]
+        if jobs == 1 and all(job.timeout is None for job in test_jobs):
+            results = []
+            for job in test_jobs:
+                try:
+                    _check_test(job)
+                    results.append(None)
+                except Exception as error:
+                    results.append(error)
+        else:
+            results = _run_tests_in_workers(test_jobs, workers=jobs)
+        return tuple(slot if isinstance(slot, _TestOutcome) else outcome(slot[0], slot[1], results[slot[2]])
+                     for slot in slots)
 
     @staticmethod
     def __expand_program(program: SymbolicProgram, *, ids: ApplicationIds, limit: int = 100_000,

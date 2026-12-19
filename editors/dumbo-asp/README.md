@@ -40,7 +40,7 @@ Colors come from the general color scheme (*Settings → Editor → Color Scheme
 | numbers, strings, comments                                       | Number, String, Comments                 |
 | `__template__`, `__end__`, `__example__`, `__test__`, their ends | Markup → Tag                             |
 | `__doc__`, `__topic__`, `__input__`, `__output__`, ...           | Markup → Attribute                       |
-| `__expect...__`, `__project__`                                   | Identifiers → Predefined symbol          |
+| `__expect...__`, `__project__`, `__timeout__`, `__input_file__`  | Identifiers → Predefined symbol          |
 | `__apply_template__`, `__debug__`, `not`, `#show`, ...           | Keyword                                  |
 | `#count`, `#sum`, `#min`, `#max`                                 | Identifiers → Function call              |
 | template names `"@dumbo/..."`                                    | Classes → Class name                     |

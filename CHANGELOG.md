@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.11.0 (2026-12-19)
+
+### Added
+- Test expectations `__expect_answer_set__(atom, ...)` and `__expect_no_answer_set__(atom, ...)`: answer sets as
+  wholes, checked by forcing the atoms in one solve (no enumeration), comparing the cost with the optimum.
+- `__expect_models__(min, max)` and `__expect_models__(min, #sup)`: a range of models.
+- `__timeout__(seconds)` in test blocks, `timeout=` in `Template.test_program` and `dumbo-asp test --timeout`: a test
+  that does not finish in time fails, with the best cost found when optimizing; tests with a time limit run in a
+  worker process, stopped also while grounding.
+- `jobs=` in `Template.test_program` and `dumbo-asp test -j N`: tests run in parallel in worker processes.
+- `__input_file__("path")` in test blocks: the facts of a file, relative to the file of the test (`dumbo-asp test`)
+  or to `base_path=` in `Template.test_program`; `Template.with_resolved_input_files`.
+- `TestOutcome` (and `TestFailure`) describe failures as data: `kind`, `expected`, `found` and `sample`.
+- The TextMate grammar highlights the new keywords.
+
+### Changed
+- `python -m dumbo_asp` runs only as the main module (needed by worker processes).
+- An expectation that cannot be decided within `MAX_TEST_ANSWER_SETS` answer sets fails saying so, and the others are
+  decided on the answer sets found (before, any test reaching the limit failed).
+
+### Fixed
+- `__expect_cost__(0, ...)` passes when the weak constraints of the program have no ground instance (clingo reports
+  no cost).
+
 ## 0.10.0 (2026-12-19)
 
 ### Added

@@ -144,23 +144,56 @@ are written as they are, with no quoting); the example can use them too:
 | `__expect__(unsat)`            | there is no answer set                                                         |
 | `__expect_model__(atom, ...)`  | in every answer set, the atoms of the compared predicates are exactly these     |
 | `__expect_models__(n)`         | there are exactly `n` models                                                   |
+| `__expect_models__(min, max)`  | there are between `min` and `max` models (`__expect_models__(min, #sup)`: at least `min`) |
 | `__expect_true__(atom, ...)`   | the atoms are in every answer set                                              |
 | `__expect_false__(atom, ...)`  | the atoms are in no answer set                                                 |
 | `__expect_possible__(atom, ...)` | each atom is in some answer set                                              |
 | `__expect_cost__(cost, ...)`   | the cost of the optimal answer sets, one integer per level (highest first)     |
+| `__expect_answer_set__(atom, ...)` | some answer set, restricted to the compared predicates, is exactly these atoms |
+| `__expect_no_answer_set__(atom, ...)` | no answer set, restricted to the compared predicates, is exactly these atoms |
 
 `__project__(name, ...)` restricts models to the given predicates: `__expect_models__` counts different
 restrictions, and `__expect_model__` compares the projected predicates plus those in its arguments (all predicates
 not starting with `__` if neither names one, so `__expect_model__.` expects an empty model). Without
 `__project__`, models are the answer sets without predicates starting with `__`. With weak constraints, only
-optimal answer sets count, and all expectations but `unsat` and `__expect_models__(0)` also require an answer set.
+optimal answer sets count, and all expectations but `unsat`, `__expect_models__(0)` and `__expect_no_answer_set__`
+also require an answer set. A program whose weak constraints have no ground instance has cost 0 at every level.
+
+`__expect_answer_set__` and `__expect_no_answer_set__` compare the same predicates as `__expect_model__`, and several
+`__expect_answer_set__` with `__expect_models__(n)` state the whole set of answer sets. They are checked with one
+solve that forces the atoms (with optimization, its cost is compared with the optimum), not by enumerating answer
+sets, so they work also on programs with millions of them. The other expectations enumerate answer sets until they
+are decided, up to `Template.MAX_TEST_ANSWER_SETS` (10,000): an expectation that these answer sets cannot decide fails,
+and the failure says that the limit was reached.
+
+A test block can also have these settings:
+
+| setting                   | effect                                                                                  |
+|---------------------------|-----------------------------------------------------------------------------------------|
+| `__project__(name, ...)`  | the predicates of the models (see above)                                                |
+| `__timeout__(seconds)`    | the test fails if it does not finish in time, with the best cost found when optimizing  |
+| `__input_file__("path")`  | the facts (and rules) of a file are added to the test, as they are (without templates)  |
+
+A relative path in `__input_file__` is relative to the file of the test with `dumbo-asp test`, and to the
+`base_path` argument of `Template.test_program` (by default the current directory) otherwise. The timeout interrupts
+solving, and the worker process running the test is stopped if grounding takes longer (see below).
 
 #### Testing your own templates and programs
 
 `Template.test_program(program)` (or `dumbo-asp test file.asp ...`) runs the example and the tests of every
 template defined in the program, which can apply the other templates of the program, and reports the lint problems
-of each template (pass `lint=False` to skip them). It returns one `Template.TestOutcome` per test, with `passed`
-and `failure`, instead of stopping at the first failure.
+of each template (pass `lint=False` to skip them). It returns one `Template.TestOutcome` per test, instead of
+stopping at the first failure. An outcome has `passed` and the message `failure`, and describes a failure also as
+data, so that a tool can show a diff: `kind` (the expectation that failed, or `__timeout__`, `__input_file__`,
+`malformed`, `lint`, `error`), `expected` and `found` (atoms, or values such as `unsat`, `2..#sup` or `[1, 0]`), and
+`sample`, an answer set related to the failure restricted to the compared predicates. `timeout=` (or
+`dumbo-asp test --timeout SECONDS`) is the time limit of each test without `__timeout__`.
+
+`jobs=N` (or `dumbo-asp test -j N`, with `-j 0` for one process per CPU) runs the tests in parallel in `N` worker
+processes. Tests with a time limit always run in a worker process, which is stopped if the test overruns its limit,
+also while grounding (solving stops by itself, reporting the best cost found). Workers are started with Python's
+spawn method, so a script that calls `Template.test_program` with `jobs` or timeouts must guard its main code with
+`if __name__ == "__main__":`.
 
 `__test__` blocks can also appear outside templates: they test the program itself, and run together with the rest
 of it (its rules and templates); they are dropped when the program is expanded. For example:

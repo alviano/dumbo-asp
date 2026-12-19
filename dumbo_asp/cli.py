@@ -1,5 +1,6 @@
 """Command line of dumbo-asp: `dumbo-asp test|expand|search|describe ...` (also `python -m dumbo_asp ...`)."""
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -7,14 +8,23 @@ from dumbo_asp import __version__
 
 
 def _read_program(files: list[Path]):
+    """The files as a single program; relative paths of `__input_file__` are made relative to their file."""
     from dumbo_asp.primitives.programs import SymbolicProgram
-    return SymbolicProgram.parse('\n'.join(file.read_text() for file in files))
+    from dumbo_asp.primitives.templates import Template
+    def read(file: Path) -> str:
+        text = file.read_text()
+        if "__input_file__" not in text:
+            return text
+        return str(Template.with_resolved_input_files(SymbolicProgram.parse(text), file.resolve().parent))
+
+    return SymbolicProgram.parse('\n'.join(read(file) for file in files))
 
 
 def _test(args) -> int:
     from dumbo_asp.primitives.templates import Template
     failed = 0
-    outcomes = Template.test_program(_read_program(args.files), lint=not args.no_lint)
+    outcomes = Template.test_program(_read_program(args.files), lint=not args.no_lint, timeout=args.timeout,
+                                     jobs=args.jobs or os.cpu_count() or 1)
     for outcome in outcomes:
         if not outcome.passed:
             failed += 1
@@ -57,6 +67,9 @@ def main(argv: list[str] | None = None) -> int:
     command.add_argument("files", nargs="+", type=Path, help="ASP files, read as a single program")
     command.add_argument("--no-lint", action="store_true", help="do not report the lint problems of the templates")
     command.add_argument("-v", "--verbose", action="store_true", help="list also the tests that pass")
+    command.add_argument("--timeout", type=float, help="seconds for each test without __timeout__ (default: none)")
+    command.add_argument("-j", "--jobs", type=int, default=1,
+                         help="run the tests in parallel in this many processes (0: one per CPU; default: 1)")
     command.set_defaults(run=_test)
 
     command = commands.add_parser("expand", help="print the program with all templates expanded")

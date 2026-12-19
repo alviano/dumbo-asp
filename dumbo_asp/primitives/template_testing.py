@@ -1,11 +1,18 @@
 """Tests and lint of templates: the `__test__` and `__example__` blocks, and their expectations."""
+import collections
 import dataclasses
-from typing import TYPE_CHECKING, Any, ClassVar
+import multiprocessing
+import multiprocessing.connection
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, ClassVar, NoReturn, cast
 
 import clingo
 
 from dumbo_asp.primitives.predicates import Predicate
 from dumbo_asp.primitives.programs import SymbolicProgram
+from dumbo_asp.primitives.rules import SymbolicRule
 from dumbo_asp.utils import typechecked
 
 
@@ -19,15 +26,38 @@ class TestCase:
 
 
 class TestFailure(AssertionError):
-    pass
+    """A failed test: the message, and the same failure as data (see `TestOutcome` for `kind`, `expected`, `found`
+    and `sample`)."""
+
+    def __init__(self, message: str, *, kind: str = "", expected: tuple[str, ...] = (), found: tuple[str, ...] = (),
+                 sample: tuple[str, ...] | None = None):
+        super().__init__(message)
+        self.kind = kind
+        self.expected = expected
+        self.found = found
+        self.sample = sample
 
 
 @dataclasses.dataclass(frozen=True)
 class TestOutcome:
-    """The outcome of a test, or of the lint of a template (see `Template.test_program`)."""
+    """The outcome of a test, or of the lint of a template (see `Template.test_program`).
+
+    A failure is described by `failure` (a message), and also as data, so that a tool can show a diff:
+
+    - `kind`: the expectation that failed (as `__expect_model__`), or `__timeout__`, `__input_file__`, `malformed`
+      (a test that cannot be run as written), `lint`, or `error` (an exception while running the test);
+    - `expected` and `found`: atoms for the expectations over atoms, and otherwise the expected and found values as
+      text (`sat`/`unsat`, a number of models such as `3` or `2..#sup`, a cost such as `[1, 0]`);
+    - `sample`: an answer set related to the failure (the one that differs, or else the first one), restricted to the
+      compared predicates; None if there is no answer set or none is relevant.
+    """
     template: str  # empty for the tests of the program
     test: str  # "example", "lint", the name of the test, or "#<position>" if it has no name
     failure: str = ""  # empty if the test passed
+    kind: str = ""
+    expected: tuple[str, ...] = ()
+    found: tuple[str, ...] = ()
+    sample: tuple[str, ...] | None = None
 
     @property
     def passed(self) -> bool:
@@ -36,6 +66,16 @@ class TestOutcome:
     def __str__(self):
         where = f"{self.template}, {self.test}" if self.template else f"program, {self.test}"
         return f"PASS {where}" if self.passed else f"FAIL {where}: {self.failure}"
+
+
+@dataclasses.dataclass(frozen=True)
+class ParsedTest:
+    """A test block split into its rules, its expectations and its settings (see `TemplateTesting.EXPECTATIONS`)."""
+    rules: SymbolicProgram
+    expectations: tuple[tuple[str, tuple[clingo.Symbol, ...]], ...]
+    projection: frozenset[str] | None  # None if there is no __project__
+    timeout: int | None = None
+    input_files: tuple[str, ...] = ()
 
 
 @typechecked
@@ -57,7 +97,7 @@ class TemplateTesting:
         def predicates(self) -> tuple[Predicate, ...]: ...
 
     EXPECTATIONS = ("__expect__", "__expect_model__", "__expect_models__", "__expect_true__", "__expect_false__",
-                    "__expect_possible__", "__expect_cost__")
+                    "__expect_possible__", "__expect_cost__", "__expect_answer_set__", "__expect_no_answer_set__")
     """The facts stating the expectations of a test block. A model is an answer set (an optimal one, if the program
     has weak constraints) restricted to the projected predicates: the names in `__project__(name, ...)` facts, or
     all predicates not starting with `__` if there is no `__project__`.
@@ -66,26 +106,48 @@ class TemplateTesting:
     - `__expect_model__(atom, ...)`: in every answer set, the atoms of the predicates in `__project__` and in the
       arguments are exactly the arguments (if neither names a predicate, all predicates not starting with `__` are
       compared, so `__expect_model__.` expects an empty model), and there is some answer set;
-    - `__expect_models__(n)`: there are exactly `n` models;
+    - `__expect_models__(n)`: there are exactly `n` models; `__expect_models__(min, max)`: there are between `min`
+      and `max` models (both included), and `__expect_models__(min, #sup)` at least `min`;
     - `__expect_true__(atom, ...)`, `__expect_false__(atom, ...)`: the atoms are true (false) in every answer set,
       and there is some answer set;
     - `__expect_possible__(atom, ...)`: each atom is true in some answer set;
     - `__expect_cost__(cost, ...)`: the cost of the optimal answer sets, one integer per priority level (highest
-      first), and there is some answer set.
+      first), and there is some answer set; a program whose weak constraints have no ground instance has cost 0 at
+      every level;
+    - `__expect_answer_set__(atom, ...)`: some answer set, restricted to the compared predicates (as for
+      `__expect_model__`), is exactly the arguments; `__expect_no_answer_set__(atom, ...)`: no answer set is. Several
+      `__expect_answer_set__` with `__expect_models__(n)` state the whole set of answer sets. They are checked with
+      one solve that forces the atoms (not by enumeration), so they also work on programs with many answer sets.
+
+    The settings of a test block are:
+
+    - `__project__(name, ...)`: the projected predicates;
+    - `__timeout__(seconds)`: the test fails if it does not finish in time (it runs in a worker process, stopped if
+      grounding takes longer; solving stops by itself, with the best cost found); it overrides the default timeout
+      of `test_program`;
+    - `__input_file__("path")`: the facts (and rules) of a file are added to the test, as they are (no template is
+      expanded in them); a relative path is relative to the file of the test (with `dumbo-asp test`), or to the
+      `base_path` of `test_program`.
+
+    Enumeration stops at `MAX_TEST_ANSWER_SETS` answer sets: an expectation that cannot be decided by them fails,
+    saying so.
     """
+    SETTINGS = ("__project__", "__timeout__", "__input_file__")
     MAX_TEST_ANSWER_SETS = 10_000
 
     @classmethod
-    def _parse_test(cls, program: str) -> tuple[SymbolicProgram, tuple[tuple[str, tuple[clingo.Symbol, ...]], ...],
-                                            frozenset[str] | None]:
-        """The rules of a test, its expectations, and the projected predicates (None if there is no __project__)."""
-        rules, expectations, projection = [], [], None
+    def _parse_test(cls, program: str) -> ParsedTest:
+        """The rules of a test, its expectations, and its settings."""
+        rules, expectations = [], []
+        projection: frozenset[str] | None = None
+        timeout: int | None = None
+        input_files: list[str] = []
         for rule in SymbolicProgram.parse(program):
             name = rule.head_atom.predicate_name if not rule.disabled and rule.is_normal_rule else ""
-            if not (name.startswith("__expect") and name.endswith("__")) and name != "__project__":
+            if not (name.startswith("__expect") and name.endswith("__")) and name not in cls.SETTINGS:
                 rules.append(rule)
                 continue
-            if name not in cls.EXPECTATIONS and name != "__project__":
+            if name not in cls.EXPECTATIONS and name not in cls.SETTINGS:
                 raise ValueError(f"unknown expectation {name}, expected one of {', '.join(cls.EXPECTATIONS)}")
             if not rule.is_fact:
                 raise ValueError(f"{name} must be a fact: {rule}")
@@ -98,128 +160,144 @@ class TemplateTesting:
                 if not condition:
                     raise ValueError(f"{name} expects {expected}: {rule}")
 
+            def is_count(argument: clingo.Symbol) -> bool:
+                return argument.type == clingo.SymbolType.Number and argument.number >= 0
+
             if name == "__project__":
                 check(all(argument.type == clingo.SymbolType.Function and not argument.arguments and
                           argument.positive for argument in arguments), "predicate names")
                 projection = (projection or frozenset()) | frozenset(argument.name for argument in arguments)
                 continue
+            if name == "__timeout__":
+                check(len(arguments) == 1 and arguments[0].type == clingo.SymbolType.Number and
+                      arguments[0].number > 0, "one positive integer (seconds)")
+                check(timeout is None, "to be given once")
+                timeout = arguments[0].number
+                continue
+            if name == "__input_file__":
+                check(len(arguments) == 1 and arguments[0].type == clingo.SymbolType.String, "one string (a path)")
+                input_files.append(arguments[0].string)
+                continue
             if name == "__expect__":
                 check(len(arguments) == 1 and str(arguments[0]) in ("sat", "unsat"), "sat or unsat")
             elif name == "__expect_models__":
-                check(len(arguments) == 1 and arguments[0].type == clingo.SymbolType.Number and
-                      arguments[0].number >= 0, "one non-negative integer")
+                check(len(arguments) == 1 and is_count(arguments[0]) or
+                      len(arguments) == 2 and is_count(arguments[0]) and (
+                          arguments[1].type == clingo.SymbolType.Supremum or
+                          is_count(arguments[1]) and arguments[1].number >= arguments[0].number
+                      ), "one non-negative integer, or a range min, max (or min, #sup)")
             elif name == "__expect_cost__":
                 check(all(argument.type == clingo.SymbolType.Number for argument in arguments), "integers")
             else:
                 check(all(argument.type == clingo.SymbolType.Function and argument.name for argument in arguments),
                       "atoms")
             expectations.append((name, arguments))
-        return SymbolicProgram.of(rules), tuple(expectations), projection
+        return ParsedTest(SymbolicProgram.of(rules), tuple(expectations), projection, timeout, tuple(input_files))
 
-    def run_test(self, test: "TestCase", *, expect_sat_by_default: bool = False, prefix: str | None = None) -> None:
+    def run_test(self, test: "TestCase", *, expect_sat_by_default: bool = False, prefix: str | None = None,
+                 timeout: float | None = None, base_path: Path | None = None) -> None:
         """Run a test (see `Template.TestCase`); raise `Template.TestFailure` if it fails.
 
         A test without expectations fails, unless `expect_sat_by_default` (used for the example of the template).
         The test program is preceded by `prefix`: by default nothing for core templates, and the template otherwise.
+        See `run_test_program` for `timeout` and `base_path`.
         """
-        if prefix is None:
-            prefix = "" if type(self).is_core_template(str(self.name)) else str(self)
-        title = f"{self.name}, test {test.name!r}" if test.name else f"{self.name}, unnamed test"
-        type(self).run_test_program(test.program, title=title, prefix=prefix,
-                                    expect_sat_by_default=expect_sat_by_default)
+        type(self).run_test_program(test.program, title=self.__test_title(test),
+                                    prefix=self.__test_prefix(prefix), expect_sat_by_default=expect_sat_by_default,
+                                    timeout=timeout, base_path=base_path)
+
+    def prepare_template_test(self, test: "TestCase", *, expect_sat_by_default: bool = False,
+                              prefix: str | None = None, timeout: float | None = None,
+                              base_path: Path | None = None) -> "TestJob":
+        """The test ready to be checked (see `run_test` and `prepare_test`)."""
+        return type(self).prepare_test(test.program, title=self.__test_title(test),
+                                       prefix=self.__test_prefix(prefix),
+                                       expect_sat_by_default=expect_sat_by_default, timeout=timeout,
+                                       base_path=base_path)
+
+    def __test_title(self, test: "TestCase") -> str:
+        return f"{self.name}, test {test.name!r}" if test.name else f"{self.name}, unnamed test"
+
+    def __test_prefix(self, prefix: str | None) -> str:
+        if prefix is not None:
+            return prefix
+        return "" if type(self).is_core_template(str(self.name)) else str(self)
 
     @classmethod
     def run_test_program(cls, text: str, *, title: str = "test", prefix: str = "",
-                         expect_sat_by_default: bool = False) -> None:
+                         expect_sat_by_default: bool = False, timeout: float | None = None,
+                         base_path: Path | None = None) -> None:
         """Run the test program `text` (rules and expectations), preceded by `prefix` (rules and templates, without
-        expectations); raise `Template.TestFailure` with `title` if it fails."""
-        def fail(message: str):
-            raise TestFailure(f"{title}: {message}\n--- program ---\n{text}")
+        expectations); raise `Template.TestFailure` with `title` if it fails.
+
+        `timeout` (in seconds, None for no limit) applies unless the test has `__timeout__`: a test with a time limit
+        runs in a worker process, which is stopped if the test does not finish in time (also while grounding).
+        Relative paths of `__input_file__` are relative to `base_path` (by default, the current directory).
+        """
+        job = cls.prepare_test(text, title=title, prefix=prefix, expect_sat_by_default=expect_sat_by_default,
+                               timeout=timeout, base_path=base_path)
+        if job.timeout is None:
+            check_test(job)
+            return
+        failure = run_tests_in_workers([job], workers=1)[0]
+        if failure is not None:
+            raise failure
+
+    @classmethod
+    def prepare_test(cls, text: str, *, title: str = "test", prefix: str = "", expect_sat_by_default: bool = False,
+                     timeout: float | None = None, base_path: Path | None = None) -> "TestJob":
+        """The test program `text` ready to be checked (see `run_test_program`): parsed, with its input files read
+        and its templates expanded; raise `Template.TestFailure` if it is malformed or an input file is missing."""
+        def fail(message: str, kind: str, expected=()) -> NoReturn:
+            raise TestFailure(f"{title}: {message}\n--- program ---\n{text}", kind=kind,
+                              expected=tuple(str(x) for x in expected))
 
         try:
-            rules, expectations, projection = cls._parse_test(text)
+            parsed = cls._parse_test(text)
         except ValueError as error:
-            fail(str(error))
+            fail(str(error), "malformed")
+        expectations = parsed.expectations
         if not expectations:
             if not expect_sat_by_default:
-                fail("no expectation: add some " + ", ".join(cls.EXPECTATIONS))
+                fail("no expectation: add some " + ", ".join(cls.EXPECTATIONS), "malformed")
             expectations = (("__expect__", (clingo.Function("sat"),)),)
-        program = cls.expand_program(SymbolicProgram.parse(prefix + "\n" + str(rules)))
+        if parsed.timeout is not None:
+            timeout = parsed.timeout
+        inputs = []
+        for path in parsed.input_files:
+            file = Path(path) if Path(path).is_absolute() else (base_path or Path.cwd()) / path
+            try:
+                inputs.append((path, file.read_text()))
+            except OSError as error:
+                fail(f"cannot read the input file {file}: {error.strerror or error}", "__input_file__", [file])
+        program = cls.expand_program(SymbolicProgram.parse(prefix + "\n" + str(parsed.rules)))
+        return TestJob(
+            title=title,
+            text=text,
+            program=str(program),
+            inputs=tuple(inputs),
+            expectations=tuple((name, tuple(str(argument) for argument in arguments))
+                               for name, arguments in expectations),
+            projection=parsed.projection,
+            timeout=timeout,
+            max_answer_sets=cls.MAX_TEST_ANSWER_SETS,
+        )
 
-        def projected(atoms, names) -> frozenset[clingo.Symbol]:
-            if names is None:
-                return frozenset(atom for atom in atoms if not atom.name.startswith("__"))
-            return frozenset(atom for atom in atoms if atom.name in names)
+    @staticmethod
+    def with_resolved_input_files(program: SymbolicProgram, base_path: Path) -> SymbolicProgram:
+        """The program with the relative paths of its `__input_file__` facts made relative to `base_path` (e.g. the
+        directory of the file of the program), so that it can be joined with programs from other directories."""
+        def resolved(rule):
+            if rule.disabled or not rule.is_normal_rule or not rule.is_fact or \
+                    rule.head_atom.predicate_name != "__input_file__" or rule.head_atom.predicate_arity != 1:
+                return rule
+            argument = rule.head_atom.arguments[0]
+            if not argument.is_string() or Path(argument.string_value()).is_absolute():
+                return rule
+            path = base_path / argument.string_value()
+            return SymbolicRule.parse(f"__input_file__({clingo.String(str(path))}).")
 
-        # answer sets are enumerated until the expectations are decided, up to MAX_TEST_ANSWER_SETS
-        kinds = set(name for name, _ in expectations)
-        enough = None if kinds & {"__expect_model__", "__expect_true__", "__expect_false__",
-                                  "__expect_possible__"} else \
-            max([1] + [arguments[0].number + 1 for name, arguments in expectations if name == "__expect_models__"])
-        answer_sets: list[frozenset[clingo.Symbol]] = []
-        models: set[frozenset[clingo.Symbol]] = set()
-        costs: set[tuple[int, ...]] = set()
-        truncated = False
-
-        def on_model(model: clingo.Model) -> bool:
-            nonlocal truncated
-            if model.cost and not model.optimality_proven:
-                return True  # with weak constraints, only optimal models count
-            if len(answer_sets) == cls.MAX_TEST_ANSWER_SETS:
-                truncated = True
-                return False
-            atoms = frozenset(model.symbols(atoms=True))
-            answer_sets.append(atoms)
-            models.add(projected(atoms, projection))
-            costs.add(tuple(model.cost))
-            return enough is None or len(models) < enough
-
-        control = clingo.Control(["--models=0", "--opt-mode=optN", "--warn=none"])
-        control.add("base", [], str(program))
-        control.ground([("base", [])])
-        control.solve(on_model=on_model)
-        if truncated:
-            fail(f"more than {cls.MAX_TEST_ANSWER_SETS} answer sets: restrict the test")
-
-        def facts(atoms) -> str:
-            return ' '.join(sorted(str(atom) + '.' for atom in atoms)) or "(none)"
-
-        for name, arguments in expectations:
-            if name == "__expect__" and str(arguments[0]) == "unsat":
-                if answer_sets:
-                    fail(f"expected UNSAT, found {facts(projected(answer_sets[0], projection))}")
-                continue
-            if name == "__expect_models__":
-                if len(models) != arguments[0].number:
-                    count = f"at least {len(models)}" if enough is not None and len(models) == enough else \
-                        str(len(models))
-                    fail(f"expected {arguments[0].number} models, found {count}")
-                continue
-            if not answer_sets:
-                fail(f"expected SAT, found UNSAT ({name})")
-            if name == "__expect_model__":
-                names = (projection or frozenset()) | frozenset(argument.name for argument in arguments)
-                expected = frozenset(arguments)
-                for answer_set in answer_sets:
-                    found = projected(answer_set, names or None)
-                    if found != expected:
-                        fail(f"expected {facts(expected)}\nfound    {facts(found)}")
-            elif name == "__expect_true__":
-                for atom in arguments:
-                    if any(atom not in answer_set for answer_set in answer_sets):
-                        fail(f"expected {atom} in every answer set")
-            elif name == "__expect_false__":
-                for atom in arguments:
-                    if any(atom in answer_set for answer_set in answer_sets):
-                        fail(f"expected {atom} in no answer set")
-            elif name == "__expect_possible__":
-                for atom in arguments:
-                    if all(atom not in answer_set for answer_set in answer_sets):
-                        fail(f"expected {atom} in some answer set")
-            elif name == "__expect_cost__":
-                expected_cost = tuple(argument.number for argument in arguments)
-                if costs != {expected_cost}:
-                    fail(f"expected cost {list(expected_cost)}, found {', '.join(str(list(cost)) for cost in costs)}")
+        return SymbolicProgram.of(resolved(rule) for rule in program)
 
     @property
     def example_test(self) -> "TestCase":
@@ -250,7 +328,7 @@ class TemplateTesting:
             if index == 0 and not test.program:
                 continue
             try:
-                has_expectations = bool(self._parse_test(test.program)[1])
+                has_expectations = bool(self._parse_test(test.program).expectations)
                 tested = tested or has_expectations
                 if not has_expectations and index > 0:
                     res.append(f"{label} has no expectation")
@@ -266,3 +344,353 @@ class TemplateTesting:
         for name, arity in sorted(declared - actual):
             res.append(f"{name}/{arity} is declared but not used")
         return tuple(res)
+
+
+@dataclasses.dataclass(frozen=True)
+class TestJob:
+    """A test ready to be checked (see `TemplateTesting.prepare_test`): plain data, so that it can be sent to a worker
+    process."""
+    title: str
+    text: str  # the test as written, for the messages
+    program: str  # the expanded program
+    inputs: tuple[tuple[str, str], ...]  # (path, content) of the input files
+    expectations: tuple[tuple[str, tuple[str, ...]], ...]  # (name, arguments as text)
+    projection: frozenset[str] | None
+    timeout: float | None
+    max_answer_sets: int
+
+
+def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> None:
+    """Check a test (see `TemplateTesting.run_test_program`); raise `TestFailure` if it fails. `progress` is told
+    when grounding ends ("solving")."""
+    title, text, projection, timeout = job.title, job.text, job.projection, job.timeout
+    expectations = tuple((name, tuple(clingo.parse_term(argument) for argument in arguments))
+                         for name, arguments in job.expectations)
+    deadline = None if timeout is None else time.monotonic() + timeout
+
+    def fail(message: str, kind: str, expected=(), found=(), sample: tuple[str, ...] | None = None) -> NoReturn:
+        raise TestFailure(f"{title}: {message}\n--- program ---\n{text}", kind=kind,
+                          expected=tuple(str(x) for x in expected), found=tuple(str(x) for x in found),
+                          sample=sample)
+
+    control = clingo.Control(["--models=0", "--opt-mode=optN", "--warn=none"])
+    control.add("base", [], job.program)
+    for path, content in job.inputs:
+        try:
+            control.add("base", [], content)
+        except RuntimeError:
+            fail(f"the input file {path} is not a valid program", "__input_file__", [path])
+    control.ground([("base", [])])
+    if progress is not None:
+        progress("solving")
+    if deadline is not None and time.monotonic() > deadline:
+        fail(f"timeout: grounding took more than {timeout} seconds", "__timeout__", [timeout])
+
+    def solve(on_model, assumptions=()) -> None:
+        """Solve within the deadline (failing with the best cost found otherwise)."""
+        best: list[list[int]] = []
+
+        def callback(model: clingo.Model) -> bool:
+            if model.cost:
+                best.append(list(model.cost))
+            return on_model(model)
+
+        if deadline is None:
+            control.solve(on_model=callback, assumptions=list(assumptions))
+            return
+        with control.solve(on_model=callback, assumptions=list(assumptions), async_=True) as handle:
+            if handle.wait(max(0.0, deadline - time.monotonic())):
+                return
+            handle.cancel()
+        found = f" (best cost found: {best[-1]})" if best else ""
+        fail(f"timeout: not finished in {timeout} seconds{found}", "__timeout__", [timeout],
+             [best[-1]] if best else [])
+
+    def projected(atoms, names) -> frozenset[clingo.Symbol]:
+        if names is None:
+            return frozenset(atom for atom in atoms if not atom.name.startswith("__"))
+        return frozenset(atom for atom in atoms if atom.name in names)
+
+    def compared(arguments) -> frozenset[str] | None:
+        """The predicates compared by __expect_model__ and __expect_(no_)answer_set__."""
+        return ((projection or frozenset()) | frozenset(argument.name for argument in arguments)) or None
+
+    def as_text(atoms) -> tuple[str, ...]:
+        return tuple(sorted(str(atom) for atom in atoms))
+
+    def facts(atoms) -> str:
+        return ' '.join(sorted(str(atom) + '.' for atom in atoms)) or "(none)"
+
+    # answer sets are enumerated until the expectations are decided, up to MAX_TEST_ANSWER_SETS
+    kinds = set(name for name, _ in expectations)
+    enough: int | None = None
+    if not kinds & {"__expect_model__", "__expect_true__", "__expect_false__", "__expect_possible__"}:
+        enough = 1
+        for name, arguments in expectations:
+            if name == "__expect_models__":
+                if len(arguments) == 1:
+                    enough = max(enough, arguments[0].number + 1)
+                elif arguments[1].type == clingo.SymbolType.Supremum:
+                    enough = max(enough, arguments[0].number)
+                else:
+                    enough = max(enough, arguments[1].number + 1)
+    answer_sets: list[frozenset[clingo.Symbol]] = []
+    models: set[frozenset[clingo.Symbol]] = set()
+    costs: set[tuple[int, ...]] = set()
+    truncated = False
+
+    def on_model(model: clingo.Model) -> bool:
+        nonlocal truncated
+        if model.cost and not model.optimality_proven:
+            return True  # with weak constraints, only optimal models count
+        if len(answer_sets) == job.max_answer_sets:
+            truncated = True
+            return False
+        atoms = frozenset(model.symbols(atoms=True))
+        answer_sets.append(atoms)
+        models.add(projected(atoms, projection))
+        costs.add(tuple(model.cost))
+        return enough is None or len(models) < enough
+
+    solve(on_model)
+    optimum = next(iter(costs)) if costs else None
+    cap = f" (more than {job.max_answer_sets} answer sets: the enumeration stopped at " \
+          f"MAX_TEST_ANSWER_SETS)" if truncated else ""
+
+    def sample(atoms=None, names=projection) -> tuple[str, ...] | None:
+        if atoms is None:
+            atoms = answer_sets[0] if answer_sets else None
+        return None if atoms is None else as_text(projected(atoms, names))
+
+    def undecided(name: str, expected) -> NoReturn:
+        fail(f"{name} cannot be decided{cap}: restrict the test", name, expected, (), sample())
+
+    def same_cost(expected: tuple[int, ...], found: tuple[int, ...]) -> bool:
+        if not expected or not found:  # no ground weak constraint: cost 0 at every level
+            return all(level == 0 for level in expected + found)
+        return expected == found
+
+    def answer_set_with(atoms: frozenset[clingo.Symbol], names) -> tuple[str, tuple[int, ...]]:
+        """Whether some optimal answer set restricted to `names` is exactly `atoms`: "yes", "no" or "worse" (an
+        answer set exists, but it is not optimal; its cost is returned)."""
+        ground = [symbolic_atom.symbol for symbolic_atom in control.symbolic_atoms
+                  if (not symbolic_atom.symbol.name.startswith("__") if names is None else
+                      symbolic_atom.symbol.name in names)]
+        if not atoms <= set(ground):
+            return "no", ()
+        found: list[tuple[int, ...]] = []
+
+        def on_forced_model(model: clingo.Model) -> bool:
+            if model.cost and not model.optimality_proven:
+                return True
+            found.append(tuple(model.cost))
+            return False
+
+        solve_options = control.configuration.solve
+        assert isinstance(solve_options, clingo.Configuration)
+        solve_options.models = "1"
+        solve(on_forced_model, [(atom, True) for atom in atoms] +
+              [(atom, False) for atom in ground if atom not in atoms])
+        if not found:
+            return "no", ()
+        if optimum is not None and found[0] != optimum:
+            return "worse", found[0]
+        return "yes", found[0]
+
+    for name, arguments in expectations:
+        if name == "__expect__" and str(arguments[0]) == "unsat":
+            if answer_sets:
+                fail(f"expected UNSAT, found {facts(projected(answer_sets[0], projection))}", name,
+                     ["unsat"], ["sat"], sample())
+            continue
+        if name == "__expect_models__":
+            count = len(models)
+            exact = not truncated and not (enough is not None and count >= enough)  # else a lower bound
+            found_text = str(count) if exact else f"at least {count}"
+            low = arguments[0].number
+            high = None if len(arguments) == 2 and arguments[1].type == clingo.SymbolType.Supremum else \
+                arguments[-1].number
+            expected_text = str(low) if len(arguments) == 1 else f"{low}..{'#sup' if high is None else high}"
+            if high is not None and count > high or exact and count < low:
+                fail(f"expected {expected_text} models, found {found_text}{cap}", name, [expected_text],
+                     [found_text], sample())
+            if not exact and (count < low or high is not None):  # only after MAX_TEST_ANSWER_SETS
+                undecided(name, [expected_text])
+            continue
+        if name == "__expect_no_answer_set__":
+            names = compared(arguments)
+            outcome, _ = answer_set_with(frozenset(arguments), names) if answer_sets else ("no", ())
+            if outcome == "yes":
+                fail(f"expected no answer set {facts(arguments)}, but there is one", name,
+                     as_text(arguments), as_text(arguments), as_text(arguments))
+            continue
+        if not answer_sets:
+            fail(f"expected SAT, found UNSAT ({name})", name, ["sat"], ["unsat"])
+        if name == "__expect_model__":
+            names = compared(arguments)
+            expected = frozenset(arguments)
+            for answer_set in answer_sets:
+                found = projected(answer_set, names)
+                if found != expected:
+                    fail(f"expected {facts(expected)}\nfound    {facts(found)}{cap}", name, as_text(expected),
+                         as_text(found), as_text(found))
+            if truncated:
+                undecided(name, as_text(expected))
+        elif name == "__expect_true__":
+            for atom in arguments:
+                for answer_set in answer_sets:
+                    if atom not in answer_set:
+                        fail(f"expected {atom} in every answer set{cap}", name, [atom], [], sample(answer_set))
+            if truncated:
+                undecided(name, as_text(arguments))
+        elif name == "__expect_false__":
+            for atom in arguments:
+                for answer_set in answer_sets:
+                    if atom in answer_set:
+                        fail(f"expected {atom} in no answer set{cap}", name, [atom], [atom], sample(answer_set))
+            if truncated:
+                undecided(name, as_text(arguments))
+        elif name == "__expect_possible__":
+            for atom in arguments:
+                if all(atom not in answer_set for answer_set in answer_sets):
+                    if truncated:
+                        undecided(name, [atom])
+                    fail(f"expected {atom} in some answer set", name, [atom], [], sample())
+        elif name == "__expect_cost__":
+            expected_cost = tuple(argument.number for argument in arguments)
+            if not all(same_cost(expected_cost, cost) for cost in costs):
+                found_costs = [list(cost) for cost in sorted(costs)]
+                fail(f"expected cost {list(expected_cost)}, found {', '.join(str(c) for c in found_costs)}",
+                     name, [list(expected_cost)], found_costs, sample())
+        elif name == "__expect_answer_set__":
+            names = compared(arguments)
+            outcome, cost = answer_set_with(frozenset(arguments), names)
+            if outcome == "no":
+                example = facts(sample(names=names) or ())
+                fail(f"expected an answer set {facts(arguments)}, found none\nfor example {example}", name,
+                     as_text(arguments), [], sample(names=names))
+            if outcome == "worse":
+                fail(f"expected an optimal answer set {facts(arguments)}, found one of cost {list(cost)} "
+                     f"instead of {list(optimum or ())}", name, as_text(arguments), [], sample(names=names))
+
+
+
+WORKER_GRACE_SECONDS = 1.0
+"""How long after its timeout a worker is stopped: a test that overruns its timeout while solving fails by itself
+(with the best cost found), so stopping the worker is needed only while grounding."""
+
+
+def _worker_main(connection) -> None:
+    """The loop of a worker process: check the jobs received, until None."""
+    connection.send(("ready",))
+    while True:
+        job = connection.recv()
+        if job is None:
+            return
+        try:
+            check_test(job, progress=lambda phase: connection.send(("phase", phase)))
+            connection.send(("done", None))
+        except TestFailure as failure:
+            connection.send(("done", ("failure", str(failure), failure.kind, failure.expected, failure.found,
+                                      failure.sample)))
+        except Exception as error:  # errors in the test programs
+            connection.send(("done", ("error", str(error) or type(error).__name__)))
+
+
+def run_tests_in_workers(jobs: list[TestJob], *, workers: int) -> list[Exception | None]:
+    """Check the jobs in (at most) `workers` worker processes, in parallel: for each job, None if it passed, a
+    `TestFailure`, or a `RuntimeError` for an error in the test program. A job with a timeout that is still running
+    `WORKER_GRACE_SECONDS` after it (e.g. while grounding) is stopped, together with its worker.
+
+    Workers are started with the spawn method: a script calling this (also through `Template.test_program` with
+    `jobs` or timeouts) must guard its main code with `if __name__ == "__main__":`.
+    """
+    context = multiprocessing.get_context("spawn")
+    results: list[Exception | None] = [None] * len(jobs)
+    finished = [False] * len(jobs)
+    pending = collections.deque(range(len(jobs)))
+    active: dict[multiprocessing.connection.Connection, dict[str, Any]] = {}  # process, job, deadline, phase
+
+    def start_worker() -> None:
+        connection, child_connection = context.Pipe()
+        process = context.Process(target=_worker_main, args=(child_connection,), daemon=True)
+        process.start()
+        child_connection.close()
+        active[connection] = {"process": process, "job": None, "deadline": None, "phase": "", "ready": False}
+
+    def stop_worker(connection) -> None:
+        worker = active.pop(connection)
+        if worker["process"].is_alive():
+            worker["process"].kill()
+        worker["process"].join()
+        connection.close()
+
+    def finish(index: int, result: Exception | None) -> None:
+        results[index] = result
+        finished[index] = True
+
+    def failure(index: int, message: str, kind: str, expected=()) -> TestFailure:
+        job = jobs[index]
+        return TestFailure(f"{job.title}: {message}\n--- program ---\n{job.text}", kind=kind, expected=expected)
+
+    for _ in range(min(workers, len(jobs))):
+        start_worker()
+    try:
+        while not all(finished):
+            now = time.monotonic()
+            deadlines = [worker["deadline"] for worker in active.values() if worker["deadline"] is not None]
+            wait_for = max(0.0, min(deadlines) - now) if deadlines else None
+            for ready in multiprocessing.connection.wait(list(active), timeout=wait_for):
+                connection = cast(multiprocessing.connection.Connection, ready)
+                worker = active[connection]
+                try:
+                    message = connection.recv()
+                except EOFError:  # the worker died
+                    if not worker["ready"]:
+                        raise RuntimeError("cannot start a worker process for the tests") from None
+                    if worker["job"] is not None:
+                        finish(worker["job"], RuntimeError(f"{jobs[worker['job']].title}: the worker process of the "
+                                                           f"test stopped unexpectedly"))
+                    stop_worker(connection)
+                    if pending:
+                        start_worker()
+                    continue
+                if message[0] == "ready":
+                    worker["ready"] = True
+                elif message[0] == "phase":
+                    worker["phase"] = message[1]
+                    continue
+                elif message[0] == "done":
+                    outcome = message[1]
+                    if outcome is None:
+                        finish(worker["job"], None)
+                    elif outcome[0] == "failure":
+                        finish(worker["job"], TestFailure(outcome[1], kind=outcome[2], expected=outcome[3],
+                                                          found=outcome[4], sample=outcome[5]))
+                    else:
+                        finish(worker["job"], RuntimeError(outcome[1]))
+                    worker["job"] = worker["deadline"] = None
+                if pending:
+                    index = pending.popleft()
+                    connection.send(jobs[index])
+                    worker["job"], worker["phase"] = index, "grounding"
+                    timeout = jobs[index].timeout
+                    worker["deadline"] = None if timeout is None else \
+                        time.monotonic() + timeout + WORKER_GRACE_SECONDS
+                else:
+                    connection.send(None)
+                    stop_worker(connection)
+            now = time.monotonic()
+            for connection, worker in list(active.items()):
+                if worker["deadline"] is not None and now >= worker["deadline"]:
+                    timeout = jobs[worker["job"]].timeout
+                    finish(worker["job"], failure(worker["job"], f"timeout: not finished in {timeout} seconds "
+                                                                 f"(stopped while {worker['phase']})",
+                                                  "__timeout__", (str(timeout),)))
+                    stop_worker(connection)
+                    if pending:
+                        start_worker()
+    finally:
+        for connection in list(active):
+            stop_worker(connection)
+    return results
