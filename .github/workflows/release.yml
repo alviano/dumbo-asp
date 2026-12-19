@@ -1,8 +1,8 @@
 name: release
 
 # Pushing a tag vX.Y.Z publishes version X.Y.Z (which must be the version in pyproject.toml) to PyPI, with trusted
-# publishing (no token: PyPI trusts this workflow, see https://docs.pypi.org/trusted-publishers/), and creates a
-# GitHub release with the notes of the version in CHANGELOG.md.
+# publishing (no token: PyPI trusts this workflow, see https://docs.pypi.org/trusted-publishers/), unless it is
+# published already, and creates a GitHub release with the notes of the version in CHANGELOG.md.
 
 on:
   push:
@@ -50,6 +50,9 @@ jobs:
         with:
           name: release
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # the local pre-push hook may have published the version already: then this step only checks it
+          skip-existing: true
 
   github-release:
     needs: pypi
