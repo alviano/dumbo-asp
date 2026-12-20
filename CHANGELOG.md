@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 (2026-12-20)
 
 ### Added
 - `__const__(name, value)` in test blocks: the value of a constant, overriding its `#const` (as `clingo -c`).
