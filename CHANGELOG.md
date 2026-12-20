@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.1 (2026-12-20)
+
+### Changed
+- Releases are published to PyPI only by the release workflow (trusted publishing), with attestations of provenance.
+
 ## 0.16.0 (2026-12-20)
 
 ### Added
