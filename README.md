@@ -157,6 +157,7 @@ are written as they are, with no quoting); the example can use them too:
 | `__expect_cost__(cost, ...)`   | the cost of the optimal answer sets, one integer per level (highest first)     |
 | `__expect_answer_set__(atom, ...)` | some answer set, restricted to the compared predicates, is exactly these atoms |
 | `__expect_no_answer_set__(atom, ...)` | no answer set, restricted to the compared predicates, is exactly these atoms |
+| `__expect_horizon__(n)`        | an incremental program (see below) has its first answer set at horizon `n`     |
 
 `__project__(name, ...)` restricts models to the given predicates: `__expect_models__` counts different
 restrictions, and `__expect_model__` compares the projected predicates plus those in its arguments (all predicates
@@ -179,6 +180,7 @@ A test block can also have these settings:
 | `__project__(name, ...)`  | the predicates of the models (see above)                                                |
 | `__timeout__(seconds)`    | the test fails if it does not finish in time, with the best cost found when optimizing  |
 | `__input_file__("path")`  | the facts (and rules) of a file are added to the test, as they are (without templates)  |
+| `__max_steps__(n)`        | the largest horizon of an incremental program (default `Template.MAX_TEST_STEPS`, 100)  |
 
 A relative path in `__input_file__` is relative to the file of the test with `dumbo-asp test`, and to the
 `base_path` argument of `Template.test_program` (by default the current directory) otherwise. The timeout interrupts
@@ -218,6 +220,39 @@ __test__("with more items").
     __expect_true__(big(20)).
 __end_test__.
 ```
+
+#### Incremental programs
+
+A program with the parts `#program step(t).` and `#program check(t).` is incremental, as for clingo's `incmode`:
+horizon 0 grounds `base` and `check(0)`, each horizon n > 0 grounds `step(n)` and `check(n)`, and the external
+`query(n)` (declared by `#external query(t).` in `check(t)`) is true at horizon n only. Tests solve such programs
+horizon after horizon, and check their expectations at the first horizon with an answer set: `__expect_horizon__(n)`
+states which one, and `__expect__(unsat)` means that there is no answer set up to `__max_steps__`. `query/1` is not
+part of the models, and the rules of a test block are in the `base` part, unless they start another part.
+
+A template can put its rules in several parts: after its application, the program continues in the part where it
+was applied. The planning templates `@dumbo/incremental ...` (inertia, one action per step, action effects, action
+preconditions, goal, STRIPS state transition, STRIPS planning) are the incremental counterparts of the planning
+templates for a fixed horizon: the first horizon with an answer set gives the shortest plans, with no horizon to
+guess. For example:
+
+```
+action(a). action(b).
+precondition(b,p).
+adds(a,p). adds(b,q).
+goal(q).
+__apply_template__("@dumbo/incremental STRIPS planning").
+
+__test__("a plan of two steps").
+    __project__(occurs).
+    __expect_horizon__(2).
+    __expect_model__(occurs(a,1), occurs(b,2)).
+__end_test__.
+```
+
+clingo resolves `#include` statements while parsing, so `#include <incmode>.` does not survive the expansion: give it
+to clingo with the expanded program, as in `dumbo-asp expand plan.asp > plan.lp` and then
+`echo '#include <incmode>.' | clingo plan.lp -`.
 
 ### Tuple packing: graph templates on grid coordinates
 

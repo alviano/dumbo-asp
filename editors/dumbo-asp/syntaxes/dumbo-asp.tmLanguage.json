@@ -109,7 +109,7 @@
         {
           "comment": "expectations of tests",
           "name": "support.function.expectation.dumbo-asp",
-          "match": "\\b__(expect|expect_model|expect_models|expect_true|expect_false|expect_possible|expect_cost|expect_answer_set|expect_no_answer_set|project|timeout|input_file)__\\b"
+          "match": "\\b__(expect|expect_model|expect_models|expect_true|expect_false|expect_possible|expect_cost|expect_answer_set|expect_no_answer_set|expect_horizon|project|timeout|input_file|max_steps)__\\b"
         },
         {
           "name": "keyword.other.debug.dumbo-asp",

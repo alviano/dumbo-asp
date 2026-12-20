@@ -395,6 +395,23 @@ class Template(TemplateTesting, TemplateCatalogue):
                                                    f"If you trust the code, try again by increasing the limit.")
 
         res: list[SymbolicRule] = []
+        # the #program part of the rules read so far: in the program, base at the beginning; in a template, None
+        # until its first #program statement (its rules go to the part where it is applied)
+        program_part: SymbolicRule | None = Template.__BASE_PART
+        template_part: SymbolicRule | None = None
+
+        def with_parts_restored(rules: list[SymbolicRule]) -> list[SymbolicRule]:
+            """The rules of an application, with the part where it is applied restored after its #program
+            statements (as a placeholder in a template whose part is not known yet)."""
+            current = template_part if template_under_read is not None else program_part
+            if not any(Template.__is_program_part(rule) for rule in rules):
+                return rules
+            restore = current if current is not None else Template.__APPLICATION_PART
+            res = [restore if Template.__is_program_part(rule, Template.__APPLICATION_PART_NAME) else rule
+                   for rule in rules]
+            last_part = [rule for rule in res if Template.__is_program_part(rule)][-1]
+            return res if str(last_part) == str(restore) else res + [restore]
+
         program_tests = []  # test blocks outside templates: they test the rest of the program
         source = []  # the rules of the program, without its own test blocks
         for rule in program:
@@ -424,8 +441,12 @@ class Template(TemplateTesting, TemplateCatalogue):
             if rule.disabled or not rule.is_normal_rule:
                 if template_under_read is not None:
                     template_under_read[1].append(rule)
+                    if Template.__is_program_part(rule):
+                        template_part = rule
                 else:
                     res.append(rule)
+                    if Template.__is_program_part(rule):
+                        program_part = rule
             elif rule.head_atom.predicate_name == "__template__":
                 validate("empty body", rule.is_fact, equals=True)
                 validate("arity 1", rule.head_atom.predicate_arity, equals=1)
@@ -435,6 +456,7 @@ class Template(TemplateTesting, TemplateCatalogue):
                 validate("not seen", rule.head_atom.arguments[0].string_value() not in templates, equals=True)
                 template_under_read = (rule.head_atom.arguments[0].string_value(), [], [],
                                        {"topic": "", "interface": [], "example": "", "tests": []}, [False])
+                template_part = None
             elif rule.head_atom.predicate_name == "__end__":
                 validate("empty body", rule.is_fact, equals=True)
                 validate("arity 0", rule.head_atom.predicate_arity, equals=0)
@@ -474,11 +496,12 @@ class Template(TemplateTesting, TemplateCatalogue):
                 if template_under_read is None:
                     if trace:
                         res.append(rule.disable())
-                    res.extend(r for r in template.instantiate_application(ids.next(), mapping))
+                    res.extend(with_parts_restored(list(template.instantiate_application(ids.next(), mapping))))
                 else:
                     if trace:
                         template_under_read[1].append(rule.disable())
-                    template_under_read[1].extend(r for r in template.instantiate_application(ids.next(), mapping))
+                    template_under_read[1].extend(
+                        with_parts_restored(list(template.instantiate_application(ids.next(), mapping))))
             elif rule.head_atom.predicate_name == "__doc__":
                 validate("empty body", rule.is_fact, equals=True)
                 validate("arg#0", all(argument.is_string() for argument in rule.head_atom.arguments), equals=True)
@@ -527,6 +550,16 @@ class Template(TemplateTesting, TemplateCatalogue):
         if return_templates:
             return expanded_program, templates
         return expanded_program
+
+    __APPLICATION_PART_NAME = "__application_part__"
+    __APPLICATION_PART = SymbolicRule.parse(f"#program {__APPLICATION_PART_NAME}.")
+    __BASE_PART = SymbolicRule.parse("#program base.")
+
+    @staticmethod
+    def __is_program_part(rule: SymbolicRule, name: str | None = None) -> bool:
+        """Whether the rule is a `#program` statement (named `name`, if given)."""
+        return not rule.disabled and rule.ast_type == clingo.ast.ASTType.Program and \
+            (name is None or str(rule).split()[1].split('(')[0].rstrip('.') == name)
 
     def __str__(self):
         shared_costs = "\n__shared_costs__." if self.shared_costs else ""

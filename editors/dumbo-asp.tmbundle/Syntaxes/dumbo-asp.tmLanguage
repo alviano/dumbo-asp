@@ -116,7 +116,7 @@
 					<key>comment</key>
 					<string>expectations of tests</string>
 					<key>match</key>
-					<string>\b__(expect|expect_model|expect_models|expect_true|expect_false|expect_possible|expect_cost|expect_answer_set|expect_no_answer_set|project|timeout|input_file)__\b</string>
+					<string>\b__(expect|expect_model|expect_models|expect_true|expect_false|expect_possible|expect_cost|expect_answer_set|expect_no_answer_set|expect_horizon|project|timeout|input_file|max_steps)__\b</string>
 					<key>name</key>
 					<string>support.type.expectation.dumbo-asp</string>
 				</dict>

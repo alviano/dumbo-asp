@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, NoReturn, cast
 
 import clingo
+import clingo.ast
 
 from dumbo_asp.primitives.predicates import Predicate
 from dumbo_asp.primitives.programs import SymbolicProgram
@@ -76,6 +77,7 @@ class ParsedTest:
     projection: frozenset[str] | None  # None if there is no __project__
     timeout: int | None = None
     input_files: tuple[str, ...] = ()
+    max_steps: int | None = None
 
 
 @typechecked
@@ -98,7 +100,8 @@ class TemplateTesting:
         def predicates(self) -> tuple[Predicate, ...]: ...
 
     EXPECTATIONS = ("__expect__", "__expect_model__", "__expect_models__", "__expect_true__", "__expect_false__",
-                    "__expect_possible__", "__expect_cost__", "__expect_answer_set__", "__expect_no_answer_set__")
+                    "__expect_possible__", "__expect_cost__", "__expect_answer_set__", "__expect_no_answer_set__",
+                    "__expect_horizon__")
     """The facts stating the expectations of a test block. A model is an answer set (an optimal one, if the program
     has weak constraints) restricted to the projected predicates: the names in `__project__(name, ...)` facts, or
     all predicates not starting with `__` if there is no `__project__`.
@@ -118,7 +121,8 @@ class TemplateTesting:
     - `__expect_answer_set__(atom, ...)`: some answer set, restricted to the compared predicates (as for
       `__expect_model__`), is exactly the arguments; `__expect_no_answer_set__(atom, ...)`: no answer set is. Several
       `__expect_answer_set__` with `__expect_models__(n)` state the whole set of answer sets. They are checked with
-      one solve that forces the atoms (not by enumeration), so they also work on programs with many answer sets.
+      one solve that forces the atoms (not by enumeration), so they also work on programs with many answer sets;
+    - `__expect_horizon__(n)`: an incremental program (see below) has its first answer set at horizon `n`.
 
     The settings of a test block are:
 
@@ -128,13 +132,21 @@ class TemplateTesting:
       of `test_program`;
     - `__input_file__("path")`: the facts (and rules) of a file are added to the test, as they are (no template is
       expanded in them); a relative path is relative to the file of the test (with `dumbo-asp test`), or to the
-      `base_path` of `test_program`.
+      `base_path` of `test_program`;
+    - `__max_steps__(n)`: the largest horizon of an incremental program (default `MAX_TEST_STEPS`).
+
+    A program with `#program step(t).` or `#program check(t).` parts is incremental, and is solved as by clingo's
+    `incmode`: horizon 0 grounds `base` and `check(0)`, horizon n > 0 grounds `step(n)` and `check(n)`, and the
+    external `query(n)` is true at horizon n only. The expectations are checked at the first horizon with an answer
+    set (`query/1` is not part of the models), and `__expect__(unsat)` means no answer set up to `__max_steps__`.
+    The rules of a test block are in the `base` part, unless they start another part.
 
     Enumeration stops at `MAX_TEST_ANSWER_SETS` answer sets: an expectation that cannot be decided by them fails,
     saying so.
     """
-    SETTINGS = ("__project__", "__timeout__", "__input_file__")
+    SETTINGS = ("__project__", "__timeout__", "__input_file__", "__max_steps__")
     MAX_TEST_ANSWER_SETS = 10_000
+    MAX_TEST_STEPS = 100
 
     @classmethod
     def _parse_test(cls, program: str) -> ParsedTest:
@@ -143,6 +155,7 @@ class TemplateTesting:
         projection: frozenset[str] | None = None
         timeout: int | None = None
         input_files: list[str] = []
+        max_steps: int | None = None
         for rule in SymbolicProgram.parse(program):
             name = rule.head_atom.predicate_name if not rule.disabled and rule.is_normal_rule else ""
             if not (name.startswith("__expect") and name.endswith("__")) and name not in cls.SETTINGS:
@@ -179,6 +192,11 @@ class TemplateTesting:
                 check(len(arguments) == 1 and arguments[0].type == clingo.SymbolType.String, "one string (a path)")
                 input_files.append(arguments[0].string)
                 continue
+            if name == "__max_steps__":
+                check(len(arguments) == 1 and is_count(arguments[0]), "one non-negative integer")
+                check(max_steps is None, "to be given once")
+                max_steps = arguments[0].number
+                continue
             if name == "__expect__":
                 check(len(arguments) == 1 and str(arguments[0]) in ("sat", "unsat"), "sat or unsat")
             elif name == "__expect_models__":
@@ -189,11 +207,14 @@ class TemplateTesting:
                       ), "one non-negative integer, or a range min, max (or min, #sup)")
             elif name == "__expect_cost__":
                 check(all(argument.type == clingo.SymbolType.Number for argument in arguments), "integers")
+            elif name == "__expect_horizon__":
+                check(len(arguments) == 1 and is_count(arguments[0]), "one non-negative integer")
             else:
                 check(all(argument.type == clingo.SymbolType.Function and argument.name for argument in arguments),
                       "atoms")
             expectations.append((name, arguments))
-        return ParsedTest(SymbolicProgram.of(rules), tuple(expectations), projection, timeout, tuple(input_files))
+        return ParsedTest(SymbolicProgram.of(rules), tuple(expectations), projection, timeout, tuple(input_files),
+                          max_steps)
 
     def run_test(self, test: "TestCase", *, expect_sat_by_default: bool = False, prefix: str | None = None,
                  timeout: float | None = None, base_path: Path | None = None) -> None:
@@ -271,7 +292,16 @@ class TemplateTesting:
                 inputs.append((path, file.read_text()))
             except OSError as error:
                 fail(f"cannot read the input file {file}: {error.strerror or error}", "__input_file__", [file])
-        program = cls.expand_program(SymbolicProgram.parse(prefix + "\n" + str(parsed.rules)))
+        # the rules of the test start in the base part, wherever the prefix ends
+        program = cls.expand_program(SymbolicProgram.parse(prefix + "\n#program base.\n" + str(parsed.rules)))
+        incremental = any(not rule.disabled and rule.ast_type == clingo.ast.ASTType.Program and
+                          str(rule).split()[1].split('(')[0] in ("step", "check") for rule in program)
+        if not incremental:
+            for name, kind in (("__max_steps__", parsed.max_steps is not None),
+                               ("__expect_horizon__", any(e == "__expect_horizon__" for e, _ in expectations))):
+                if kind:
+                    fail(f"{name} is for incremental programs (with #program step(t). or #program check(t).)",
+                         "malformed")
         return TestJob(
             title=title,
             text=text,
@@ -282,6 +312,7 @@ class TemplateTesting:
             projection=parsed.projection,
             timeout=timeout,
             max_answer_sets=cls.MAX_TEST_ANSWER_SETS,
+            max_steps=(cls.MAX_TEST_STEPS if parsed.max_steps is None else parsed.max_steps) if incremental else None,
         )
 
     @staticmethod
@@ -372,11 +403,12 @@ class TestJob:
     projection: frozenset[str] | None
     timeout: float | None
     max_answer_sets: int
+    max_steps: int | None = None  # None for a program that is not incremental
 
 
 def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> None:
     """Check a test (see `TemplateTesting.run_test_program`); raise `TestFailure` if it fails. `progress` is told
-    when grounding ends ("solving")."""
+    when grounding starts ("grounding") and ends ("solving")."""
     title, text, projection, timeout = job.title, job.text, job.projection, job.timeout
     expectations = tuple((name, tuple(clingo.parse_term(argument) for argument in arguments))
                          for name, arguments in job.expectations)
@@ -394,11 +426,6 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
             control.add("base", [], content)
         except RuntimeError:
             fail(f"the input file {path} is not a valid program", "__input_file__", [path])
-    control.ground([("base", [])])
-    if progress is not None:
-        progress("solving")
-    if deadline is not None and time.monotonic() > deadline:
-        fail(f"timeout: grounding took more than {timeout} seconds", "__timeout__", [timeout])
 
     def solve(on_model, assumptions=()) -> None:
         """Solve within the deadline (failing with the best cost found otherwise)."""
@@ -420,9 +447,47 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
         fail(f"timeout: not finished in {timeout} seconds{found}", "__timeout__", [timeout],
              [best[-1]] if best else [])
 
+    def ground(parts) -> None:
+        if progress is not None:
+            progress("grounding")
+        control.ground(parts)
+        if progress is not None:
+            progress("solving")
+        if deadline is not None and time.monotonic() > deadline:
+            fail(f"timeout: grounding took more than {timeout} seconds", "__timeout__", [timeout])
+
+    incremental = job.max_steps is not None
+    horizon: int | None = None  # the first horizon with an answer set, for incremental programs
+    if not incremental:
+        ground([("base", [])])
+    else:  # as clingo's incmode
+        for step in range(cast(int, job.max_steps) + 1):
+            if step == 0:
+                ground([("base", []), ("check", [clingo.Number(0)])])
+            else:
+                control.release_external(clingo.Function("query", [clingo.Number(step - 1)]))
+                ground([("step", [clingo.Number(step)]), ("check", [clingo.Number(step)])])
+            control.assign_external(clingo.Function("query", [clingo.Number(step)]), True)
+            satisfiable: list[bool] = []
+
+            def probe(model: clingo.Model, satisfiable=satisfiable) -> bool:
+                satisfiable.append(True)
+                return False
+
+            solve(probe)
+            if satisfiable:
+                horizon = step
+                break
+    at_horizon = f" at horizon {horizon}" if horizon is not None else ""
+    up_to_horizon = f" up to horizon {job.max_steps}" if incremental else ""
+
+    def hidden(symbol: clingo.Symbol) -> bool:
+        """Whether the atom is not part of the models when there is no projection."""
+        return symbol.name.startswith("__") or incremental and symbol.name == "query" and len(symbol.arguments) == 1
+
     def projected(atoms, names) -> frozenset[clingo.Symbol]:
         if names is None:
-            return frozenset(atom for atom in atoms if not atom.name.startswith("__"))
+            return frozenset(atom for atom in atoms if not hidden(atom))
         return frozenset(atom for atom in atoms if atom.name in names)
 
     def compared(arguments) -> frozenset[str] | None:
@@ -466,7 +531,8 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
         costs.add(tuple(model.cost))
         return enough is None or len(models) < enough
 
-    solve(on_model)
+    if not incremental or horizon is not None:
+        solve(on_model)
     optimum = next(iter(costs)) if costs else None
     cap = f" (more than {job.max_answer_sets} answer sets: the enumeration stopped at " \
           f"MAX_TEST_ANSWER_SETS)" if truncated else ""
@@ -488,7 +554,7 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
         """Whether some optimal answer set restricted to `names` is exactly `atoms`: "yes", "no" or "worse" (an
         answer set exists, but it is not optimal; its cost is returned)."""
         ground = [symbolic_atom.symbol for symbolic_atom in control.symbolic_atoms
-                  if (not symbolic_atom.symbol.name.startswith("__") if names is None else
+                  if (not hidden(symbolic_atom.symbol) if names is None else
                       symbolic_atom.symbol.name in names)]
         if not atoms <= set(ground):
             return "no", ()
@@ -514,7 +580,7 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
     for name, arguments in expectations:
         if name == "__expect__" and str(arguments[0]) == "unsat":
             if answer_sets:
-                fail(f"expected UNSAT, found {facts(projected(answer_sets[0], projection))}", name,
+                fail(f"expected UNSAT, found {facts(projected(answer_sets[0], projection))}{at_horizon}", name,
                      ["unsat"], ["sat"], sample())
             continue
         if name == "__expect_models__":
@@ -538,8 +604,14 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
                 fail(f"expected no answer set {facts(arguments)}, but there is one", name,
                      as_text(arguments), as_text(arguments), as_text(arguments))
             continue
+        if name == "__expect_horizon__":
+            if horizon != arguments[0].number:
+                found_horizon = str(horizon) if horizon is not None else f"none up to {job.max_steps}"
+                fail(f"expected horizon {arguments[0].number}, found {found_horizon}", name, [arguments[0]],
+                     [found_horizon], sample())
+            continue
         if not answer_sets:
-            fail(f"expected SAT, found UNSAT ({name})", name, ["sat"], ["unsat"])
+            fail(f"expected SAT, found UNSAT{up_to_horizon} ({name})", name, ["sat"], ["unsat"])
         if name == "__expect_model__":
             names = compared(arguments)
             expected = frozenset(arguments)

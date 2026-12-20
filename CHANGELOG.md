@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.15.0 (2026-12-20)
+
+### Added
+- Incremental programs (`#program step(t).` and `#program check(t).`, as in clingo's `incmode`) in tests: they are
+  solved horizon after horizon, and checked at the first horizon with an answer set; `__expect_horizon__(n)`,
+  `__max_steps__(n)` (default `Template.MAX_TEST_STEPS`, 100) and the TextMate grammar keywords for them.
+- Templates can put rules in several `#program` parts: after an application, the program continues in the part where
+  the template was applied.
+- Incremental planning templates: `@dumbo/incremental inertia`, `@dumbo/incremental one action per step`,
+  `@dumbo/incremental action effects`, `@dumbo/incremental action preconditions`, `@dumbo/incremental goal`,
+  `@dumbo/incremental STRIPS state transition` and `@dumbo/incremental STRIPS planning` (a shortest plan).
+
+### Fixed
+- The rules of a test block start in the `base` part, also when the program before it ends in another part; the
+  parts other than `base` were not grounded by tests, which gave wrong results for incremental programs.
+
 ## 0.14.0 (2026-12-20)
 
 ### Added

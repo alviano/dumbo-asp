@@ -484,3 +484,304 @@ __template__("@dumbo/STRIPS state transition").
     __apply_template__("@dumbo/inertia", (time, time), (init, init), (initiated, __initiated), (terminated, __terminated), (holds, holds)).
     __apply_template__("@dumbo/action preconditions", (occurs, occurs), (precondition, precondition), (holds, holds)).
 __end__.
+
+__template__("@dumbo/incremental inertia").
+    __doc__(
+        "Frame axiom for incremental planning (clingo's incmode): `holds(Fluent,0)` for the fluents in `init/1`, and at each step t a fluent holds if it is initiated at t (`initiated(Fluent,t)`), or held at t-1 and is not terminated at t (`terminated(Fluent,t)`).",
+        "Its rules go to the parts `base` and `step(t)`; see `@dumbo/inertia` for a fixed horizon. Tests of incremental programs stop at the first horizon with an answer set (see `__expect_horizon__`)."
+    ).
+    __topic__("planning").
+    __input__("init", 1, "optional fluents true at time 0").
+    __input__("initiated", 2, "(Fluent,T): Fluent becomes true at T").
+    __input__("terminated", 2, "optional (Fluent,T): Fluent becomes false at T").
+    __output__("holds", 2, "(Fluent,T): Fluent is true at T").
+
+    __example__.
+        initially(dark).
+        __apply_template__("@dumbo/incremental inertia", (init, initially), (initiated, switched_on), (terminated, switched_off), (holds, state)).
+        #program step(t).
+        switched_on(light,t) :- t = 2.
+        switched_off(dark,t) :- t = 2.
+        #program check(t).
+        #external query(t).
+        :- query(t), not state(light,t).
+        __project__(state).
+        __expect_horizon__(2).
+        __expect_model__(state(dark,0), state(dark,1), state(light,2)).
+    __end_example__.
+
+    __test__("initiated and terminated at the same step").
+        initially(lamp).
+        __apply_template__("@dumbo/incremental inertia", (init, initially), (initiated, on), (terminated, off), (holds, lit)).
+        #program step(t).
+        on(lamp,t) :- t = 1.
+        off(lamp,t) :- t = 1.
+        #program check(t).
+        #external query(t).
+        :- query(t), t < 1.
+        __project__(lit).
+        __expect_horizon__(1).
+        __expect_model__(lit(lamp,0), lit(lamp,1)).
+    __end_test__.
+
+    #program base.
+    holds(F,0) :- init(F).
+    #program step(t).
+    holds(F,t) :- initiated(F,t).
+    holds(F,t) :- holds(F,t-1), not terminated(F,t).
+__end__.
+
+__template__("@dumbo/incremental one action per step").
+    __doc__(
+        "Guess exactly one action (`occurs(Action,t)`) among `action/1` at each step t of incremental planning (clingo's incmode).",
+        "Its rule goes to the part `step(t)`; see `@dumbo/one action per step` for a fixed horizon."
+    ).
+    __topic__("planning").
+    __input__("action", 1, "the actions").
+    __output__("occurs", 2, "(Action,T)").
+
+    __example__.
+        move(left).
+        move(right).
+        __apply_template__("@dumbo/incremental one action per step", (action, move), (occurs, do)).
+        #program check(t).
+        #external query(t).
+        :- query(t), t < 2.
+        __expect_horizon__(2).
+        __expect_models__(4).
+    __end_example__.
+
+    __test__("no action, no step").
+        __apply_template__("@dumbo/incremental one action per step", (action, move), (occurs, do)).
+        #program check(t).
+        #external query(t).
+        :- query(t), t < 1.
+        __max_steps__(3).
+        __expect__(unsat).
+    __end_test__.
+
+    #program step(t).
+    {occurs(A,t) : action(A)} = 1.
+__end__.
+
+__template__("@dumbo/incremental action effects").
+    __doc__(
+        "Effects of actions at each step t of incremental planning (clingo's incmode): an action occurring at t (`occurs(Action,t)`) makes the fluents in `adds(Action,Fluent)` true and those in `deletes(Action,Fluent)` false at t, given in `initiated/2` and `terminated/2`, ready for `@dumbo/incremental inertia`.",
+        "A fluent both added and deleted at t is added. Its rules go to the part `step(t)`; see `@dumbo/action effects` for a fixed horizon."
+    ).
+    __topic__("planning").
+    __input__("occurs", 2, "(Action,T)").
+    __input__("adds", 2, "(Action,Fluent)").
+    __input__("deletes", 2, "optional (Action,Fluent)").
+    __output__("initiated", 2, "(Fluent,T): Fluent becomes true at T").
+    __output__("terminated", 2, "(Fluent,T): Fluent becomes false at T").
+
+    __example__.
+        switches_on(press,light).
+        switches_off(press,dark).
+        __apply_template__("@dumbo/incremental action effects", (occurs, do), (adds, switches_on), (deletes, switches_off)).
+        #program step(t).
+        do(press,t) :- t = 1.
+        #program check(t).
+        #external query(t).
+        :- query(t), t < 1.
+        __project__(initiated, terminated).
+        __expect_model__(initiated(light,1), terminated(dark,1)).
+    __end_example__.
+
+    __test__("added wins").
+        adds(a,f).
+        deletes(a,f).
+        __apply_template__("@dumbo/incremental action effects").
+        #program step(t).
+        occurs(a,t).
+        #program check(t).
+        #external query(t).
+        :- query(t), t < 1.
+        __project__(initiated, terminated).
+        __expect_model__(initiated(f,1)).
+    __end_test__.
+
+    #program step(t).
+    initiated(F,t) :- occurs(A,t), adds(A,F).
+    terminated(F,t) :- occurs(A,t), deletes(A,F), not initiated(F,t).
+__end__.
+
+__template__("@dumbo/incremental action preconditions").
+    __doc__(
+        "Require at each step t of incremental planning (clingo's incmode) that an action occurring at t (`occurs(Action,t)`) has all its preconditions (`precondition(Action,Fluent)`) true at t-1 (`holds(Fluent,t-1)`).",
+        "Its rule goes to the part `step(t)`; see `@dumbo/action preconditions` for a fixed horizon."
+    ).
+    __topic__("planning").
+    __input__("occurs", 2, "(Action,T)").
+    __input__("precondition", 2, "(Action,Fluent)").
+    __input__("holds", 2, "(Fluent,T)").
+
+    __example__.
+        requires(open,unlocked).
+        true_at(unlocked,0).
+        __apply_template__("@dumbo/incremental action preconditions", (occurs, do), (precondition, requires), (holds, true_at)).
+        #program step(t).
+        do(open,t) :- t = 1.
+        #program check(t).
+        #external query(t).
+        :- query(t), t < 1.
+        __expect_horizon__(1).
+    __end_example__.
+
+    __test__("a precondition that does not hold").
+        requires(open,unlocked).
+        __apply_template__("@dumbo/incremental action preconditions", (occurs, do), (precondition, requires), (holds, true_at)).
+        #program step(t).
+        do(open,t).
+        #program check(t).
+        #external query(t).
+        :- query(t), t < 1.
+        __max_steps__(3).
+        __expect__(unsat).
+    __end_test__.
+
+    #program step(t).
+    :- occurs(A,t), precondition(A,F), not holds(F,t-1).
+__end__.
+
+__template__("@dumbo/incremental goal").
+    __doc__(
+        "Require every fluent in `goal/1` to hold (`holds(Fluent,t)`) at the horizon t of incremental planning (clingo's incmode), the step where the external `query(t)` is true.",
+        "Its rules go to the part `check(t)`; see `@dumbo/goal at horizon` for a fixed horizon. The first horizon with an answer set is the shortest plan."
+    ).
+    __topic__("planning").
+    __input__("goal", 1, "the fluents to achieve").
+    __input__("holds", 2, "(Fluent,T)").
+    __input__("query", 1, "the external of incmode, true at the horizon only: keep it as query").
+
+    __example__.
+        wanted(door_open).
+        __apply_template__("@dumbo/incremental goal", (goal, wanted), (holds, true_at)).
+        #program step(t).
+        true_at(door_open,t) :- t >= 2.
+        __expect_horizon__(2).
+    __end_example__.
+
+    __test__("a goal never reached").
+        wanted(door_open).
+        __apply_template__("@dumbo/incremental goal", (goal, wanted), (holds, true_at)).
+        __max_steps__(5).
+        __expect__(unsat).
+    __end_test__.
+
+    #program check(t).
+    #external query(t).
+    :- query(t), goal(F), not holds(F,t).
+__end__.
+
+__template__("@dumbo/incremental STRIPS state transition").
+    __doc__(
+        "Compute the fluents that hold at each step t of incremental planning (clingo's incmode), `holds(Fluent,t)`, from the initial fluents (`init/1`) and the actions that occur (`occurs(Action,t)`), with STRIPS effects (`adds/2`, `deletes/2`) and inertia; an action needs its preconditions (`precondition/2`) at the step before it. An add wins over a delete.",
+        "It combines `@dumbo/incremental action effects`, `@dumbo/incremental inertia` and `@dumbo/incremental action preconditions`; see `@dumbo/STRIPS state transition` for a fixed horizon."
+    ).
+    __topic__("planning").
+    __input__("init", 1, "optional fluents true at time 0").
+    __input__("occurs", 2, "(Action,T)").
+    __input__("precondition", 2, "optional (Action,Fluent)").
+    __input__("adds", 2, "(Action,Fluent)").
+    __input__("deletes", 2, "optional (Action,Fluent)").
+    __output__("holds", 2, "(Fluent,T)").
+
+    __example__.
+        start(p).
+        pre(a,p).
+        add(a,q).
+        del(a,p).
+        __apply_template__("@dumbo/incremental STRIPS state transition", (init, start), (occurs, does), (precondition, pre), (adds, add), (deletes, del), (holds, true_at)).
+        #program step(t).
+        does(a,t) :- t = 1.
+        #program check(t).
+        #external query(t).
+        :- query(t), t < 1.
+        __project__(true_at).
+        __expect_model__(true_at(p,0), true_at(q,1)).
+    __end_example__.
+
+    __test__("a precondition that does not hold").
+        add(a,q).
+        pre(a,p).
+        __apply_template__("@dumbo/incremental STRIPS state transition", (init, start), (occurs, does), (precondition, pre), (adds, add), (deletes, del), (holds, true_at)).
+        #program step(t).
+        does(a,t).
+        #program check(t).
+        #external query(t).
+        :- query(t), t < 1.
+        __max_steps__(3).
+        __expect__(unsat).
+    __end_test__.
+
+    __apply_template__("@dumbo/incremental action effects", (initiated, __initiated), (terminated, __terminated)).
+    __apply_template__("@dumbo/incremental inertia", (initiated, __initiated), (terminated, __terminated)).
+    __apply_template__("@dumbo/incremental action preconditions").
+__end__.
+
+__template__("@dumbo/incremental STRIPS planning").
+    __doc__(
+        "Find a shortest plan by incremental solving (clingo's incmode): one action of `action/1` per step (`occurs(Action,T)`), STRIPS preconditions and effects from the initial fluents in `init/1`, and every fluent of `goal/1` true at the horizon; the fluents at each step are in `holds/2`.",
+        "It combines `@dumbo/incremental one action per step`, `@dumbo/incremental STRIPS state transition` and `@dumbo/incremental goal`. The first horizon with an answer set is the length of the shortest plans."
+    ).
+    __topic__("planning").
+    __input__("action", 1, "the actions").
+    __input__("init", 1, "optional fluents true at time 0").
+    __input__("precondition", 2, "optional (Action,Fluent)").
+    __input__("adds", 2, "(Action,Fluent)").
+    __input__("deletes", 2, "optional (Action,Fluent)").
+    __input__("goal", 1, "the fluents to achieve").
+    __input__("query", 1, "the external of incmode, true at the horizon only: keep it as query").
+    __output__("occurs", 2, "(Action,T): the plan").
+    __output__("holds", 2, "(Fluent,T)").
+
+    __example__.
+        block(a).
+        block(b).
+        on_table(a).
+        on_table(b).
+        move(stack_a_on_b).
+        move(stack_b_on_a).
+        needs(stack_a_on_b,on_table(a)).
+        needs(stack_b_on_a,on_table(b)).
+        makes(stack_a_on_b,on(a,b)).
+        makes(stack_b_on_a,on(b,a)).
+        breaks(stack_a_on_b,on_table(a)).
+        breaks(stack_b_on_a,on_table(b)).
+        start(on_table(a)).
+        start(on_table(b)).
+        wanted(on(a,b)).
+        __apply_template__("@dumbo/incremental STRIPS planning", (action, move), (init, start), (precondition, needs), (adds, makes), (deletes, breaks), (goal, wanted), (occurs, do), (holds, state)).
+        __project__(do).
+        __expect_horizon__(1).
+        __expect_model__(do(stack_a_on_b,1)).
+    __end_example__.
+
+    __test__("two steps").
+        action(a).
+        action(b).
+        precondition(b,p).
+        adds(a,p).
+        adds(b,q).
+        goal(q).
+        __apply_template__("@dumbo/incremental STRIPS planning").
+        __project__(occurs).
+        __expect_horizon__(2).
+        __expect_model__(occurs(a,1), occurs(b,2)).
+    __end_test__.
+
+    __test__("no plan").
+        action(a).
+        adds(a,p).
+        goal(q).
+        __apply_template__("@dumbo/incremental STRIPS planning").
+        __max_steps__(4).
+        __expect__(unsat).
+    __end_test__.
+
+    __apply_template__("@dumbo/incremental one action per step").
+    __apply_template__("@dumbo/incremental STRIPS state transition").
+    __apply_template__("@dumbo/incremental goal").
+__end__.
