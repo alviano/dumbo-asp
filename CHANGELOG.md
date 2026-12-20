@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.1 (2026-12-20)
 
 ### Changed
 - Faster tests and lint (about 2.8 times on the core templates): statements without names to rename are not
