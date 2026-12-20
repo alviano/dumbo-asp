@@ -103,7 +103,7 @@ Every core template declares its metadata next to its definition:
 
 ```
 __template__("@dumbo/transitive closure").
-    __doc__("Compute the transitive closure (in `closure/2`) of the relation encoded by predicates `relation/2`.").
+    __doc__("Compute the transitive closure (in `closure/2`) of the relation encoded by predicate `relation/2`.").
     __topic__("closures").
     __input__("relation", 2, "the relation").
     __output__("closure", 2, "X-Z if Z is reachable from X in one or more steps").
@@ -123,14 +123,20 @@ __template__("@dumbo/transitive closure").
 __end__.
 ```
 
+`__input__` and `__output__` declare the global predicates of the template (the others are local, `__x`): the
+inputs are read, the outputs are derived (and possibly read). A predicate the template extends, with facts given by
+the program and more derived by the template, is declared by both; usually, it is clearer to keep them apart (an
+input `start/1` and an output `reach/1`) and let the user map both to one predicate, as in the test above.
+
 The **example** `__example__. ... __end_example__.` is a concrete usage of the template: some input, the
 `__apply_template__` call, and possibly the expected result. It is run as a test too: it must have an answer set,
 and meet its expectations if it states some. `Template.search()` shows its `__apply_template__` lines, and
 `Template.describe()` the whole example and the tests.
 
 `template.run_tests()` runs the example and the tests of a template, and `template.lint()` reports missing
-metadata or tests, malformed tests, and predicates that are used but not declared (or the other way around). The
-same atoms can be used in your own templates.
+metadata or tests, malformed tests, predicates that are used but not declared (or the other way around), declared
+twice, or declared in the wrong role (an output never derived by the template, an input derived by it). The same
+atoms can be used in your own templates.
 
 #### Tests
 

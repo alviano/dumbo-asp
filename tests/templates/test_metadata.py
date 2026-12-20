@@ -102,6 +102,52 @@ __end__.
     assert "c/1 is declared but not used" in problems
 
 
+
+def test_lint_checks_the_role_of_predicates():
+    _, templates = Template.expand_program(SymbolicProgram.parse("""
+__template__("@test/roles").
+    __doc__("Some doc.").
+    __topic__("utilities").
+    __input__("a", 1, "read").
+    __input__("a", 1, "read again").
+    __input__("c", 1, "derived, but declared as input").
+    __output__("b", 1, "read, but declared as output").
+    __example__.
+        a(1).
+        __apply_template__("@test/roles").
+        __expect__(sat).
+    __end_example__.
+    c(X) :- a(X).
+    :- b(X), c(X).
+__end__.
+    """), return_templates=True)
+    assert templates["@test/roles"].lint() == (
+        "a/1 is declared twice by __input__",
+        "b/1 is declared by __output__ but the template never derives it",
+        "c/1 is declared by __input__ but the template derives it (declare it by __output__ too if the template "
+        "extends it)",
+    )
+
+
+def test_lint_accepts_a_predicate_both_input_and_output():
+    _, templates = Template.expand_program(SymbolicProgram.parse("""
+__template__("@test/extend").
+    __doc__("Some doc.").
+    __topic__("utilities").
+    __input__("reach", 1, "the nodes reached at the start").
+    __input__("link", 2, "the links").
+    __output__("reach", 1, "the nodes reached").
+    __example__.
+        reach(1).
+        link(1,2).
+        __apply_template__("@test/extend").
+        __expect_true__(reach(2)).
+    __end_example__.
+    reach(Y) :- reach(X), link(X,Y).
+__end__.
+    """), return_templates=True)
+    assert templates["@test/extend"].lint() == ()
+
 def test_catalogue_groups_variants():
     entries = Template.catalogue_entries()
     names = [entry.name for entry in entries]

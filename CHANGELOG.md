@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0 (2026-12-20)
+
+### Added
+- Lint checks the role of declared predicates: an `__output__` the template never derives, an `__input__` it derives
+  (unless also declared as output: a predicate the template extends), and predicates declared twice.
+- `SymbolicRule.head_predicates`: the predicates a statement can derive.
+
 ## 0.13.0 (2026-12-20)
 
 ### Changed

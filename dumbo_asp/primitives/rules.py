@@ -464,6 +464,39 @@ class SymbolicRule:
         Transformer().visit(self.__value)
         return tuple(Predicate.parse(*pred) for pred in res)
 
+    @cached_property
+    def head_predicates(self) -> tuple[Predicate, ...]:
+        """The predicates the statement can derive, in order of appearance: of the atoms in the head of a rule
+        (disjunctions, choices and head aggregates included, but not the conditions of their elements), positive or
+        strongly negated. Empty for constraints, weak constraints and directives."""
+        res: dict[tuple[str, int], None] = {}
+
+        def add_symbol(symbol):
+            if symbol.ast_type == clingo.ast.ASTType.Function:
+                res[(symbol.name, len(symbol.arguments))] = None
+            elif symbol.ast_type == clingo.ast.ASTType.Pool:
+                for argument in symbol.arguments:
+                    add_symbol(argument)
+            elif symbol.ast_type == clingo.ast.ASTType.UnaryOperation:  # classical negation
+                add_symbol(symbol.argument)
+
+        def add_literal(literal):
+            if literal.ast_type == clingo.ast.ASTType.Literal and literal.sign == clingo.ast.Sign.NoSign \
+                    and literal.atom.ast_type == clingo.ast.ASTType.SymbolicAtom:
+                add_symbol(literal.atom.symbol)
+
+        if self.__value.ast_type == clingo.ast.ASTType.Rule:
+            head = self.__value.head
+            if head.ast_type == clingo.ast.ASTType.Literal:
+                add_literal(head)
+            elif head.ast_type in (clingo.ast.ASTType.Disjunction, clingo.ast.ASTType.Aggregate):
+                for element in head.elements:
+                    add_literal(element.literal)
+            elif head.ast_type == clingo.ast.ASTType.HeadAggregate:
+                for element in head.elements:
+                    add_literal(element.condition.literal)
+        return tuple(Predicate.parse(*pred) for pred in res)
+
     def disable(self) -> "SymbolicRule":
         """Rule disabled (commented out): it keeps its structure, but it is printed as `%* ... *%` (or with `%` at the
         beginning of each line, if its text contains `%`)."""

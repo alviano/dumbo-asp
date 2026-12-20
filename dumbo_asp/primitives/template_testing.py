@@ -86,6 +86,7 @@ class TemplateTesting:
         name: Any
         metadata: Any
         documentation: str
+        program: SymbolicProgram
         TOPICS: ClassVar[tuple[str, ...]]
 
         @staticmethod
@@ -343,6 +344,19 @@ class TemplateTesting:
             res.append(f"{name}/{arity} is used but not declared by __input__ or __output__")
         for name, arity in sorted(declared - actual):
             res.append(f"{name}/{arity} is declared but not used")
+        roles = collections.Counter((predicate.name, predicate.arity, predicate.role)
+                                    for predicate in self.metadata.interface)
+        for (name, arity, role), count in sorted(roles.items()):
+            if count > 1:
+                res.append(f"{name}/{arity} is declared twice by __{role}__")
+        inputs = set((name, arity) for name, arity, role in roles if role == "input")
+        outputs = set((name, arity) for name, arity, role in roles if role == "output")
+        derived = set((predicate.name, predicate.arity) for rule in self.program for predicate in rule.head_predicates)
+        for name, arity in sorted((outputs & actual) - derived):
+            res.append(f"{name}/{arity} is declared by __output__ but the template never derives it")
+        for name, arity in sorted((inputs & derived) - outputs):
+            res.append(f"{name}/{arity} is declared by __input__ but the template derives it "
+                       f"(declare it by __output__ too if the template extends it)")
         return tuple(res)
 
 

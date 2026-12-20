@@ -373,3 +373,20 @@ def test_expand_global_safe_variables_accepts_iterators():
     rules = SymbolicRule.parse("p(X) :- q(X).").expand_global_safe_variables(
         variables=iter(["X"]), herbrand_base=Model.of_program("q(1)."))
     assert [str(rule) for rule in rules] == ["p(1) :- q(1)."]
+
+
+@pytest.mark.parametrize("rule, expected", [
+    ("a(1).", ["a/1"]),
+    ("a(X) :- b(X).", ["a/1"]),
+    ("a(1;2).", ["a/1"]),
+    ("a; -b :- c.", ["a/0", "b/0"]),
+    ("{a(X) : b(X)} = 1 :- c.", ["a/1"]),
+    ("#sum{1 : a(X) : b(X)} >= 1 :- c.", ["a/1"]),
+    ("a(X) : b(X) :- c.", ["a/1"]),
+    (":- a.", []),
+    ("not a :- b.", []),
+    (":~ a. [1@1]", []),
+    ("#show a/1.", []),
+])
+def test_head_predicates(rule, expected):
+    assert [f"{p.name}/{p.arity}" for p in SymbolicRule.parse(rule).head_predicates] == expected
