@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Faster tests and lint (about 2.8 times on the core templates): statements without names to rename are not
+  rewritten, and statements without `&` are not searched for theory atoms.
+
 ## 0.17.0 (2026-12-20)
 
 ### Added

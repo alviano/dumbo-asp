@@ -518,8 +518,15 @@ class SymbolicRule:
         return tuple(Predicate.parse(*name) for name in res)
 
     @cached_property
+    def __identifiers(self) -> frozenset[str]:
+        """The identifiers in the text of the statement (a superset of its predicate names)."""
+        return frozenset(re.findall(r"[_a-z][\w']*", str(self.__value)))
+
+    @cached_property
     def has_theory_atoms(self) -> bool:
         """Whether the statement has theory atoms (as `&diff{...} <= 0`)."""
+        if "&" not in str(self.__value):  # every theory atom has a `&`
+            return False
         found = []
 
         class Transformer(clingo.ast.Transformer):
@@ -703,6 +710,8 @@ class SymbolicRule:
         of `#show p(X) : p(X).`. Other terms are not renamed: arguments (`p` in `q(p(1))`), comparisons, tuples of
         aggregates and weak constraints, and `@p(1)`; the arguments of `__debug__` atoms are renamed instead.
         """
+        if not any(key.split('/')[0] in self.__identifiers for key in kwargs):
+            return self  # none of the names occurs in the statement
         def renamed(name: str, arity: int) -> str | None:
             for key in [f"{name}/{arity}", name]:
                 if key in kwargs.keys():
