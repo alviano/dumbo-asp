@@ -261,3 +261,83 @@ def test_program_test_failure_names_the_test():
     outcomes = Template.test_program(SymbolicProgram.parse("a. __test__(\"no b\"). __expect_true__(b). __end_test__."))
     assert not outcomes[0].passed
     assert outcomes[0].failure.startswith("program, test 'no b': expected b in every answer set")
+
+
+def _outcomes(program: str, **kwargs):
+    return [(outcome.test, outcome.kind, outcome.passed)
+            for outcome in Template.test_program(SymbolicProgram.parse(program), lint=False, **kwargs)]
+
+
+def test_const_setting_overrides_the_definition():
+    assert _outcomes("""
+#const n=1. p(n).
+__test__("default"). __expect_true__(p(1)). __end_test__.
+__test__("two"). __const__(n, 2). __expect_true__(p(2)). __expect_false__(p(1)). __end_test__.
+__test__("a term"). __const__(n, f(a)). __expect_true__(p(f(a))). __end_test__.
+__test__("a worker"). __timeout__(10). __const__(n, 3). __expect_true__(p(3)). __end_test__.
+""") == [("default", "", True), ("two", "", True), ("a term", "", True), ("a worker", "", True)]
+
+
+def test_const_setting_in_incremental_programs():
+    assert _outcomes("""
+#const goal=3.
+#program step(t). at(t).
+#program check(t). #external query(t). :- query(t), t < goal.
+__test__. __const__(goal, 2). __expect_horizon__(2). __end_test__.
+""") == [("#1", "", True)]
+
+
+@pytest.mark.parametrize("settings", ["__const__(n, 2). __const__(n, 3).", "__const__(f(x), 2).", "__const__(n)."])
+def test_malformed_const_settings(settings):
+    assert _outcomes(f"p. __test__. {settings} __end_test__.") == [("#1", "malformed", False)]
+
+
+PYTHON_SCRIPT = """
+#script (python)
+from clingo import Number
+def double(x):
+    return Number(x.number * 2)
+#end.
+"""
+
+
+def test_harmless_python_scripts():
+    assert _outcomes(PYTHON_SCRIPT + """
+p(@double(3)).
+__test__. __expect_true__(p(6)). __end_test__.
+__test__("a worker"). __timeout__(10). __expect_true__(p(6)). __end_test__.
+__template__("t"). q(@double(X)) :- p(X). __end__.
+__test__("a template"). __apply_template__("t"). __expect_true__(q(12)). __end_test__.
+""") == [("example", "", True), ("#1", "", True), ("a worker", "", True), ("a template", "", True)]
+
+
+def test_scripts_that_may_not_be_harmless_run_only_if_trusted(tmp_path, monkeypatch):
+    marker = tmp_path / "ran"
+    script = f"""
+#script (python)
+open({str(marker)!r}, "w").write("ran")
+#end.
+p.
+"""
+    assert _outcomes(script + "__test__. __expect_true__(p). __end_test__.") == [("#1", "__script__", False)]
+    (tmp_path / "in.lp").write_text(script)
+    assert _outcomes('__test__. __input_file__("in.lp"). __expect_true__(p). __end_test__.', base_path=tmp_path) == \
+        [("#1", "__script__", False)]
+    with pytest.raises(ValueError):
+        _outcomes(script + "q( __test__. __expect_true__(p). __end_test__.")
+    assert not marker.exists()
+    monkeypatch.setattr(Template, "TRUST_SCRIPTS", True)
+    assert _outcomes(script + "__test__. __expect_true__(p). __end_test__.") == [("#1", "", True)]
+    assert marker.exists()
+
+
+def test_cli_trusts_scripts_only_when_asked(tmp_path, capsys):
+    from dumbo_asp.cli import main  # noqa: PLC0415
+    (tmp_path / "s.asp").write_text('#script (python)\nopen("/dev/null")\n#end.\np.\n'
+                                    '__test__. __expect_true__(p). __end_test__.\n')
+    try:
+        assert main(["test", str(tmp_path / "s.asp")]) == 1
+        assert "--trust-scripts" in capsys.readouterr().out
+        assert main(["test", "--trust-scripts", str(tmp_path / "s.asp")]) == 0
+    finally:
+        Template.TRUST_SCRIPTS = False

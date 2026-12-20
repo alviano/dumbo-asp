@@ -186,10 +186,29 @@ A test block can also have these settings:
 | `__timeout__(seconds)`    | the test fails if it does not finish in time, with the best cost found when optimizing  |
 | `__input_file__("path")`  | the facts (and rules) of a file are added to the test, as they are (without templates)  |
 | `__max_steps__(n)`        | the largest horizon of an incremental program (default `Template.MAX_TEST_STEPS`, 100)  |
+| `__const__(name, value)`  | the value of a constant, overriding its `#const` (as `clingo -c name=value`)            |
 
 A relative path in `__input_file__` is relative to the file of the test with `dumbo-asp test`, and to the
 `base_path` argument of `Template.test_program` (by default the current directory) otherwise. The timeout interrupts
 solving, and the worker process running the test is stopped if grounding takes longer (see below).
+
+Tests see the atoms of the answer sets: `#show` (also of terms, as `#show q(X) : p(X).`) and `#project` do not
+change them; use `__project__` instead.
+
+Python scripts (`#script (python) ... #end.`) can define the functions of `@f(...)` terms. As scripts could run
+arbitrary code, tests run only harmless ones, in a small subset of Python checked before running them:
+
+- imports are `from module import name` of `math`, `itertools`, `fractions`, some of `functools` (`reduce`,
+  `lru_cache`, ...) and the symbols of `clingo` (`Number`, `String`, `Function`, ...);
+- names are those of the script and common built-in functions (`len`, `range`, `sorted`, `int`, `str`, ...);
+- attributes are those of symbols (`number`, `arguments`, ...), strings, numbers and collections (`split`,
+  `append`, `items`, ...), and no name starts with `_`; there are no classes.
+
+Scripts also run in a namespace of their own (not that of the Python program running the tests), with only those
+built-in functions and imports. Other scripts fail (kind `__script__`, saying why) unless trusted, with `Template.TRUST_SCRIPTS = True` or
+`dumbo-asp test --trust-scripts`: only for programs you trust. Tests with scripts run in a worker process (give them a
+`__timeout__`, as even a harmless script can loop forever). Lua scripts are not supported by the clingo package on
+PyPI.
 
 #### Testing your own templates and programs
 
@@ -198,7 +217,7 @@ template defined in the program, which can apply the other templates of the prog
 of each template (pass `lint=False` to skip them). It returns one `Template.TestOutcome` per test, instead of
 stopping at the first failure. An outcome has `passed` and the message `failure`, and describes a failure also as
 data, so that a tool can show a diff: `kind` (the expectation that failed, or `__timeout__`, `__input_file__`,
-`malformed`, `lint`, `error`), `expected` and `found` (atoms, or values such as `unsat`, `2..#sup` or `[1, 0]`), and
+`__theory__`, `__script__`, `malformed`, `lint`, `error`), `expected` and `found` (atoms, or values such as `unsat`, `2..#sup` or `[1, 0]`), and
 `sample`, an answer set related to the failure restricted to the compared predicates. `timeout=` (or
 `dumbo-asp test --timeout SECONDS`) is the time limit of each test without `__timeout__`.
 

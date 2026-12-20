@@ -410,7 +410,7 @@ class Template(TemplateTesting, TemplateCatalogue):
             add("", label, Template.prepare_test, test.program, title=f"program, test {label!r}", prefix=str(source))
 
         results: list[Exception | None]
-        if jobs == 1 and all(job.timeout is None for job in test_jobs):
+        if jobs == 1 and all(job.timeout is None and not job.scripts for job in test_jobs):
             results = []
             for job in test_jobs:
                 try:

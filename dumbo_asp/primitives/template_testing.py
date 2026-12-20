@@ -15,6 +15,7 @@ import clingo.ast
 from dumbo_asp.primitives.predicates import Predicate
 from dumbo_asp.primitives.programs import SymbolicProgram
 from dumbo_asp.primitives.rules import SymbolicRule
+from dumbo_asp.primitives.scripts import SandboxedPython, scripts_of, unsafe_scripts
 from dumbo_asp.primitives.theories import (
     VALUE_PREDICATE,
     TheoryNotInstalled,
@@ -55,7 +56,7 @@ class TestOutcome:
     A failure is described by `failure` (a message), and also as data, so that a tool can show a diff:
 
     - `kind`: the expectation that failed (as `__expect_model__`), or `__timeout__`, `__input_file__`, `__theory__`,
-      `malformed` (a test that cannot be run as written), `lint`, or `error` (an exception while running the test);
+      `__script__`, `malformed` (a test that cannot be run as written), `lint`, or `error` (an exception while running the test);
     - `expected` and `found`: atoms for the expectations over atoms, and otherwise the expected and found values as
       text (`sat`/`unsat`, a number of models such as `3` or `2..#sup`, a cost such as `[1, 0]`);
     - `sample`: an answer set related to the failure (the one that differs, or else the first one), restricted to the
@@ -87,6 +88,7 @@ class ParsedTest:
     timeout: int | None = None
     input_files: tuple[str, ...] = ()
     max_steps: int | None = None
+    constants: tuple[tuple[str, str], ...] = ()  # __const__(name, value)
 
 
 @typechecked
@@ -149,7 +151,9 @@ class TemplateTesting:
     - `__input_file__("path")`: the facts (and rules) of a file are added to the test, as they are (no template is
       expanded in them); a relative path is relative to the file of the test (with `dumbo-asp test`), or to the
       `base_path` of `test_program`;
-    - `__max_steps__(n)`: the largest horizon of an incremental program (default `MAX_TEST_STEPS`).
+    - `__max_steps__(n)`: the largest horizon of an incremental program (default `MAX_TEST_STEPS`);
+    - `__const__(name, value)`: the value of a constant, overriding its `#const` definition (as clingo's
+      `-c name=value`).
 
     A program with `#program step(t).` or `#program check(t).` parts is incremental, and is solved as by clingo's
     `incmode`: horizon 0 grounds `base` and `check(0)`, horizon n > 0 grounds `step(n)` and `check(n)`, and the
@@ -162,12 +166,20 @@ class TemplateTesting:
     `__value__(Variable, Value)`, which are not part of the models unless projected or named. Options of the theory
     follow its name, as in `__theory__(lpx, "--strict")` (see `theories.configure`).
 
+    Python scripts (`#script (python) ... #end.`) can define the functions of `@f(...)` terms. Scripts could run
+    arbitrary code, so a test runs only harmless scripts (see `scripts`: a small subset of Python) unless
+    `TRUST_SCRIPTS` is true (`dumbo-asp test --trust-scripts`); tests with scripts run in a worker process. Lua
+    scripts are not supported by the clingo package.
+
     Enumeration stops at `MAX_TEST_ANSWER_SETS` answer sets: an expectation that cannot be decided by them fails,
     saying so.
     """
-    SETTINGS = ("__project__", "__timeout__", "__input_file__", "__max_steps__")
+    SETTINGS = ("__project__", "__timeout__", "__input_file__", "__max_steps__", "__const__")
     MAX_TEST_ANSWER_SETS = 10_000
     MAX_TEST_STEPS = 100
+    TRUST_SCRIPTS = False
+    """Whether tests run any Python script (`#script (python)`), not only the harmless ones (see `scripts`): only
+    for trusted programs, as scripts can run arbitrary code."""
 
     @classmethod
     def _parse_test(cls, program: str) -> ParsedTest:
@@ -177,6 +189,7 @@ class TemplateTesting:
         timeout: int | None = None
         input_files: list[str] = []
         max_steps: int | None = None
+        constants: dict[str, str] = {}
         for rule in SymbolicProgram.parse(program):
             name = rule.head_atom.predicate_name if not rule.disabled and rule.is_normal_rule else ""
             if not (name.startswith("__expect") and name.endswith("__")) and name not in cls.SETTINGS:
@@ -218,6 +231,12 @@ class TemplateTesting:
                 check(max_steps is None, "to be given once")
                 max_steps = arguments[0].number
                 continue
+            if name == "__const__":
+                check(len(arguments) == 2 and arguments[0].type == clingo.SymbolType.Function and
+                      not arguments[0].arguments and arguments[0].positive, "a constant name and a value")
+                check(arguments[0].name not in constants, f"to be given once for {arguments[0]}")
+                constants[arguments[0].name] = str(arguments[1])
+                continue
             if name == "__expect__":
                 check(len(arguments) == 1 and str(arguments[0]) in ("sat", "unsat"), "sat or unsat")
             elif name == "__expect_models__":
@@ -243,7 +262,7 @@ class TemplateTesting:
                       "atoms")
             expectations.append((name, arguments))
         return ParsedTest(SymbolicProgram.of(rules), tuple(expectations), projection, timeout, tuple(input_files),
-                          max_steps)
+                          max_steps, tuple(sorted(constants.items())))
 
     def run_test(self, test: "TestCase", *, expect_sat_by_default: bool = False, prefix: str | None = None,
                  timeout: float | None = None, base_path: Path | None = None) -> None:
@@ -287,7 +306,7 @@ class TemplateTesting:
         """
         job = cls.prepare_test(text, title=title, prefix=prefix, expect_sat_by_default=expect_sat_by_default,
                                timeout=timeout, base_path=base_path)
-        if job.timeout is None:
+        if job.timeout is None and not job.scripts:
             check_test(job)
             return
         failure = run_tests_in_workers([job], workers=1)[0]
@@ -370,6 +389,9 @@ class TemplateTesting:
             max_steps=max_steps if incremental else None,
             theory=theories[0] if theories else None,
             theory_options=options,
+            constants=parsed.constants,
+            scripts=any(scripts_of(content) for content in [str(program)] + [content for _, content in inputs]),
+            trust_scripts=cls.TRUST_SCRIPTS,
         )
 
     @staticmethod
@@ -480,6 +502,9 @@ class TestJob:
     max_steps: int | None = None  # None for a program that is not incremental
     theory: str | None = None  # the theory solving the theory atoms (see `theories.THEORIES`)
     theory_options: tuple[str, ...] = ()  # its options, as `--strict`
+    constants: tuple[tuple[str, str], ...] = ()  # (name, value), as clingo's -c name=value
+    scripts: bool = False  # whether the program or the input files have #script blocks (run in a worker process)
+    trust_scripts: bool = False  # whether any script can run, not only the harmless ones (see `scripts`)
 
 
 def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> None:
@@ -495,7 +520,17 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
                           expected=tuple(str(x) for x in expected), found=tuple(str(x) for x in found),
                           sample=sample)
 
-    control = clingo.Control(["--models=0", "--opt-mode=optN", "--warn=none"])
+    if not job.trust_scripts:
+        for source, content in (("the program", job.program), *((f"the input file {path}", content)
+                                                                  for path, content in job.inputs)):
+            for reason in unsafe_scripts(content):
+                fail(f"{source} has a #script that may not be harmless ({reason}): scripts run code, so tests run "
+                     f"only those in a small subset of Python (see dumbo_asp.primitives.scripts), unless trusted "
+                     f"with Template.TRUST_SCRIPTS = True (dumbo-asp test --trust-scripts)", "__script__", [reason])
+    if job.scripts:  # in a worker process (see `scripts`)
+        SandboxedPython.install(trusted=job.trust_scripts)
+    control = clingo.Control(["--models=0", "--opt-mode=optN", "--warn=none",
+                              *(f"--const={name}={value}" for name, value in job.constants)])
     theory = None
     if job.theory is not None:
         try:

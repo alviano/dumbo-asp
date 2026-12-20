@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `__const__(name, value)` in test blocks: the value of a constant, overriding its `#const` (as `clingo -c`).
+- Python scripts (`#script (python)`) in tests, for the functions of `@f(...)` terms: tests run only harmless
+  scripts, in a small subset of Python (`dumbo_asp.primitives.scripts`), unless trusted (`Template.TRUST_SCRIPTS =
+  True`, `dumbo-asp test --trust-scripts`); tests with scripts run in a worker process, and scripts in a namespace
+  of their own with restricted built-in functions and imports.
+
 ## 0.16.1 (2026-12-20)
 
 ### Changed

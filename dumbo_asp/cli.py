@@ -23,6 +23,7 @@ def _read_program(files: list[Path]):
 def _test(args) -> int:
     from dumbo_asp.primitives.templates import Template
     failed = 0
+    Template.TRUST_SCRIPTS = args.trust_scripts
     outcomes = Template.test_program(_read_program(args.files), lint=not args.no_lint, timeout=args.timeout,
                                      jobs=args.jobs or os.cpu_count() or 1)
     for outcome in outcomes:
@@ -70,6 +71,9 @@ def main(argv: list[str] | None = None) -> int:
     command.add_argument("--timeout", type=float, help="seconds for each test without __timeout__ (default: none)")
     command.add_argument("-j", "--jobs", type=int, default=1,
                          help="run the tests in parallel in this many processes (0: one per CPU; default: 1)")
+    command.add_argument("--trust-scripts", action="store_true",
+                         help="run any Python script (#script) of the programs, not only the harmless ones: only for "
+                              "trusted files, as scripts can run arbitrary code")
     command.set_defaults(run=_test)
 
     command = commands.add_parser("expand", help="print the program with all templates expanded")
