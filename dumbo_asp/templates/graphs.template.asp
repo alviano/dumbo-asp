@@ -1220,3 +1220,76 @@ __template__("@dumbo/stable matching").
     __matched_right(R) :- match(_,R).
     :- __prefers_left(L,R), __prefers_right(R,L).
 __end__.
+
+__template__("@dumbo/guess non-branching links").
+    __doc__(
+        "Guess links (`next/2`) among the directed links `link/2` between the nodes in `node/1`, with at most one link leaving and at most one entering each node: paths and cycles that never branch (self-loops excluded).",
+        "Typical uses: chains of tasks, partial tours; with `@dumbo/single start of chosen links` and `@dumbo/reachable nodes`, one path. Unlike `@dumbo/degree-constrained subgraph`, links are directed and in and out are counted apart."
+    ).
+    __topic__("graphs").
+    __input__("node", 1, "the nodes").
+    __input__("link", 2, "(From,To)").
+    __output__("next", 2, "(From,To): the chosen links").
+
+    __example__.
+        n(1). n(2). n(3). l(1,2). l(1,3).
+        __apply_template__("@dumbo/guess non-branching links", (node, n), (link, l), (next, go)).
+        __project__(go).
+        __expect_models__(3).
+        __expect_no_answer_set__(go(1,2), go(1,3)).
+    __end_example__.
+
+    __test__("a chain of three").
+        n(1). n(2). n(3). l(1,2). l(2,3).
+        __apply_template__("@dumbo/guess non-branching links", (node, n), (link, l), (next, go)).
+        __project__(go).
+        __expect_models__(4).
+        __expect_answer_set__(go(1,2), go(2,3)).
+    __end_test__.
+
+    __test__("cycles are allowed, self-loops are not").
+        n(1). n(2). l(1,2). l(2,1). l(1,1).
+        __apply_template__("@dumbo/guess non-branching links", (node, n), (link, l), (next, go)).
+        __project__(go).
+        __expect_models__(4).
+        __expect_answer_set__(go(1,2), go(2,1)).
+        __expect_false__(go(1,1)).
+    __end_test__.
+
+    {next(X,Y) : link(X,Y), node(X), node(Y), X != Y}.
+    :- node(X), #count{Y : next(X,Y)} > 1.
+    :- node(Y), #count{X : next(X,Y)} > 1.
+__end__.
+
+__template__("@dumbo/single start of chosen links").
+    __doc__(
+        "Compute the node (`first/1`) among `node/1` that no chosen link (`next/2`) enters, and require exactly one such node: every other node is entered, so the links reach all of `node/1` (restrict `node/1` to cover only a part of a graph).",
+        "Typical uses: the first node of a guessed path; with `@dumbo/guess non-branching links` and `@dumbo/reachable nodes` from `first/1`, a single path (see `@dumbo/hamiltonian path`)."
+    ).
+    __topic__("graphs").
+    __input__("node", 1, "the nodes").
+    __input__("next", 2, "(From,To): the chosen links").
+    __output__("first", 1, "the node no chosen link enters").
+
+    __example__.
+        n(1). n(2). n(3). go(1,2). go(2,3).
+        __apply_template__("@dumbo/single start of chosen links", (node, n), (next, go), (first, start)).
+        __expect_true__(start(1)).
+    __end_example__.
+
+    __test__("two separate chains").
+        n(1). n(2). n(3). n(4). go(1,2). go(3,4).
+        __apply_template__("@dumbo/single start of chosen links", (node, n), (next, go), (first, start)).
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("a node left out is a start").
+        n(1). n(2). n(3). go(1,2).
+        __apply_template__("@dumbo/single start of chosen links", (node, n), (next, go), (first, start)).
+        __expect__(unsat).
+    __end_test__.
+
+    __entered(Y) :- next(_,Y).
+    first(X) :- node(X), not __entered(X).
+    :- #count{X : first(X)} != 1.
+__end__.

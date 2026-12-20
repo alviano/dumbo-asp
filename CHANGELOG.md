@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0 (2026-12-20)
+
+### Added
+- Templates `@dumbo/precedences in positions` and `@dumbo/guess permutation respecting precedences` (ordering),
+  `@dumbo/guess non-branching links` and `@dumbo/single start of chosen links` (graphs), `@dumbo/earliest goal time`
+  and `@dumbo/STRIPS state transition` (planning), `@dumbo/tasks end by the horizon` (scheduling); proposed from
+  tigerASP's library of modelling patterns.
+
 ## 0.11.0 (2026-12-19)
 
 ### Added

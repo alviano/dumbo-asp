@@ -187,3 +187,39 @@ __template__("@dumbo/task lateness").
     lateness(T,0) :- __end(T,E), due(T,D), E <= D.
     late(T) :- lateness(T,L), L > 0.
 __end__.
+
+__template__("@dumbo/tasks end by the horizon").
+    __doc__(
+        "Require every task to end by the horizon: a task T with `start(T,S)` and `duration(T,D)` runs from S to S + D (excluded), and needs S + D <= H, H the largest time step of `time/1`.",
+        "Typical uses: with `@dumbo/guess start times`, so that guessed start times leave room for the whole task."
+    ).
+    __topic__("scheduling").
+    __input__("start", 2, "(Task,Start time)").
+    __input__("duration", 2, "(Task,Duration)").
+    __input__("time", 1, "the time steps").
+
+    __example__.
+        slot(0..3). job(a). len(a,2).
+        __apply_template__("@dumbo/guess start times", (task, job), (time, slot), (start, at)).
+        __apply_template__("@dumbo/tasks end by the horizon", (start, at), (duration, len), (time, slot)).
+        __project__(at).
+        __expect_models__(2).
+        __expect_answer_set__(at(a,0)).
+        __expect_answer_set__(at(a,1)).
+    __end_example__.
+
+    __test__("ending exactly at the horizon").
+        slot(0..3). at(a,1). len(a,2).
+        __apply_template__("@dumbo/tasks end by the horizon", (start, at), (duration, len), (time, slot)).
+        __expect__(sat).
+    __end_test__.
+
+    __test__("a task too long for the horizon").
+        slot(0..3). at(a,0). len(a,4).
+        __apply_template__("@dumbo/tasks end by the horizon", (start, at), (duration, len), (time, slot)).
+        __expect__(unsat).
+    __end_test__.
+
+    __horizon(H) :- H = #max{T : time(T)}, time(H).
+    :- start(T,S), duration(T,D), __horizon(H), S + D > H.
+__end__.

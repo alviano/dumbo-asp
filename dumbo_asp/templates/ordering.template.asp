@@ -225,3 +225,57 @@ __template__("@dumbo/guess permutation per group").
     {position(E,P) : P = 1..N} = 1 :- in_group(E,G), __size(G,N).
     :- __size(G,N), P = 1..N, #count{E : in_group(E,G), position(E,P)} != 1.
 __end__.
+
+__template__("@dumbo/precedences in positions").
+    __doc__(
+        "Require every `before(X,Y)` to put X at an earlier position than Y, given the positions `position(Element,P)`.",
+        "Typical uses: an order with precedences, with `position/2` guessed by `@dumbo/guess permutation`. See `@dumbo/task precedences` for start times and durations."
+    ).
+    __topic__("ordering").
+    __input__("before", 2, "(X,Y): X comes before Y").
+    __input__("position", 2, "(Element,Position)").
+
+    __example__.
+        first(a,b). at(a,1). at(b,2).
+        __apply_template__("@dumbo/precedences in positions", (before, first), (position, at)).
+        __expect__(sat).
+    __end_example__.
+
+    __test__("the order is the wrong way").
+        first(b,a). at(a,1). at(b,2).
+        __apply_template__("@dumbo/precedences in positions", (before, first), (position, at)).
+        __expect__(unsat).
+    __end_test__.
+
+    :- before(X,Y), position(X,PX), position(Y,PY), PX >= PY.
+__end__.
+
+__template__("@dumbo/guess permutation respecting precedences").
+    __doc__(
+        "Guess an order of the elements in `element/1` as positions 1..N (`position/2`) such that X comes before Y for every `before(X,Y)` (a linear extension); unsatisfiable when the precedences form a cycle.",
+        "Typical uses: sequencing jobs with precedences, topological orders."
+    ).
+    __topic__("ordering").
+    __input__("element", 1, "the elements to order").
+    __input__("before", 2, "(X,Y): X comes before Y").
+    __output__("position", 2, "(Element,Position)").
+
+    __example__.
+        job(a). job(b). job(c). needs(a,b).
+        __apply_template__("@dumbo/guess permutation respecting precedences", (element, job), (before, needs), (position, slot)).
+        __project__(slot).
+        __expect_models__(3).
+        __expect_answer_set__(slot(a,1), slot(b,2), slot(c,3)).
+        __expect_answer_set__(slot(a,1), slot(c,2), slot(b,3)).
+        __expect_answer_set__(slot(c,1), slot(a,2), slot(b,3)).
+    __end_example__.
+
+    __test__("a cycle of precedences").
+        job(a). job(b). needs(a,b). needs(b,a).
+        __apply_template__("@dumbo/guess permutation respecting precedences", (element, job), (before, needs), (position, slot)).
+        __expect__(unsat).
+    __end_test__.
+
+    __apply_template__("@dumbo/guess permutation", (element, element), (position, position)).
+    __apply_template__("@dumbo/precedences in positions", (before, before), (position, position)).
+__end__.

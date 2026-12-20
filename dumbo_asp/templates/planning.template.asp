@@ -317,3 +317,78 @@ __template__("@dumbo/minimize plan length").
     __apply_template__("@dumbo/default value", (input, level), (default, __zero), (output, __level)).
     :~ plan_length(N), __level(L). [N@L]
 __end__.
+
+__template__("@dumbo/earliest goal time").
+    __doc__(
+        "Compute the earliest time step (`goal_time/1`) of `time/1` at which every fluent in `goal/1` holds at once (`holds(Fluent,T)`); unsatisfiable when there is none.",
+        "Typical uses: the shortest plan within a horizon that is only a bound, minimizing `goal_time/1`. Unlike `@dumbo/fluent eventually holds`, the goals must hold together."
+    ).
+    __topic__("planning").
+    __input__("time", 1, "the time steps").
+    __input__("goal", 1, "the fluents to achieve").
+    __input__("holds", 2, "(Fluent,T)").
+    __output__("goal_time", 1, "the earliest time at which every goal holds").
+
+    __example__.
+        t(0..3). wanted(p). wanted(q). at(p,1). at(p,2). at(q,2). at(p,3). at(q,3).
+        __apply_template__("@dumbo/earliest goal time", (time, t), (goal, wanted), (holds, at), (goal_time, reached)).
+        __expect_true__(reached(2)).
+        __expect_false__(reached(3)).
+    __end_example__.
+
+    __test__("the goals never hold together").
+        t(0..2). wanted(p). wanted(q). at(p,1). at(q,2).
+        __apply_template__("@dumbo/earliest goal time", (time, t), (goal, wanted), (holds, at), (goal_time, reached)).
+        __expect__(unsat).
+    __end_test__.
+
+    __reached(T) :- time(T), holds(F,T) : goal(F).
+    goal_time(T) :- __reached(T), #count{S : __reached(S), S < T} = 0.
+    :- #count{T : goal_time(T)} = 0.
+__end__.
+
+__template__("@dumbo/STRIPS state transition").
+    __doc__(
+        "Compute the fluents that hold at each time step (`holds(Fluent,T)`) of `time/1` from the initial fluents (`init/1`) and the actions that occur (`occurs(Action,T)`), with STRIPS effects (`adds/2`, `deletes/2`) and inertia; an action needs its preconditions (`precondition/2`) at the step before it. An add wins over a delete.",
+        "It combines `@dumbo/action effects`, `@dumbo/inertia` and `@dumbo/action preconditions`. Typical uses: checking a given plan, or with `occurs/2` guessed by `@dumbo/one action per step` or `@dumbo/actions without gaps`, and the goal by `@dumbo/goal at horizon` or `@dumbo/earliest goal time`."
+    ).
+    __topic__("planning").
+    __input__("time", 1, "the time steps, consecutive integers starting from 0").
+    __input__("init", 1, "the fluents true at time 0").
+    __input__("occurs", 2, "(Action,T)").
+    __input__("precondition", 2, "(Action,Fluent)").
+    __input__("adds", 2, "(Action,Fluent)").
+    __input__("deletes", 2, "(Action,Fluent)").
+    __output__("holds", 2, "(Fluent,T)").
+
+    __example__.
+        t(0..1). start(p). does(a,1). pre(a,p). add(a,q). del(a,p).
+        __apply_template__("@dumbo/STRIPS state transition", (time, t), (init, start), (occurs, does), (precondition, pre), (adds, add), (deletes, del), (holds, true_at)).
+        __project__(true_at).
+        __expect_model__(true_at(p,0), true_at(q,1)).
+    __end_example__.
+
+    __test__("inertia keeps what no action touches").
+        t(0..2). start(r). does(b,1). does(b,2). add(b,s).
+        __apply_template__("@dumbo/STRIPS state transition", (time, t), (init, start), (occurs, does), (precondition, pre), (adds, add), (deletes, del), (holds, true_at)).
+        __project__(true_at).
+        __expect_model__(true_at(r,0), true_at(r,1), true_at(s,1), true_at(r,2), true_at(s,2)).
+    __end_test__.
+
+    __test__("a precondition that does not hold").
+        t(0..1). does(a,1). pre(a,p). add(a,q).
+        __apply_template__("@dumbo/STRIPS state transition", (time, t), (init, start), (occurs, does), (precondition, pre), (adds, add), (deletes, del), (holds, true_at)).
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("an add wins over a delete").
+        t(0..1). start(p). does(a,1). add(a,p). del(a,p).
+        __apply_template__("@dumbo/STRIPS state transition", (time, t), (init, start), (occurs, does), (precondition, pre), (adds, add), (deletes, del), (holds, true_at)).
+        __project__(true_at).
+        __expect_model__(true_at(p,0), true_at(p,1)).
+    __end_test__.
+
+    __apply_template__("@dumbo/action effects", (occurs, occurs), (adds, adds), (deletes, deletes), (initiated, __initiated), (terminated, __terminated)).
+    __apply_template__("@dumbo/inertia", (time, time), (init, init), (initiated, __initiated), (terminated, __terminated), (holds, holds)).
+    __apply_template__("@dumbo/action preconditions", (occurs, occurs), (precondition, precondition), (holds, holds)).
+__end__.
