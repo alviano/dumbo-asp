@@ -228,7 +228,7 @@ __apply_template__("@test/ok", (ok(0), bar), (ok, buzz)).
 
 
 def test_template_documentation():
-    assert Template.core_template('@dumbo/subsets').documentation == 'Add to subset/2 the sets (encoded by set/1 and in_set/2) that are in subset relationship.'
+    assert Template.core_template('@dumbo/subsets').documentation == 'Add to `subset/2` the pairs of sets (encoded by `set/1` and `in_set/2`) in subset relationship.'
 
 
 def test_template_multiline_documentation():

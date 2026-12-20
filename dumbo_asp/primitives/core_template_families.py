@@ -50,7 +50,7 @@ def register_families(register: Callable[..., None]) -> None:
 exact copy (arity {arity})
 output({terms}) :- input({terms}).
 __debug__("@dumbo/exact copy (arity {arity}): unexpected ", output({terms}), " without ", input({terms})) :- output({terms}), not input({terms}).
-        """, f"Copy `input/{arity}` into `output/{arity}`, and generates `__debug__` atoms if `output/{arity}` is altered outside the template.",
+        """, f"Copy `input/{arity}` into `output/{arity}`, and generate `__debug__` atoms if `output/{arity}` is altered outside the template.",
                  topic="utilities",
                  interface=(("input", arity, "input", "the atoms to copy"),
                             ("output", arity, "output", "the copy")),
@@ -65,7 +65,7 @@ __debug__("@dumbo/exact copy (arity {arity}): unexpected ", output({terms}), " w
             register(f"""
 debug expected exactly one instance (arity {arity})
 __debug__("Expecting 1 instance of ", predicate({arity}), ", found ", Count) :- Count = #count{{ {terms} : predicate({terms})}}, Count != 1.
-""", f"Derive __debug__/* atoms if `predicate/{arity}` does not contain exactly one instance.",
+""", f"Derive `__debug__/*` atoms if `predicate/{arity}` does not contain exactly one instance.",
                      topic="debugging",
                      interface=(("predicate", arity, "input", "the predicate to check"),),
                      example=f"{example_predicate}{args(arity)}.\n{apply}\n{fail}\n__expect__(sat).",
@@ -76,7 +76,7 @@ __debug__("Expecting 1 instance of ", predicate({arity}), ", found ", Count) :- 
             register(f"""
 debug expected some instances (arity {arity})
 __debug__("Expecting some instance of ", predicate({arity}), ", found none") :- #count{{ {terms} : predicate({terms})}} = 0.
-""", f"Derive __debug__/* atoms if `predicate/{arity}` does not contain some instances.",
+""", f"Derive `__debug__/*` atoms if `predicate/{arity}` does not contain some instances.",
                      topic="debugging",
                      interface=(("predicate", arity, "input", "the predicate to check"),),
                      example=f"{example_predicate}{args(arity)}.\n{apply}\n{fail}\n__expect__(sat).",

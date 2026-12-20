@@ -59,13 +59,15 @@ __template__("@dumbo/guess permutation").
     __output__("position", 2, "(Element,Position)").
 
     __example__.
-        task(a). task(b). slot(a,2).
+        task(a). task(b).
+        slot(a,2).
         __apply_template__("@dumbo/guess permutation", (element, task), (position, slot)).
         __expect_model__(slot(a,2), slot(b,1)).
     __end_example__.
 
     __test__.
-        task(a). task(b). slot(a,3).
+        task(a). task(b).
+        slot(a,3).
         __apply_template__("@dumbo/guess permutation", (element, task), (position, slot)).
         __expect__(unsat).
     __end_test__.
@@ -88,13 +90,17 @@ __template__("@dumbo/at most k in sliding window").
     __input__("max_in_window", 1, "the maximum number of on positions in a window").
 
     __example__.
-        week(3). max_days(2). works(ann,1). works(ann,2). works(ann,4). works(ann,5).
+        week(3).
+        max_days(2).
+        works(ann,1). works(ann,2). works(ann,4). works(ann,5).
         __apply_template__("@dumbo/at most k in sliding window", (on, works), (window, week), (max_in_window, max_days)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        week(3). max_days(2). works(ann,1). works(ann,2). works(ann,3).
+        week(3).
+        max_days(2).
+        works(ann,1). works(ann,2). works(ann,3).
         __apply_template__("@dumbo/at most k in sliding window", (on, works), (window, week), (max_in_window, max_days)).
         __expect__(unsat).
     __end_test__.
@@ -171,13 +177,21 @@ __template__("@dumbo/guess increasing mapping").
     __output__("map", 2, "(Source,Target)").
 
     __example__.
-        pattern_pos(1..2). text_pos(1..2).
+        pattern_pos(1..2).
+        text_pos(1..2).
         __apply_template__("@dumbo/guess increasing mapping", (source, pattern_pos), (target, text_pos), (map, matched_at)).
         __expect_model__(matched_at(1,1), matched_at(2,2)).
     __end_example__.
 
     __test__.
-        pattern_pos(1..3). text_pos(1..2).
+        pattern_pos(1..3).
+        text_pos(1..2).
+        __apply_template__("@dumbo/guess increasing mapping", (source, pattern_pos), (target, text_pos), (map, matched_at)).
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("no targets").
+        pattern_pos(1).
         __apply_template__("@dumbo/guess increasing mapping", (source, pattern_pos), (target, text_pos), (map, matched_at)).
         __expect__(unsat).
     __end_test__.
@@ -189,19 +203,21 @@ __template__("@dumbo/guess increasing mapping").
     map(S,T) :- __value(S,I), __rank(T,I).
     __apply_template__("@dumbo/successor in natural order", (element, source), (next, __next), (first, __first), (last, __last)).
     :- __next(S1,S2), __geq(S1,I), not __geq(S2,I+1).
+    :- source(S), not __geq(S,1).
 __end__.
 
 __template__("@dumbo/guess permutation per group").
     __doc__(
         "Guess, for each group, a bijection (`position(Element,P)`) between its elements (`in_group(Element,Group)`) and the positions 1..N, where N is the size of the group.",
-        "Every element must belong to one group. Typical uses: orders of nodes within layers, of jobs on each machine. See `@dumbo/guess permutation` for a single set."
+        "Every element must belong to a single group: an element in two groups makes the program unsatisfiable. Typical uses: orders of nodes within layers, of jobs on each machine. See `@dumbo/guess permutation` for a single set."
     ).
     __topic__("ordering").
     __input__("in_group", 2, "(Element,Group)").
     __output__("position", 2, "(Element,Position within its group)").
 
     __example__.
-        in_layer(a,1). in_layer(b,1). in_layer(c,2). slot(a,2).
+        in_layer(a,1). in_layer(b,1). in_layer(c,2).
+        slot(a,2).
         __apply_template__("@dumbo/guess permutation per group", (in_group, in_layer), (position, slot)).
         __expect_model__(slot(a,2), slot(b,1), slot(c,1)).
     __end_example__.
@@ -221,6 +237,13 @@ __template__("@dumbo/guess permutation per group").
         __expect__(unsat).
     __end_test__.
 
+    __test__("an element in two groups").
+        in_layer(a,1). in_layer(b,1). in_layer(a,2).
+        __apply_template__("@dumbo/guess permutation per group", (in_group, in_layer), (position, slot)).
+        __expect__(unsat).
+    __end_test__.
+
+    :- in_group(E,G), in_group(E,G'), G < G'.
     __size(G,N) :- in_group(_,G), N = #count{E : in_group(E,G)}.
     {position(E,P) : P = 1..N} = 1 :- in_group(E,G), __size(G,N).
     :- __size(G,N), P = 1..N, #count{E : in_group(E,G), position(E,P)} != 1.
@@ -236,13 +259,15 @@ __template__("@dumbo/precedences in positions").
     __input__("position", 2, "(Element,Position)").
 
     __example__.
-        first(a,b). at(a,1). at(b,2).
+        first(a,b).
+        at(a,1). at(b,2).
         __apply_template__("@dumbo/precedences in positions", (before, first), (position, at)).
         __expect__(sat).
     __end_example__.
 
     __test__("the order is the wrong way").
-        first(b,a). at(a,1). at(b,2).
+        first(b,a).
+        at(a,1). at(b,2).
         __apply_template__("@dumbo/precedences in positions", (before, first), (position, at)).
         __expect__(unsat).
     __end_test__.
@@ -261,7 +286,8 @@ __template__("@dumbo/guess permutation respecting precedences").
     __output__("position", 2, "(Element,Position)").
 
     __example__.
-        job(a). job(b). job(c). needs(a,b).
+        job(a). job(b). job(c).
+        needs(a,b).
         __apply_template__("@dumbo/guess permutation respecting precedences", (element, job), (before, needs), (position, slot)).
         __project__(slot).
         __expect_models__(3).
@@ -271,7 +297,8 @@ __template__("@dumbo/guess permutation respecting precedences").
     __end_example__.
 
     __test__("a cycle of precedences").
-        job(a). job(b). needs(a,b). needs(b,a).
+        job(a). job(b).
+        needs(a,b). needs(b,a).
         __apply_template__("@dumbo/guess permutation respecting precedences", (element, job), (before, needs), (position, slot)).
         __expect__(unsat).
     __end_test__.

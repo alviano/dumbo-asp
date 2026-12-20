@@ -8,30 +8,35 @@ __template__("@dumbo/value precedence").
     __input__("assign", 2, "(Element,Value), one value per element").
 
     __example__.
-        color(r). color(g). painted(1,g). painted(2,g).
+        color(r). color(g).
+        painted(1,g). painted(2,g).
         __apply_template__("@dumbo/value precedence", (value, color), (assign, painted)).
     __end_example__.
 
     __test__.
-        color(r). color(g). painted(1,r). painted(2,g).
+        color(r). color(g).
+        painted(1,r). painted(2,g).
         __apply_template__("@dumbo/value precedence", (value, color), (assign, painted)).
         __expect__(unsat).
     __end_test__.
 
     __test__.
-        color(r). color(g). painted(1,g). painted(2,g).
+        color(r). color(g).
+        painted(1,g). painted(2,g).
         __apply_template__("@dumbo/value precedence", (value, color), (assign, painted)).
         __expect__(sat).
     __end_test__.
 
     __test__.
-        color(r). color(g). color(b). painted(1,b). painted(2,g).
+        color(r). color(g). color(b).
+        painted(1,b). painted(2,g).
         __apply_template__("@dumbo/value precedence", (value, color), (assign, painted)).
         __expect__(sat).
     __end_test__.
 
     __test__.
-        color(b). color(g). color(r). painted(1,b). painted(2,r).
+        color(b). color(g). color(r).
+        painted(1,b). painted(2,r).
         __apply_template__("@dumbo/value precedence", (value, color), (assign, painted)).
         __expect__(unsat).
     __end_test__.
@@ -43,7 +48,7 @@ __end__.
 
 __template__("@dumbo/ordered interchangeable groups").
     __doc__(
-        "Break the symmetry of interchangeable groups numbered by integers in `group/1`: non-empty groups come first, and they are sorted by their smallest element (`in_group(Element,Group)`, natural order).",
+        "Break the symmetry of interchangeable groups in `group/1`: non-empty groups come first, and they are sorted by their smallest element (`in_group(Element,Group)`), both in natural order.",
         "Each grouping up to renumbering is kept once. Typical uses: bins in bin packing, identical machines, tables of a seating plan."
     ).
     __topic__("symmetry breaking").
@@ -51,27 +56,47 @@ __template__("@dumbo/ordered interchangeable groups").
     __input__("in_group", 2, "(Element,Group)").
 
     __example__.
-        bin(1..2). packed_in(a,1). packed_in(b,2).
+        bin(1..2).
+        packed_in(a,1). packed_in(b,2).
         __apply_template__("@dumbo/ordered interchangeable groups", (group, bin), (in_group, packed_in)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        bin(1..2). packed_in(a,2). packed_in(b,1).
+        bin(1..2).
+        packed_in(a,2). packed_in(b,1).
         __apply_template__("@dumbo/ordered interchangeable groups", (group, bin), (in_group, packed_in)).
         __expect__(unsat).
     __end_test__.
 
     __test__.
-        bin(1..2). packed_in(a,2).
+        bin(1..2).
+        packed_in(a,2).
         __apply_template__("@dumbo/ordered interchangeable groups", (group, bin), (in_group, packed_in)).
         __expect__(unsat).
     __end_test__.
 
+    __test__("group numbers with gaps").
+        bin(1;3).
+        packed_in(a,3).
+        __apply_template__("@dumbo/ordered interchangeable groups", (group, bin), (in_group, packed_in)).
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("named groups").
+        bin(x;y).
+        {packed_in(E,B) : bin(B)} = 1 :- E = (a;b).
+        __apply_template__("@dumbo/ordered interchangeable groups", (group, bin), (in_group, packed_in)).
+        __expect_models__(2).
+        __expect_possible__(packed_in(a,x), packed_in(b,x)).
+        __expect_false__(packed_in(a,y)).
+    __end_test__.
+
+    __apply_template__("@dumbo/successor in natural order", (element, group), (next, __next), (first, __first), (last, __last)).
     __nonempty(G) :- in_group(_,G).
     __smallest(G,M) :- __nonempty(G), M = #min{E : in_group(E,G)}.
-    :- group(G), group(G+1), __nonempty(G+1), not __nonempty(G).
-    :- __smallest(G,M), __smallest(G+1,M'), M >= M'.
+    :- __next(G,G'), __nonempty(G'), not __nonempty(G).
+    :- __next(G,G'), __smallest(G,M), __smallest(G',M'), M >= M'.
 __end__.
 
 __template__("@dumbo/guess partition").
@@ -85,21 +110,34 @@ __template__("@dumbo/guess partition").
     __output__("in_group", 2, "(Element,Group), Group in 1..max_groups").
 
     __example__.
-        guest(a). guest(b). tables(2). sits_at(b,1).
+        guest(a). guest(b).
+        tables(2).
+        sits_at(b,1).
         __apply_template__("@dumbo/guess partition", (element, guest), (max_groups, tables), (in_group, sits_at)).
         __expect_model__(sits_at(a,1), sits_at(b,1)).
     __end_example__.
 
     __test__.
-        guest(a). guest(b). tables(2). sits_at(b,2).
+        guest(a). guest(b).
+        tables(2).
+        sits_at(b,2).
         __apply_template__("@dumbo/guess partition", (element, guest), (max_groups, tables), (in_group, sits_at)).
         __expect_model__(sits_at(a,1), sits_at(b,2)).
     __end_test__.
 
     __test__.
-        guest(a). guest(b). tables(2). sits_at(a,2).
+        guest(a). guest(b).
+        tables(2).
+        sits_at(a,2).
         __apply_template__("@dumbo/guess partition", (element, guest), (max_groups, tables), (in_group, sits_at)).
         __expect__(unsat).
+    __end_test__.
+
+    __test__("each partition once").
+        guest(a). guest(b). guest(c).
+        tables(2).
+        __apply_template__("@dumbo/guess partition", (element, guest), (max_groups, tables), (in_group, sits_at)).
+        __expect_models__(4).
     __end_test__.
 
     __apply_template__("@dumbo/range from bound", (bound, max_groups), (value, __group)).
@@ -118,21 +156,35 @@ __template__("@dumbo/lexicographically ordered rows").
     __input__("value", 3, "(Row,Pos,Value), one per row and position").
 
     __example__.
-        machine(1..2). slot(1..2). job_at(1,1,a). job_at(1,2,c). job_at(2,1,a). job_at(2,2,d).
+        machine(1..2).
+        slot(1..2).
+        job_at(1,1,a). job_at(1,2,c). job_at(2,1,a). job_at(2,2,d).
         __apply_template__("@dumbo/lexicographically ordered rows", (row, machine), (position, slot), (value, job_at)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        machine(1..2). slot(1..2). job_at(1,1,b). job_at(1,2,c). job_at(2,1,a). job_at(2,2,d).
+        machine(1..2).
+        slot(1..2).
+        job_at(1,1,b). job_at(1,2,c). job_at(2,1,a). job_at(2,2,d).
         __apply_template__("@dumbo/lexicographically ordered rows", (row, machine), (position, slot), (value, job_at)).
         __expect__(unsat).
     __end_test__.
 
     __test__.
-        machine(1..2). slot(1..2). job_at(1,1,a). job_at(1,2,c). job_at(2,1,a). job_at(2,2,c).
+        machine(1..2).
+        slot(1..2).
+        job_at(1,1,a). job_at(1,2,c). job_at(2,1,a). job_at(2,2,c).
         __apply_template__("@dumbo/lexicographically ordered rows", (row, machine), (position, slot), (value, job_at)).
         __expect__(sat).
+    __end_test__.
+
+    __test__("equal prefix, then larger").
+        machine(1..2).
+        slot(1..2).
+        job_at(1,1,a). job_at(1,2,d). job_at(2,1,a). job_at(2,2,c).
+        __apply_template__("@dumbo/lexicographically ordered rows", (row, machine), (position, slot), (value, job_at)).
+        __expect__(unsat).
     __end_test__.
 
     __apply_template__("@dumbo/successor in natural order", (element, row), (next, __next_row), (first, __first_row), (last, __last_row)).

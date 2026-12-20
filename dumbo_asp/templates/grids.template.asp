@@ -1,7 +1,8 @@
 __template__("@dumbo/generate grid").
-    __doc__("Generate `grid/2`, `row/1` and `col/1` from `rows/1` and `cols/1`.").
-    __doc__("There must be exactly one instance of `rows/1` and `cols/1`.").
-    __doc__("Rows and columns are 1-indexed.").
+    __doc__(
+        "Generate `grid/2`, `row/1` and `col/1` from `rows/1` and `cols/1`.",
+        "There must be exactly one instance of `rows/1` and `cols/1`. Rows and columns are 1-indexed."
+    ).
     __topic__("grids").
     __input__("rows", 1, "the number of rows").
     __input__("cols", 1, "the number of columns").
@@ -10,13 +11,15 @@ __template__("@dumbo/generate grid").
     __output__("grid", 2, "cells (Row,Col)").
 
     __example__.
-        height(2). width(1).
+        height(2).
+        width(1).
         __apply_template__("@dumbo/generate grid", (rows, height), (cols, width), (grid, cell)).
         __expect_model__(row(1), row(2), col(1), cell(1,1), cell(2,1)).
     __end_example__.
 
     __test__("one row").
-        height(1). width(3).
+        height(1).
+        width(3).
         __apply_template__("@dumbo/generate grid", (rows, height), (cols, width), (grid, cell)).
         __expect_model__(cell(1,1), cell(1,2), cell(1,3), col(1), col(2), col(3), row(1)).
     __end_test__.
@@ -30,20 +33,22 @@ __template__("@dumbo/generate grid").
 __end__.
 
 __template__("@dumbo/guess grid values").
-    __doc__("Guess an assignment (`assign/2`) of values (`value/1`) for cells of a grid (`grid/2).").
+    __doc__("Guess an assignment (`assign/2`) of values (`value/1`) for cells of a grid (`grid/2`).").
     __topic__("grids").
     __input__("grid", 2, "cells (Row,Col)").
     __input__("value", 1, "the values").
     __output__("assign", 2, "guessed ((Row,Col),Value), exactly one value per cell").
 
     __example__.
-        cell(1,1). digit(7).
+        cell(1,1).
+        digit(7).
         __apply_template__("@dumbo/guess grid values", (grid, cell), (value, digit), (assign, put)).
         __expect_model__(put((1,1),7)).
     __end_example__.
 
     __test__("all combinations").
-        cell(1,1). cell(1,2). digit(1). digit(2).
+        cell(1,1). cell(1,2).
+        digit(1). digit(2).
         __apply_template__("@dumbo/guess grid values", (grid, cell), (value, digit), (assign, put)).
         __project__(put).
         __expect_models__(4).
@@ -63,13 +68,15 @@ __template__("@dumbo/enforce clues in assign").
     __input__("assign", 2, "assignment ((Row,Col),Value), usually guessed").
 
     __example__.
-        given((1,1),3). put((1,1),3).
+        given((1,1),3).
+        put((1,1),3).
         __apply_template__("@dumbo/enforce clues in assign", (clue, given), (assign, put)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        given((1,1),3). put((1,1),2).
+        given((1,1),3).
+        put((1,1),2).
         __apply_template__("@dumbo/enforce clues in assign", (clue, given), (assign, put)).
         __expect__(unsat).
     __end_test__.
@@ -87,17 +94,20 @@ __template__("@dumbo/Latin Square").
     __topic__("Latin squares").
     __input__("size", 1, "the order N").
     __input__("value", 1, "the N values").
-    __input__("clue", 2, "given ((Row,Col),Value); may be empty").
+    __input__("clue", 2, "optional given ((Row,Col),Value)").
     __output__("assign", 2, "guessed ((Row,Col),Value), rows and columns 1..N").
 
     __example__.
-        size(2). value(1..2). given((1,1),1).
+        size(2).
+        value(1..2).
+        given((1,1),1).
         __apply_template__("@dumbo/Latin Square", (clue, given), (assign, square)).
         __expect_model__(square((1,1),1), square((1,2),2), square((2,1),2), square((2,2),1)).
     __end_example__.
 
     __test__("one missing clue").
-        size(4). value(1..4).
+        size(4).
+        value(1..4).
         clue((1,1),1). clue((2,2),1). clue((3,3),1). clue((4,4),1).
         clue((1,2),2). clue((2,3),2). clue((3,4),2). clue((4,1),2).
         clue((1,3),3).                clue((3,1),3). clue((4,2),3).
@@ -124,23 +134,27 @@ __template__("@dumbo/Sudoku").
     __topic__("Latin squares").
     __input__("size", 1, "the order N, a perfect square").
     __input__("value", 1, "the N values").
-    __input__("clue", 2, "given ((Row,Col),Value); may be empty").
+    __input__("clue", 2, "optional given ((Row,Col),Value)").
     __output__("assign", 2, "guessed ((Row,Col),Value), rows and columns 1..N").
 
     __example__.
-        size(4). value(1..4).
+        size(4).
+        value(1..4).
         __apply_template__("@dumbo/Sudoku", (clue, given), (assign, solution)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        size(4). value(1..4). given((1,1),1). given((2,2),1).
+        size(4).
+        value(1..4).
+        given((1,1),1). given((2,2),1).
         __apply_template__("@dumbo/Sudoku", (clue, given), (assign, solution)).
         __expect__(unsat).
     __end_test__.
 
     __test__("a puzzle").
-        size(9). value(1..9).
+        size(9).
+        value(1..9).
         clue((1,1),5). clue((1,2),3). clue((1,5),7).
         clue((2,1),6). clue((2,4),1). clue((2,5),9). clue((2,6),5).
         clue((3,2),9). clue((3,3),8). clue((3,8),6).
@@ -177,17 +191,19 @@ __template__("@dumbo/Diagonal Latin Square").
     __topic__("Latin squares").
     __input__("size", 1, "the order N").
     __input__("value", 1, "the N values").
-    __input__("clue", 2, "given ((Row,Col),Value); may be empty").
+    __input__("clue", 2, "optional given ((Row,Col),Value)").
     __output__("assign", 2, "guessed ((Row,Col),Value), rows and columns 1..N").
 
     __example__.
-        size(4). value(1..4).
+        size(4).
+        value(1..4).
         __apply_template__("@dumbo/Diagonal Latin Square", (clue, given), (assign, square)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        size(3). value(1..3).
+        size(3).
+        value(1..3).
         __apply_template__("@dumbo/Diagonal Latin Square", (clue, given), (assign, square)).
         __expect__(unsat).
     __end_test__.
@@ -213,19 +229,23 @@ __template__("@dumbo/Graeco-Latin squares").
     __input__("size", 1, "the order N").
     __input__("value", 1, "the N values of the first square").
     __input__("value'", 1, "the N values of the second square").
-    __input__("clue", 2, "given ((Row,Col),Value) of the first square; may be empty").
-    __input__("clue'", 2, "given ((Row,Col),Value) of the second square; may be empty").
+    __input__("clue", 2, "optional given ((Row,Col),Value) of the first square").
+    __input__("clue'", 2, "optional given ((Row,Col),Value) of the second square").
     __output__("assign", 2, "first square ((Row,Col),Value)").
     __output__("assign'", 2, "second square, orthogonal to the first").
 
     __example__.
-        size(3). value(1..3). symbol(a;b;c).
+        size(3).
+        value(1..3).
+        symbol(a;b;c).
         __apply_template__("@dumbo/Graeco-Latin squares", (value', symbol), (assign, first), (assign', second)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        size(2). value(1..2). symbol(a;b).
+        size(2).
+        value(1..2).
+        symbol(a;b).
         __apply_template__("@dumbo/Graeco-Latin squares", (value', symbol), (assign, first), (assign', second)).
         __expect__(unsat).
     __end_test__.
@@ -244,19 +264,23 @@ __template__("@dumbo/Diagonal Graeco-Latin squares").
     __input__("size", 1, "the order N").
     __input__("value", 1, "the N values of the first square").
     __input__("value'", 1, "the N values of the second square").
-    __input__("clue", 2, "given ((Row,Col),Value) of the first square; may be empty").
-    __input__("clue'", 2, "given ((Row,Col),Value) of the second square; may be empty").
+    __input__("clue", 2, "optional given ((Row,Col),Value) of the first square").
+    __input__("clue'", 2, "optional given ((Row,Col),Value) of the second square").
     __output__("assign", 2, "first diagonal square ((Row,Col),Value)").
     __output__("assign'", 2, "second diagonal square, orthogonal to the first").
 
     __example__.
-        size(4). value(1..4). symbol(a;b;c;d).
+        size(4).
+        value(1..4).
+        symbol(a;b;c;d).
         __apply_template__("@dumbo/Diagonal Graeco-Latin squares", (value', symbol), (assign, first), (assign', second)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        size(3). value(1..3). symbol(a;b;c).
+        size(3).
+        value(1..3).
+        symbol(a;b;c).
         __apply_template__("@dumbo/Diagonal Graeco-Latin squares", (value', symbol), (assign, first), (assign', second)).
         __expect__(unsat).
     __end_test__.
@@ -283,7 +307,8 @@ __template__("@dumbo/transpose grid").
 
     __test__("symmetric Latin squares").
         % the 3! assignments of values to the first row, each fixing a symmetric square
-        size(3). value(1..3).
+        size(3).
+        value(1..3).
         __apply_template__("@dumbo/Latin Square").
         __apply_template__("@dumbo/transpose grid").
         :- assign(C,V), not transposed(C,V).
@@ -398,6 +423,14 @@ __template__("@dumbo/connected grid cells").
         __expect__(unsat).
     __end_test__.
 
+    __test__("no cells or one cell").
+        {water(1,1); water(2,2)}.
+        __apply_template__("@dumbo/connected grid cells", (cell, water)).
+        __project__(water).
+        __expect_models__(3).
+        __expect_answer_set__.
+    __end_test__.
+
     __test__("two shaded cells of a 2x2 grid").
         {shaded(R,C) : R = 1..2, C = 1..2} = 2.
         __apply_template__("@dumbo/connected grid cells", (cell, shaded)).
@@ -422,14 +455,16 @@ __template__("@dumbo/grid moves by offsets").
     __output__("move", 4, "(R1,C1,R2,C2) if (R2,C2) = (R1+DR,C1+DC) for some offset").
 
     __example__.
-        square(1..3,1..3). knight_jump((1;-1),(2;-2)). knight_jump((2;-2),(1;-1)).
+        square(1..3,1..3).
+        knight_jump((1;-1),(2;-2)). knight_jump((2;-2),(1;-1)).
         :- knight_move(1,1,R,C), (R,C) != (2,3), (R,C) != (3,2).
         __apply_template__("@dumbo/grid moves by offsets", (grid, square), (offset, knight_jump), (move, knight_move)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        square(1..2,1..2). knight_jump(1,1).
+        square(1..2,1..2).
+        knight_jump(1,1).
         __apply_template__("@dumbo/grid moves by offsets", (grid, square), (offset, knight_jump), (move, knight_move)).
         __expect_model__(knight_move(1,1,2,2)).
     __end_test__.
@@ -549,7 +584,8 @@ __template__("@dumbo/neighbor count in grid").
     __output__("count", 3, "(Row,Col,Number of neighbours in on/2)").
 
     __example__.
-        grid(1,1). grid(1,2). grid(2,1). grid(2,2). mine(1,1). mine(2,2).
+        grid(1,1). grid(1,2). grid(2,1). grid(2,2).
+        mine(1,1). mine(2,2).
         __apply_template__("@dumbo/neighbor count in grid", (on, mine), (count, mines_around)).
         __expect_model__(mines_around(1,1,1), mines_around(1,2,2), mines_around(2,1,2), mines_around(2,2,1)).
     __end_example__.
@@ -572,17 +608,19 @@ __template__("@dumbo/line of sight in grid").
     ).
     __topic__("grids").
     __input__("grid", 2, "(Row,Col) of the cells of the grid").
-    __input__("blocker", 2, "(Row,Col) of the cells that block the view").
+    __input__("blocker", 2, "optional (Row,Col) of the cells that block the view").
     __output__("visible", 4, "(R1,C1,R2,C2) if (R2,C2) is seen from (R1,C1)").
 
     __example__.
-        cell(1,1..4). wall(1,3).
+        cell(1,1..4).
+        wall(1,3).
         __apply_template__("@dumbo/line of sight in grid", (grid, cell), (blocker, wall), (visible, lit_by)).
         __expect_model__(lit_by(1,1,1,2), lit_by(1,2,1,1)).
     __end_example__.
 
     __test__("column").
-        cell(1..3,1). wall(3,1).
+        cell(1..3,1).
+        wall(3,1).
         __apply_template__("@dumbo/line of sight in grid", (grid, cell), (blocker, wall), (visible, lit_by)).
         __expect_model__(lit_by(1,1,2,1), lit_by(2,1,1,1)).
     __end_test__.
@@ -726,7 +764,7 @@ __end__.
 __template__("@dumbo/polyomino placement").
     __doc__(
         "Place every shape on the grid `grid/2`, each exactly once and without overlaps: `shape(Shape,DR,DC)` gives the cells of a shape as offsets, and the shape can be rotated (and reflected, if `with_reflections/0` is true).",
-        "`place(Shape,Orientation,Row,Col)` gives the guessed placement and `covered(Row,Col,Shape)` the covered cells. Rotations that give the same cells are tried once.",
+        "`place(Shape,Orientation,Row,Col)` gives the guessed placement: Orientation 0..3 are the rotations by 90 degrees, 4..7 the rotations of the mirrored shape, and (Row,Col) is where the smallest cell (by row, then column) of the oriented shape goes; `covered(Row,Col,Shape)` gives the covered cells. Orientations that give the same cells are tried once.",
         "Typical uses: pentomino and tetromino tiling puzzles. To tile the grid, add `:- grid(R,C), not covered(R,C,_).`; for several copies of a shape, give each copy its own Shape id."
     ).
     __topic__("grids").
@@ -737,7 +775,9 @@ __template__("@dumbo/polyomino placement").
     __output__("covered", 3, "(Row,Col,Shape)").
 
     __example__.
-        board(1..2,1..3). piece(sq,0,0). piece(sq,0,1). piece(sq,1,0). piece(sq,1,1). piece(i,0,0). piece(i,1,0).
+        board(1..2,1..3).
+        piece(sq,0,0). piece(sq,0,1). piece(sq,1,0). piece(sq,1,1).
+        piece(i,0,0). piece(i,1,0).
         :- board(R,C), not on(R,C,_).
         :- on(1,1,sq).
         __apply_template__("@dumbo/polyomino placement", (grid, board), (shape, piece), (place, put), (covered, on)).
@@ -746,15 +786,27 @@ __template__("@dumbo/polyomino placement").
     __end_example__.
 
     __test__.
-        board(1..2,1..2). piece(i,0,0). piece(i,0,1). piece(i,0,2).
+        board(1..2,1..2).
+        piece(i,0,0). piece(i,0,1). piece(i,0,2).
         __apply_template__("@dumbo/polyomino placement", (grid, board), (shape, piece), (place, put), (covered, on)).
         __expect__(unsat).
     __end_test__.
 
     __test__.
-        board(1,1..3). piece(i,0,0). piece(i,1,0). piece(i,2,0).
+        board(1,1..3).
+        piece(i,0,0). piece(i,1,0). piece(i,2,0).
         __apply_template__("@dumbo/polyomino placement", (grid, board), (shape, piece), (place, put), (covered, on)).
         __expect_model__(put(i,3,1,1), on(1,1,i), on(1,2,i), on(1,3,i)).
+    __end_test__.
+
+    __test__("reflections").
+        board(1..2,1..3).
+        piece(s,0,1). piece(s,0,2). piece(s,1,0). piece(s,1,1).
+        with_reflections.
+        __apply_template__("@dumbo/polyomino placement", (grid, board), (shape, piece), (place, put), (covered, on)).
+        __project__(on).
+        __expect_models__(2).
+        __expect_possible__(on(1,1,s), on(1,3,s)).
     __end_test__.
 
     __shape(S) :- shape(S,_,_).
@@ -815,18 +867,20 @@ __template__("@dumbo/sliding moves in grid").
     ).
     __topic__("grids").
     __input__("grid", 2, "(Row,Col) of the cells of the grid").
-    __input__("blocker", 2, "(Row,Col) of the cells that stop a slide").
+    __input__("blocker", 2, "optional (Row,Col) of the cells that stop a slide").
     __output__("slide", 6, "(R1,C1,DR,DC,R2,C2)").
 
     __example__.
-        cell(1,1..4). wall(1,4).
+        cell(1,1..4).
+        wall(1,4).
         __apply_template__("@dumbo/sliding moves in grid", (grid, cell), (blocker, wall), (slide, slides_to)).
         __expect_model__(slides_to(1,1,0,1,1,3), slides_to(1,2,0,1,1,3), slides_to(1,2,0,-1,1,1),
             slides_to(1,3,0,-1,1,1)).
     __end_example__.
 
     __test__("column").
-        cell(1..3,1). wall(1,1).
+        cell(1..3,1).
+        wall(1,1).
         __apply_template__("@dumbo/sliding moves in grid", (grid, cell), (blocker, wall), (slide, slides_to)).
         __expect_model__(slides_to(2,1,1,0,3,1), slides_to(3,1,-1,0,2,1)).
     __end_test__.

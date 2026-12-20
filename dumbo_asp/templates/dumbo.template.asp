@@ -1,5 +1,5 @@
 __template__("@dumbo/init").
-    __doc__("Define symbols to avoid some clingo warnings.").
+    __doc__("Define `__debug_off__` (false unless `@dumbo/debug off` is applied), to avoid clingo warnings about it being undefined in the bodies of rules with `__debug__/*` heads.").
     __topic__("debugging").
 
     __example__.
@@ -11,7 +11,7 @@ __template__("@dumbo/init").
 __end__.
 
 __template__("@dumbo/debug off").
-    __doc__("Bodies of rules with atomic `__debug__/*` heads are injected with `not __debug_off__` so to essentially not evaluate them (in production) when this template is applied.").
+    __doc__("Disable debug messages (e.g. in production): bodies of rules with atomic `__debug__/*` heads are extended with `not __debug_off__`, so that they derive nothing when this template is applied.").
     __topic__("debugging").
 
     __example__.
@@ -26,7 +26,8 @@ __template__("@dumbo/debug off").
     __end_test__.
 
     __test__("messages of guaranteed templates are not derived").
-        foo(1). bar(2).
+        foo(1).
+        bar(2).
         __apply_template__("@dumbo/exact copy (arity 1)", (input, foo), (output, bar)).
         __apply_template__("@dumbo/debug off").
         __expect_false__(__debug__("@dumbo/exact copy (arity 1): unexpected ", bar(2), " without ", foo(2))).
@@ -46,14 +47,16 @@ __template__("@dumbo/debug relation is a function").
     __end_example__.
 
     __test__.
-        person(a). born_in(a,rome).
+        person(a).
+        born_in(a,rome).
         __apply_template__("@dumbo/fail if debug messages").
         __apply_template__("@dumbo/debug relation is a function", (domain, person), (relation, born_in)).
         __expect__(sat).
     __end_test__.
 
     __test__.
-        person(a). born_in(a,rome). born_in(a,paris).
+        person(a).
+        born_in(a,rome). born_in(a,paris).
         __apply_template__("@dumbo/fail if debug messages").
         __apply_template__("@dumbo/debug relation is a function", (domain, person), (relation, born_in)).
         __expect__(unsat).
@@ -84,14 +87,16 @@ __template__("@dumbo/debug values in domain").
     __end_example__.
 
     __test__.
-        color(red). assigned_color(red).
+        color(red).
+        assigned_color(red).
         __apply_template__("@dumbo/fail if debug messages").
         __apply_template__("@dumbo/debug values in domain", (predicate, assigned_color), (domain, color)).
         __expect__(sat).
     __end_test__.
 
     __test__.
-        color(red). assigned_color(blu).
+        color(red).
+        assigned_color(blu).
         __apply_template__("@dumbo/fail if debug messages").
         __apply_template__("@dumbo/debug values in domain", (predicate, assigned_color), (domain, color)).
         __expect__(unsat).
@@ -112,21 +117,24 @@ __template__("@dumbo/debug relation within domains").
     __end_example__.
 
     __test__.
-        city(a). city(b). road(a,b).
+        city(a). city(b).
+        road(a,b).
         __apply_template__("@dumbo/fail if debug messages").
         __apply_template__("@dumbo/debug relation within domains", (relation, road), (domain, city), (codomain, city)).
         __expect__(sat).
     __end_test__.
 
     __test__.
-        city(a). city(b). road(a,c).
+        city(a). city(b).
+        road(a,c).
         __apply_template__("@dumbo/fail if debug messages").
         __apply_template__("@dumbo/debug relation within domains", (relation, road), (domain, city), (codomain, city)).
         __expect__(unsat).
     __end_test__.
 
     __test__.
-        city(a). city(b). road(c,a).
+        city(a). city(b).
+        road(c,a).
         __apply_template__("@dumbo/fail if debug messages").
         __apply_template__("@dumbo/debug relation within domains", (relation, road), (domain, city), (codomain, city)).
         __expect__(unsat).
@@ -144,7 +152,8 @@ __template__("@dumbo/cartesian product").
     __output__("product", 2, "(Left,Right) for every pair").
 
     __example__.
-        nurse(ann). nurse(bob). day(mon).
+        nurse(ann). nurse(bob).
+        day(mon).
         __apply_template__("@dumbo/cartesian product", (left, nurse), (right, day), (product, slot)).
         __expect_model__(slot(ann,mon), slot(bob,mon)).
     __end_example__.
@@ -186,9 +195,9 @@ __template__("@dumbo/default value").
         "Handy for optional parameters of templates, e.g. a priority level that defaults to 0."
     ).
     __topic__("utilities").
-    __input__("input", 1, "the given values, possibly none").
-    __input__("default", 1, "the values to use if input/1 is empty").
-    __output__("output", 1, "input/1 if not empty, default/1 otherwise").
+    __input__("input", 1, "optional given values").
+    __input__("default", 1, "the values to use if `input/1` is empty").
+    __output__("output", 1, "`input/1` if not empty, `default/1` otherwise").
 
     __example__.
         standard_size(9).
@@ -197,7 +206,8 @@ __template__("@dumbo/default value").
     __end_example__.
 
     __test__.
-        standard_size(9). given_size(4).
+        standard_size(9).
+        given_size(4).
         __apply_template__("@dumbo/default value", (input, given_size), (default, standard_size), (output, size)).
         __expect_model__(size(4)).
     __end_test__.
@@ -209,7 +219,7 @@ __end__.
 
 __template__("@dumbo/order-encoded integer guess").
     __doc__(
-        "Guess an integer `value(X,V)` in Min..Max for every variable with `range(X,Min,Max)`, using the order encoding: `geq(X,V)` holds iff the value of X is at least V.",
+        "Guess an integer `value(X,V)` in Min..Max for every variable with `range(X,Min,Max)` (none if Min > Max), using the order encoding: `geq(X,V)` holds iff the value of X is at least V.",
         "Comparisons become single atoms (`geq(X,V)`, `not geq(X,V+1)`), which usually grounds and propagates better than comparing values: e.g. `:- geq(X,5), not geq(Y,3).`.",
         "Typical uses: start times, positions in an order, unit numbers."
     ).
@@ -239,6 +249,13 @@ __template__("@dumbo/order-encoded integer guess").
         __expect_model__(start(a,4), starts_from(a,4)).
     __end_test__.
 
+    __test__("empty range").
+        start_range(a,3,1).
+        __apply_template__("@dumbo/order-encoded integer guess", (range, start_range), (geq, starts_from), (value, start)).
+        __project__(start, starts_from).
+        __expect_model__.
+    __end_test__.
+
     geq(X,Min) :- range(X,Min,Max), Min <= Max.
     {geq(X,V)} :- range(X,Min,Max), V = Min+1..Max.
     :- geq(X,V), range(X,Min,_), V > Min, not geq(X,V-1).
@@ -253,6 +270,9 @@ __template__("@dumbo/fail if debug messages").
     :- __debug__(X1).
     :- __debug__(X1,X2).
     :- __debug__(X1,X2,X3).
+    ...
+    __debug__ :- #false.
+    __debug__(0) :- #false.
     ...
 __end__.
 
@@ -275,13 +295,17 @@ __end__.
 __template__("@dumbo/collect arguments (arity {arity})").
     output(X{index}) :- input({terms}).
     ...
- __end__.
+__end__.
 
 __template__("@dumbo/collect argument {index} of {arity}").
     output(X{index}) :- input({terms}).
 __end__.
 
-(Metadata of these templates -- topic, interface, example, test -- is given in dumbo_asp/primitives/templates.py.)
+__template__("@dumbo/key on first argument (arity {arity})").
+    :- predicate(K,X1,...), predicate(K,Y1,...), (X1,...,) != (Y1,...,).
+__end__.
+
+(These templates and their metadata -- topic, interface, example, test -- are generated in dumbo_asp/primitives/core_template_families.py.)
 
 *** TEMPLATES PRODUCED PROGRAMMATICALLY : END ***
 *%

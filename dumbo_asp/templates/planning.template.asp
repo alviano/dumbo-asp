@@ -1,25 +1,40 @@
 __template__("@dumbo/inertia").
     __doc__(
         "Frame axiom for planning: a fluent holding at time T keeps holding at T+1 unless it is terminated at T+1.",
-        "Fluents initially true are in `init/1`, effects of actions in `initiated/2` and `terminated/2` (both at the time step they take effect), time steps in `time/1`."
+        "Fluents initially true are in `init/1`, effects of actions in `initiated/2` and `terminated/2` (both at the time step they take effect), time steps in `time/1`. A fluent both initiated and terminated at T holds at T."
     ).
     __topic__("planning").
     __input__("time", 1, "the time steps, consecutive integers starting from 0").
-    __input__("init", 1, "fluents true at time 0").
-    __input__("initiated", 2, "(Fluent,T): Fluent becomes true at T").
-    __input__("terminated", 2, "(Fluent,T): Fluent becomes false at T").
+    __input__("init", 1, "optional fluents true at time 0").
+    __input__("initiated", 2, "optional (Fluent,T): Fluent becomes true at T").
+    __input__("terminated", 2, "optional (Fluent,T): Fluent becomes false at T").
     __output__("holds", 2, "(Fluent,T): Fluent is true at T").
 
     __example__.
-        step(0..3). initially(lamp). turned_off(lamp,2). turned_on(lamp,3).
+        step(0..3).
+        initially(lamp).
+        turned_off(lamp,2).
+        turned_on(lamp,3).
         __apply_template__("@dumbo/inertia", (time, step), (init, initially), (initiated, turned_on), (terminated, turned_off), (holds, lit)).
         __expect_model__(lit(lamp,0), lit(lamp,1), lit(lamp,3)).
     __end_example__.
 
     __test__("initiated later, and never terminated").
-        step(0..2). turned_on(lamp,1). initially(door).
+        step(0..2).
+        turned_on(lamp,1).
+        initially(door).
         __apply_template__("@dumbo/inertia", (time, step), (init, initially), (initiated, turned_on), (terminated, turned_off), (holds, lit)).
         __expect_model__(lit(door,0), lit(door,1), lit(door,2), lit(lamp,1), lit(lamp,2)).
+    __end_test__.
+
+    __test__("initiated and terminated at the same step").
+        step(0..2).
+        initially(lamp).
+        turned_on(lamp,1).
+        turned_off(lamp,1).
+        turned_off(lamp,2).
+        __apply_template__("@dumbo/inertia", (time, step), (init, initially), (initiated, turned_on), (terminated, turned_off), (holds, lit)).
+        __expect_model__(lit(lamp,0), lit(lamp,1)).
     __end_test__.
 
     holds(F,0) :- init(F), time(0).
@@ -38,15 +53,19 @@ __template__("@dumbo/one action per step").
     __output__("occurs", 2, "(Action,T)").
 
     __example__.
-        step(0..1). move(left). do(left,1).
+        step(0..1).
+        move(left).
+        do(left,1).
         __apply_template__("@dumbo/one action per step", (time, step), (action, move), (occurs, do)).
         __expect_model__(do(left,1)).
     __end_example__.
 
-    __test__.
-        step(0..2). move(left). move(right).
+    __test__("one action at each step after 0").
+        step(0..2).
+        move(left). move(right).
         __apply_template__("@dumbo/one action per step", (time, step), (action, move), (occurs, do)).
-        __expect__(sat).
+        __expect_models__(4).
+        __expect_false__(do(left,0), do(right,0)).
     __end_test__.
 
     {occurs(A,T) : action(A)} = 1 :- time(T), T > 0.
@@ -62,13 +81,17 @@ __template__("@dumbo/action preconditions").
     __input__("holds", 2, "(Fluent,T)").
 
     __example__.
-        do(open,1). requires(open,unlocked). true_at(unlocked,0).
+        do(open,1).
+        requires(open,unlocked).
+        true_at(unlocked,0).
         __apply_template__("@dumbo/action preconditions", (occurs, do), (precondition, requires), (holds, true_at)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        do(open,1). requires(open,unlocked). true_at(unlocked,1).
+        do(open,1).
+        requires(open,unlocked).
+        true_at(unlocked,1).
         __apply_template__("@dumbo/action preconditions", (occurs, do), (precondition, requires), (holds, true_at)).
         __expect__(unsat).
     __end_test__.
@@ -84,13 +107,17 @@ __template__("@dumbo/goal at horizon").
     __input__("holds", 2, "(Fluent,T)").
 
     __example__.
-        step(0..2). wanted(door_open). true_at(door_open,2).
+        step(0..2).
+        wanted(door_open).
+        true_at(door_open,2).
         __apply_template__("@dumbo/goal at horizon", (time, step), (goal, wanted), (holds, true_at)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        step(0..2). wanted(door_open). true_at(door_open,1).
+        step(0..2).
+        wanted(door_open).
+        true_at(door_open,1).
         __apply_template__("@dumbo/goal at horizon", (time, step), (goal, wanted), (holds, true_at)).
         __expect__(unsat).
     __end_test__.
@@ -107,13 +134,17 @@ __template__("@dumbo/fluent always holds").
     __input__("holds", 2, "(Fluent,T)").
 
     __example__.
-        step(0..1). invariant(safe). true_at(safe,0). true_at(safe,1).
+        step(0..1).
+        invariant(safe).
+        true_at(safe,0). true_at(safe,1).
         __apply_template__("@dumbo/fluent always holds", (time, step), (always, invariant), (holds, true_at)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        step(0..1). invariant(safe). true_at(safe,0).
+        step(0..1).
+        invariant(safe).
+        true_at(safe,0).
         __apply_template__("@dumbo/fluent always holds", (time, step), (always, invariant), (holds, true_at)).
         __expect__(unsat).
     __end_test__.
@@ -129,13 +160,17 @@ __template__("@dumbo/fluent eventually holds").
     __input__("holds", 2, "(Fluent,T)").
 
     __example__.
-        step(0..2). visit(at_shop). true_at(at_shop,1).
+        step(0..2).
+        visit(at_shop).
+        true_at(at_shop,1).
         __apply_template__("@dumbo/fluent eventually holds", (time, step), (eventually, visit), (holds, true_at)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        step(0..2). visit(at_shop). true_at(at_shop,5).
+        step(0..2).
+        visit(at_shop).
+        true_at(at_shop,5).
         __apply_template__("@dumbo/fluent eventually holds", (time, step), (eventually, visit), (holds, true_at)).
         __expect__(unsat).
     __end_test__.
@@ -152,13 +187,17 @@ __template__("@dumbo/fluent never holds").
     __input__("holds", 2, "(Fluent,T)").
 
     __example__.
-        step(0..1). forbidden(collision). true_at(collision,3).
+        step(0..1).
+        forbidden(collision).
+        true_at(collision,3).
         __apply_template__("@dumbo/fluent never holds", (time, step), (never, forbidden), (holds, true_at)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        step(0..1). forbidden(collision). true_at(collision,1).
+        step(0..1).
+        forbidden(collision).
+        true_at(collision,1).
         __apply_template__("@dumbo/fluent never holds", (time, step), (never, forbidden), (holds, true_at)).
         __expect__(unsat).
     __end_test__.
@@ -177,13 +216,16 @@ __template__("@dumbo/actions without gaps").
     __output__("occurs", 2, "(Action,T)").
 
     __example__.
-        step(0..2). move(left). do(left,1).
+        step(0..2).
+        move(left).
+        do(left,1).
         :- do(left,2).
         __apply_template__("@dumbo/actions without gaps", (time, step), (action, move), (occurs, do)).
     __end_example__.
 
     __test__.
-        step(0..2). move(left).
+        step(0..2).
+        move(left).
         :- not do(left,2).
         :- do(left,1).
         __apply_template__("@dumbo/actions without gaps", (time, step), (action, move), (occurs, do)).
@@ -191,14 +233,17 @@ __template__("@dumbo/actions without gaps").
     __end_test__.
 
     __test__.
-        step(0..2). move(left). do(left,1).
+        step(0..2).
+        move(left).
+        do(left,1).
         :- do(left,2).
         __apply_template__("@dumbo/actions without gaps", (time, step), (action, move), (occurs, do)).
         __expect_model__(do(left,1)).
     __end_test__.
 
     __test__.
-        step(0..2). move(left).
+        step(0..2).
+        move(left).
         :- do(_,_).
         __apply_template__("@dumbo/actions without gaps", (time, step), (action, move), (occurs, do)).
         __expect__(sat).
@@ -217,12 +262,13 @@ __template__("@dumbo/action effects").
     __topic__("planning").
     __input__("occurs", 2, "(Action,T)").
     __input__("adds", 2, "(Action,Fluent)").
-    __input__("deletes", 2, "(Action,Fluent)").
+    __input__("deletes", 2, "optional (Action,Fluent)").
     __output__("initiated", 2, "(Fluent,T): Fluent becomes true at T").
     __output__("terminated", 2, "(Fluent,T): Fluent becomes false at T").
 
     __example__.
-        step(0..2). initially(dark).
+        step(0..2).
+        initially(dark).
         switches_on(press,light). switches_off(press,dark).
         do(press,2).
         __apply_template__("@dumbo/action effects", (occurs, do), (adds, switches_on), (deletes, switches_off)).
@@ -232,7 +278,9 @@ __template__("@dumbo/action effects").
     __end_example__.
 
     __test__("added wins").
-        occurs(a,1). adds(a,f). deletes(a,f).
+        occurs(a,1).
+        adds(a,f).
+        deletes(a,f).
         __apply_template__("@dumbo/action effects").
         __expect_model__(initiated(f,1)).
     __end_test__.
@@ -256,8 +304,10 @@ __template__("@dumbo/parallel actions").
     __output__("occurs", 2, "(Action,T)").
 
     __example__.
-        step(0..1). robot_action(load). robot_action(drive). robot_action(beep).
-        requires(load,parked). removes(drive,parked).
+        step(0..1).
+        robot_action(load). robot_action(drive). robot_action(beep).
+        requires(load,parked).
+        removes(drive,parked).
         exclusive(beep,drive).
         __apply_template__("@dumbo/parallel actions", (time, step), (action, robot_action), (mutex, exclusive), (deletes, removes), (precondition, requires), (occurs, do)).
         __expect_models__(5).
@@ -265,7 +315,10 @@ __template__("@dumbo/parallel actions").
     __end_example__.
 
     __test__("deleting a precondition").
-        time(0..1). action(a). action(b). deletes(a,f). precondition(b,f).
+        time(0..1).
+        action(a). action(b).
+        deletes(a,f).
+        precondition(b,f).
         __apply_template__("@dumbo/parallel actions").
         __expect_models__(3).
     __end_test__.
@@ -290,7 +343,9 @@ __template__("@dumbo/minimize plan length").
     __output__("plan_length", 1, "the last time step with an action").
 
     __example__.
-        step(0..3). move(go). move(wait). goal(T) :- do(go,T).
+        step(0..3).
+        move(go). move(wait).
+        goal(T) :- do(go,T).
         __apply_template__("@dumbo/actions without gaps", (time, step), (action, move), (occurs, do)).
         :- not goal(_).
         __apply_template__("@dumbo/minimize plan length", (occurs, do), (plan_length, length)).
@@ -299,7 +354,8 @@ __template__("@dumbo/minimize plan length").
     __end_example__.
 
     __test__("idle actions are not counted").
-        occurs(a,1). occurs(noop,3). idle(noop).
+        occurs(a,1). occurs(noop,3).
+        idle(noop).
         __apply_template__("@dumbo/minimize plan length").
         __project__(plan_length).
         __expect_model__(plan_length(1)).
@@ -330,16 +386,26 @@ __template__("@dumbo/earliest goal time").
     __output__("goal_time", 1, "the earliest time at which every goal holds").
 
     __example__.
-        t(0..3). wanted(p). wanted(q). at(p,1). at(p,2). at(q,2). at(p,3). at(q,3).
+        t(0..3).
+        wanted(p). wanted(q).
+        at(p,1). at(p,2). at(q,2). at(p,3). at(q,3).
         __apply_template__("@dumbo/earliest goal time", (time, t), (goal, wanted), (holds, at), (goal_time, reached)).
         __expect_true__(reached(2)).
         __expect_false__(reached(3)).
     __end_example__.
 
     __test__("the goals never hold together").
-        t(0..2). wanted(p). wanted(q). at(p,1). at(q,2).
+        t(0..2).
+        wanted(p). wanted(q).
+        at(p,1). at(q,2).
         __apply_template__("@dumbo/earliest goal time", (time, t), (goal, wanted), (holds, at), (goal_time, reached)).
         __expect__(unsat).
+    __end_test__.
+
+    __test__("no goal: the first time step").
+        t(0..2).
+        __apply_template__("@dumbo/earliest goal time", (time, t), (goal, wanted), (holds, at), (goal_time, reached)).
+        __expect_model__(reached(0)).
     __end_test__.
 
     __reached(T) :- time(T), holds(F,T) : goal(F).
@@ -354,38 +420,64 @@ __template__("@dumbo/STRIPS state transition").
     ).
     __topic__("planning").
     __input__("time", 1, "the time steps, consecutive integers starting from 0").
-    __input__("init", 1, "the fluents true at time 0").
+    __input__("init", 1, "optional fluents true at time 0").
     __input__("occurs", 2, "(Action,T)").
-    __input__("precondition", 2, "(Action,Fluent)").
+    __input__("precondition", 2, "optional (Action,Fluent)").
     __input__("adds", 2, "(Action,Fluent)").
-    __input__("deletes", 2, "(Action,Fluent)").
+    __input__("deletes", 2, "optional (Action,Fluent)").
     __output__("holds", 2, "(Fluent,T)").
 
     __example__.
-        t(0..1). start(p). does(a,1). pre(a,p). add(a,q). del(a,p).
+        t(0..1).
+        start(p).
+        does(a,1).
+        pre(a,p).
+        add(a,q).
+        del(a,p).
         __apply_template__("@dumbo/STRIPS state transition", (time, t), (init, start), (occurs, does), (precondition, pre), (adds, add), (deletes, del), (holds, true_at)).
         __project__(true_at).
         __expect_model__(true_at(p,0), true_at(q,1)).
     __end_example__.
 
     __test__("inertia keeps what no action touches").
-        t(0..2). start(r). does(b,1). does(b,2). add(b,s).
+        t(0..2).
+        start(r).
+        does(b,1). does(b,2).
+        add(b,s).
         __apply_template__("@dumbo/STRIPS state transition", (time, t), (init, start), (occurs, does), (precondition, pre), (adds, add), (deletes, del), (holds, true_at)).
         __project__(true_at).
         __expect_model__(true_at(r,0), true_at(r,1), true_at(s,1), true_at(r,2), true_at(s,2)).
     __end_test__.
 
     __test__("a precondition that does not hold").
-        t(0..1). does(a,1). pre(a,p). add(a,q).
+        t(0..1).
+        does(a,1).
+        pre(a,p).
+        add(a,q).
         __apply_template__("@dumbo/STRIPS state transition", (time, t), (init, start), (occurs, does), (precondition, pre), (adds, add), (deletes, del), (holds, true_at)).
         __expect__(unsat).
     __end_test__.
 
     __test__("an add wins over a delete").
-        t(0..1). start(p). does(a,1). add(a,p). del(a,p).
+        t(0..1).
+        start(p).
+        does(a,1).
+        add(a,p).
+        del(a,p).
         __apply_template__("@dumbo/STRIPS state transition", (time, t), (init, start), (occurs, does), (precondition, pre), (adds, add), (deletes, del), (holds, true_at)).
         __project__(true_at).
         __expect_model__(true_at(p,0), true_at(p,1)).
+    __end_test__.
+
+    __test__("no action: the initial state persists").
+        t(0..2).
+        start(p).
+        pre(a,p).
+        add(a,q).
+        del(a,p).
+        __apply_template__("@dumbo/STRIPS state transition", (time, t), (init, start), (occurs, does), (precondition, pre), (adds, add), (deletes, del), (holds, true_at)).
+        __project__(true_at).
+        __expect_model__(true_at(p,0), true_at(p,1), true_at(p,2)).
     __end_test__.
 
     __apply_template__("@dumbo/action effects", (occurs, occurs), (adds, adds), (deletes, deletes), (initiated, __initiated), (terminated, __terminated)).

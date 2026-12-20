@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.13.0 (2026-12-20)
+
+### Changed
+- `@dumbo/single start of chosen links` (0.12.0) is renamed `@dumbo/unique start node`, and `@dumbo/hamiltonian path`
+  applies it.
+- `@dumbo/antisymmetric closure` is renamed `@dumbo/antisymmetric part`: it removes pairs rather than adding them.
+- `@dumbo/tasks end by the horizon` lets a task use the last time step: S + D - 1 <= H (it was S + D <= H).
+- Template docs revised: typos, optional inputs marked as such, backticks around predicates, outputs explained
+  (e.g. `place/4` of `@dumbo/polyomino placement`); examples and tests list facts one predicate per line; more tests.
+
+### Fixed
+- `@dumbo/eulerian path`: a node whose only link is a self-loop must be connected to the others.
+- `@dumbo/subgraph isomorphism` with `induced`: a pattern node without a self-loop cannot map to a node with one.
+- `@dumbo/spanning tree of undirected graph` accepts the empty graph.
+- `@dumbo/guess increasing mapping` is unsatisfiable when there is no target (sources were left unmapped).
+- `@dumbo/no overlapping tasks`: tasks of duration 0 overlap nothing.
+- `@dumbo/guess permutation per group`: an element in two groups makes the program unsatisfiable (it got odd
+  positions).
+- `@dumbo/ordered interchangeable groups` did not order groups whose numbers had gaps, or were not integers.
+
 ## 0.12.0 (2026-12-20)
 
 ### Added
