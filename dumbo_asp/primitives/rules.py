@@ -35,6 +35,43 @@ def _is_strongly_negated_atom(node: clingo.ast.AST) -> bool:
         node.operator_type == clingo.ast.UnaryOperator.Minus and node.argument.ast_type == clingo.ast.ASTType.Function
 
 
+def _theory_operand_name(node: clingo.ast.AST) -> tuple[str, int] | None:
+    """The name and arity of a theory term that can be a theory variable: a (theory) function or a constant."""
+    if node.ast_type == clingo.ast.ASTType.TheoryFunction:
+        return (node.name, len(node.arguments)) if re.fullmatch(r"_*[a-z][\w']*", node.name) else None
+    if node.ast_type == clingo.ast.ASTType.SymbolicTerm and node.symbol.type == clingo.SymbolType.Function and \
+            node.symbol.name:
+        return node.symbol.name, len(node.symbol.arguments)
+    if node.ast_type == clingo.ast.ASTType.Function and node.name:
+        return node.name, len(node.arguments)
+    return None
+
+
+def _map_theory_operands(node: clingo.ast.AST, function) -> clingo.ast.AST:
+    """The theory term with each operand (the outermost terms between operators, in sequences) mapped by
+    `function`; the arguments of an operand are not operands."""
+    if node.ast_type == clingo.ast.ASTType.TheoryUnparsedTerm:
+        return node.update(elements=[element.update(term=_map_theory_operands(element.term, function))
+                                     for element in node.elements])
+    if node.ast_type == clingo.ast.ASTType.TheorySequence:
+        return node.update(terms=[_map_theory_operands(term, function) for term in node.terms])
+    return function(node)
+
+
+def _map_theory_atom_operands(node: clingo.ast.AST, function) -> clingo.ast.AST:
+    """The statement with the operands of the terms of its theory atoms (elements and guards, not conditions)
+    mapped by `function`."""
+    class Transformer(clingo.ast.Transformer):
+        def visit_TheoryAtom(self, atom):
+            elements = [element.update(terms=[_map_theory_operands(term, function) for term in element.terms])
+                        for element in atom.elements]
+            guard = atom.guard.update(term=_map_theory_operands(atom.guard.term, function)) \
+                if atom.guard is not None else None
+            return atom.update(elements=elements, guard=guard)
+
+    return Transformer().visit(node)
+
+
 def _has_variables(node: clingo.ast.AST) -> bool:
     """Whether the AST node contains variables."""
     found = False
@@ -463,6 +500,66 @@ class SymbolicRule:
 
         Transformer().visit(self.__value)
         return tuple(Predicate.parse(*pred) for pred in res)
+
+    @cached_property
+    def theory_variables(self) -> tuple[Predicate, ...]:
+        """The families of theory variables of the statement, in order of appearance: the names and arities of the
+        operands of the terms in its theory atoms (as `start/1` in `&diff{ end(T) - start(T) } <= 0`; not numbers,
+        strings and variables, nor the arguments of an operand)."""
+        res: dict[tuple[str, int], None] = {}
+
+        def add(node):
+            name = _theory_operand_name(node)
+            if name is not None:
+                res[name] = None
+            return node
+
+        _map_theory_atom_operands(self.__value, add)
+        return tuple(Predicate.parse(*name) for name in res)
+
+    @cached_property
+    def has_theory_atoms(self) -> bool:
+        """Whether the statement has theory atoms (as `&diff{...} <= 0`)."""
+        found = []
+
+        class Transformer(clingo.ast.Transformer):
+            def visit_TheoryAtom(self, atom):
+                found.append(True)
+                return atom
+
+        Transformer().visit(self.__value)
+        return bool(found)
+
+    @cached_property
+    def constant_names(self) -> tuple[str, ...]:
+        """The names of the constants defined by the statement: by `#const`, or the parameters of `#program`."""
+        if self.disabled:
+            return ()
+        if self.__value.ast_type == clingo.ast.ASTType.Definition:
+            return (self.__value.name,)
+        if self.__value.ast_type == clingo.ast.ASTType.Program:
+            return tuple(parameter.name for parameter in self.__value.parameters)
+        return ()
+
+    def apply_theory_variable_renaming(self, mapping: dict[str, str]) -> "SymbolicRule":
+        """Rule with the theory variables renamed as in `mapping` (old name, or `name/arity`, to new name): only the
+        operands of the terms in theory atoms (see `theory_variables`) are renamed."""
+        if not mapping or not self.has_theory_atoms:
+            return self
+
+        def rename(node):
+            name = _theory_operand_name(node)
+            if name is None:
+                return node
+            new_name = mapping.get(f"{name[0]}/{name[1]}", mapping.get(name[0]))
+            if new_name is None:
+                return node
+            if node.ast_type == clingo.ast.ASTType.SymbolicTerm:
+                symbol = node.symbol
+                return node.update(symbol=clingo.Function(new_name, symbol.arguments, symbol.positive))
+            return node.update(name=new_name)
+
+        return SymbolicRule(_map_theory_atom_operands(self.__value, rename), None, self.disabled, key=self.__key)
 
     @cached_property
     def head_predicates(self) -> tuple[Predicate, ...]:

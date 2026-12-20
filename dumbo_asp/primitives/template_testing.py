@@ -3,6 +3,7 @@ import collections
 import dataclasses
 import multiprocessing
 import multiprocessing.connection
+import re
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -14,6 +15,14 @@ import clingo.ast
 from dumbo_asp.primitives.predicates import Predicate
 from dumbo_asp.primitives.programs import SymbolicProgram
 from dumbo_asp.primitives.rules import SymbolicRule
+from dumbo_asp.primitives.theories import (
+    VALUE_PREDICATE,
+    TheoryNotInstalled,
+    add_program,
+    configure,
+    load_theory,
+    value_atoms,
+)
 from dumbo_asp.utils import typechecked
 
 
@@ -45,8 +54,8 @@ class TestOutcome:
 
     A failure is described by `failure` (a message), and also as data, so that a tool can show a diff:
 
-    - `kind`: the expectation that failed (as `__expect_model__`), or `__timeout__`, `__input_file__`, `malformed`
-      (a test that cannot be run as written), `lint`, or `error` (an exception while running the test);
+    - `kind`: the expectation that failed (as `__expect_model__`), or `__timeout__`, `__input_file__`, `__theory__`,
+      `malformed` (a test that cannot be run as written), `lint`, or `error` (an exception while running the test);
     - `expected` and `found`: atoms for the expectations over atoms, and otherwise the expected and found values as
       text (`sat`/`unsat`, a number of models such as `3` or `2..#sup`, a cost such as `[1, 0]`);
     - `sample`: an answer set related to the failure (the one that differs, or else the first one), restricted to the
@@ -89,6 +98,7 @@ class TemplateTesting:
         metadata: Any
         documentation: str
         program: SymbolicProgram
+        theories: tuple[str, ...]
         TOPICS: ClassVar[tuple[str, ...]]
 
         @staticmethod
@@ -97,11 +107,15 @@ class TemplateTesting:
         @staticmethod
         def expand_program(program: SymbolicProgram) -> SymbolicProgram: ...
 
+        @staticmethod
+        def expand_program_with_theories(program: SymbolicProgram) \
+                -> tuple[SymbolicProgram, tuple[str, ...], tuple[str, ...]]: ...
+
         def predicates(self) -> tuple[Predicate, ...]: ...
 
     EXPECTATIONS = ("__expect__", "__expect_model__", "__expect_models__", "__expect_true__", "__expect_false__",
                     "__expect_possible__", "__expect_cost__", "__expect_answer_set__", "__expect_no_answer_set__",
-                    "__expect_horizon__")
+                    "__expect_horizon__", "__expect_value__")
     """The facts stating the expectations of a test block. A model is an answer set (an optimal one, if the program
     has weak constraints) restricted to the projected predicates: the names in `__project__(name, ...)` facts, or
     all predicates not starting with `__` if there is no `__project__`.
@@ -122,7 +136,9 @@ class TemplateTesting:
       `__expect_model__`), is exactly the arguments; `__expect_no_answer_set__(atom, ...)`: no answer set is. Several
       `__expect_answer_set__` with `__expect_models__(n)` state the whole set of answer sets. They are checked with
       one solve that forces the atoms (not by enumeration), so they also work on programs with many answer sets;
-    - `__expect_horizon__(n)`: an incremental program (see below) has its first answer set at horizon `n`.
+    - `__expect_horizon__(n)`: an incremental program (see below) has its first answer set at horizon `n`;
+    - `__expect_value__(variable, value)`: with a theory (see below), the theory variable has the value in every
+      answer set (a shortcut for `__expect_true__(__value__(variable, value))`).
 
     The settings of a test block are:
 
@@ -140,6 +156,11 @@ class TemplateTesting:
     external `query(n)` is true at horizon n only. The expectations are checked at the first horizon with an answer
     set (`query/1` is not part of the models), and `__expect__(unsat)` means no answer set up to `__max_steps__`.
     The rules of a test block are in the `base` part, unless they start another part.
+
+    A program with theory atoms is solved with the theory declared by `__theory__(name)` (in the program, or in the
+    templates it applies; see `theories.THEORIES`): the values of the theory variables in an answer set are the atoms
+    `__value__(Variable, Value)`, which are not part of the models unless projected or named. Options of the theory
+    follow its name, as in `__theory__(lpx, "--strict")` (see `theories.configure`).
 
     Enumeration stops at `MAX_TEST_ANSWER_SETS` answer sets: an expectation that cannot be decided by them fails,
     saying so.
@@ -209,6 +230,14 @@ class TemplateTesting:
                 check(all(argument.type == clingo.SymbolType.Number for argument in arguments), "integers")
             elif name == "__expect_horizon__":
                 check(len(arguments) == 1 and is_count(arguments[0]), "one non-negative integer")
+            elif name == "__expect_value__":
+                check(len(arguments) == 2, "a variable and a value")
+                try:
+                    written = str(rule.head_atom.arguments[1]).replace(" ", "")
+                except Exception:  # an expression, as 1/3
+                    written = None
+                check(written == str(arguments[1]),
+                      f"a value, not an expression evaluated to {arguments[1]} (write rationals as strings, as \"1/3\")")
             else:
                 check(all(argument.type == clingo.SymbolType.Function and argument.name for argument in arguments),
                       "atoms")
@@ -293,15 +322,41 @@ class TemplateTesting:
             except OSError as error:
                 fail(f"cannot read the input file {file}: {error.strerror or error}", "__input_file__", [file])
         # the rules of the test start in the base part, wherever the prefix ends
-        program = cls.expand_program(SymbolicProgram.parse(prefix + "\n#program base.\n" + str(parsed.rules)))
-        incremental = any(not rule.disabled and rule.ast_type == clingo.ast.ASTType.Program and
-                          str(rule).split()[1].split('(')[0] in ("step", "check") for rule in program)
+        program, theories, options = cls.expand_program_with_theories(
+            SymbolicProgram.parse(prefix + "\n#program base.\n" + str(parsed.rules)))
+        statements = list(program)
+        for _, content in inputs:  # input files are checked by clingo, when they cannot be parsed here
+            try:
+                statements.extend(SymbolicProgram.parse(content))
+            except Exception:
+                pass
+        statements = [rule for rule in statements if not rule.disabled]
+        if len(theories) > 1:
+            fail(f"a test can use one theory, but it needs {', '.join(theories)}", "__theory__", theories)
+        if not theories and any(rule.has_theory_atoms for rule in statements) and \
+                not any(rule.ast_type == clingo.ast.ASTType.TheoryDefinition for rule in statements):
+            fail("the program has theory atoms, but no theory: add __theory__(dl), __theory__(clingcon) or "
+                 "__theory__(lpx)", "__theory__")
+        incremental = any(rule.ast_type == clingo.ast.ASTType.Program and
+                          str(rule).split()[1].split('(')[0] in ("step", "check") for rule in statements)
+        max_steps = cls.MAX_TEST_STEPS if parsed.max_steps is None else parsed.max_steps
         if not incremental:
             for name, kind in (("__max_steps__", parsed.max_steps is not None),
                                ("__expect_horizon__", any(e == "__expect_horizon__" for e, _ in expectations))):
                 if kind:
                     fail(f"{name} is for incremental programs (with #program step(t). or #program check(t).)",
                          "malformed")
+        else:
+            for name, arguments in expectations:
+                if name == "__expect_horizon__" and arguments[0].number > max_steps:
+                    fail(f"__expect_horizon__({arguments[0].number}) is beyond __max_steps__ ({max_steps})",
+                         "malformed")
+            uses_query = any(predicate.name == "query" and predicate.arity == 1
+                             for rule in statements for predicate in rule.predicates)
+            declares_query = any(rule.ast_type == clingo.ast.ASTType.External and
+                                 str(rule).startswith("#external query(") for rule in statements)
+            if uses_query and not declares_query:
+                fail("query/1 is used, but not declared by #external query(t). in the check(t) part", "malformed")
         return TestJob(
             title=title,
             text=text,
@@ -312,7 +367,9 @@ class TemplateTesting:
             projection=parsed.projection,
             timeout=timeout,
             max_answer_sets=cls.MAX_TEST_ANSWER_SETS,
-            max_steps=(cls.MAX_TEST_STEPS if parsed.max_steps is None else parsed.max_steps) if incremental else None,
+            max_steps=max_steps if incremental else None,
+            theory=theories[0] if theories else None,
+            theory_options=options,
         )
 
     @staticmethod
@@ -369,8 +426,11 @@ class TemplateTesting:
         if not tested:
             res.append("missing tests: add expectations to __example__, or a __test__ block")
         declared = set((predicate.name, predicate.arity) for predicate in self.metadata.interface
-                       if not predicate.name.startswith('__'))
+                       if not predicate.name.startswith('__') and predicate.role != "variable")
         actual = set((predicate.name, predicate.arity) for predicate in self.predicates())
+        if any(not rule.disabled and rule.ast_type == clingo.ast.ASTType.External and
+               str(rule).startswith("#external query(") for rule in self.program):
+            actual.discard(("query", 1))  # the external of incremental solving, set by the solver
         for name, arity in sorted(actual - declared):
             res.append(f"{name}/{arity} is used but not declared by __input__ or __output__")
         for name, arity in sorted(declared - actual):
@@ -383,6 +443,20 @@ class TemplateTesting:
         inputs = set((name, arity) for name, arity, role in roles if role == "input")
         outputs = set((name, arity) for name, arity, role in roles if role == "output")
         derived = set((predicate.name, predicate.arity) for rule in self.program for predicate in rule.head_predicates)
+        declared_variables = set((variable.name, variable.arity) for variable in self.metadata.variables)
+        constants = set(name for rule in self.program for name in rule.constant_names)
+        own_theory = any(rule.ast_type == clingo.ast.ASTType.TheoryDefinition for rule in self.program)
+        variables = set((variable.name, variable.arity) for rule in self.program for variable in rule.theory_variables
+                        if not variable.name.startswith('__') and not (variable.arity == 0 and variable.name in constants)
+                        and not (own_theory and not self.theories))
+        for name, arity in sorted(variables - declared_variables):
+            res.append(f"{name}/{arity} is a theory variable not declared by __variable__")
+        for name, arity in sorted(declared_variables - variables):
+            res.append(f"{name}/{arity} is declared by __variable__ but not used in theory atoms")
+        if len(self.theories) > 1:
+            res.append(f"the template needs the theories {', '.join(self.theories)}, but a test can use only one")
+        if not self.theories and not own_theory and any(rule.has_theory_atoms for rule in self.program):
+            res.append("theory atoms without a theory: add __theory__(dl), __theory__(clingcon) or __theory__(lpx)")
         for name, arity in sorted((outputs & actual) - derived):
             res.append(f"{name}/{arity} is declared by __output__ but the template never derives it")
         for name, arity in sorted((inputs & derived) - outputs):
@@ -404,6 +478,8 @@ class TestJob:
     timeout: float | None
     max_answer_sets: int
     max_steps: int | None = None  # None for a program that is not incremental
+    theory: str | None = None  # the theory solving the theory atoms (see `theories.THEORIES`)
+    theory_options: tuple[str, ...] = ()  # its options, as `--strict`
 
 
 def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> None:
@@ -420,10 +496,18 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
                           sample=sample)
 
     control = clingo.Control(["--models=0", "--opt-mode=optN", "--warn=none"])
-    control.add("base", [], job.program)
+    theory = None
+    if job.theory is not None:
+        try:
+            theory = load_theory(job.theory)
+            configure(theory, job.theory, job.theory_options)
+        except (TheoryNotInstalled, ValueError) as error:
+            fail(str(error), "__theory__", [job.theory, *job.theory_options])
+        theory.register(control)
+    add_program(control, theory, job.program)
     for path, content in job.inputs:
         try:
-            control.add("base", [], content)
+            add_program(control, theory, content)
         except RuntimeError:
             fail(f"the input file {path} is not a valid program", "__input_file__", [path])
 
@@ -451,6 +535,8 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
         if progress is not None:
             progress("grounding")
         control.ground(parts)
+        if theory is not None:
+            theory.prepare(control)
         if progress is not None:
             progress("solving")
         if deadline is not None and time.monotonic() > deadline:
@@ -502,8 +588,23 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
 
     # answer sets are enumerated until the expectations are decided, up to MAX_TEST_ANSWER_SETS
     kinds = set(name for name, _ in expectations)
+    # answer sets compared on the values of theory variables are checked on the enumerated answer sets
+    by_values = theory is not None and any(VALUE_PREDICATE in (compared(arguments) or ())
+                                           for name, arguments in expectations
+                                           if name in ("__expect_answer_set__", "__expect_no_answer_set__"))
+    # the objectives of clingcon (&minimize, &maximize) are optimized by branch and bound: each model improves the
+    # previous one (its cost is the theory symbol __csp_cost), so all models are needed, and only the best count
+    theory_objective = job.theory == "clingcon" and any(
+        re.search(r"&(minimi[sz]e|maximi[sz]e)\b", text) for text in [job.program] + [c for _, c in job.inputs])
+    # clingcon gives an answer set for each assignment: unless values are compared, enumerate one per Boolean part
+    values_compared = VALUE_PREDICATE in (projection or ()) or any(
+        name == "__expect_value__" or any(argument.type == clingo.SymbolType.Function and
+                                          argument.name == VALUE_PREDICATE for argument in arguments)
+        for name, arguments in expectations)
+    project_on_atoms = job.theory == "clingcon" and not values_compared
     enough: int | None = None
-    if not kinds & {"__expect_model__", "__expect_true__", "__expect_false__", "__expect_possible__"}:
+    if not by_values and not theory_objective and not kinds & {
+            "__expect_model__", "__expect_true__", "__expect_false__", "__expect_possible__", "__expect_value__"}:
         enough = 1
         for name, arguments in expectations:
             if name == "__expect_models__":
@@ -518,19 +619,38 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
     costs: set[tuple[int, ...]] = set()
     truncated = False
 
+    best_theory_cost: list[tuple[int, ...]] = []
+
     def on_model(model: clingo.Model) -> bool:
         nonlocal truncated
         if model.cost and not model.optimality_proven:
             return True  # with weak constraints, only optimal models count
+        atoms = frozenset(model.symbols(atoms=True))
+        if theory is not None:
+            atoms |= value_atoms(theory, model)
+        if theory_objective:
+            cost = next((tuple(int(level) for level in symbol.arguments[0].string.split(','))
+                         for symbol in model.symbols(theory=True) if symbol.name == "__csp_cost"), ())
+            if best_theory_cost and cost > best_theory_cost[0]:
+                return True
+            if not best_theory_cost or cost < best_theory_cost[0]:
+                best_theory_cost[:] = [cost]
+                answer_sets.clear()
+                models.clear()
         if len(answer_sets) == job.max_answer_sets:
             truncated = True
             return False
-        atoms = frozenset(model.symbols(atoms=True))
         answer_sets.append(atoms)
         models.add(projected(atoms, projection))
         costs.add(tuple(model.cost))
         return enough is None or len(models) < enough
 
+    if project_on_atoms:
+        with control.backend() as backend:
+            backend.add_project([symbolic_atom.literal for symbolic_atom in control.symbolic_atoms])
+        solve_configuration = control.configuration.solve
+        assert isinstance(solve_configuration, clingo.Configuration)
+        solve_configuration.project = "project"
     if not incremental or horizon is not None:
         solve(on_model)
     optimum = next(iter(costs)) if costs else None
@@ -599,6 +719,13 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
             continue
         if name == "__expect_no_answer_set__":
             names = compared(arguments)
+            if by_values:
+                if any(projected(answer_set, names) == frozenset(arguments) for answer_set in answer_sets):
+                    fail(f"expected no answer set {facts(arguments)}, but there is one", name,
+                         as_text(arguments), as_text(arguments), as_text(arguments))
+                if truncated:
+                    undecided(name, as_text(arguments))
+                continue
             outcome, _ = answer_set_with(frozenset(arguments), names) if answer_sets else ("no", ())
             if outcome == "yes":
                 fail(f"expected no answer set {facts(arguments)}, but there is one", name,
@@ -622,10 +749,18 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
                          as_text(found), as_text(found))
             if truncated:
                 undecided(name, as_text(expected))
-        elif name == "__expect_true__":
+        elif name in ("__expect_true__", "__expect_value__"):
+            if name == "__expect_value__":
+                arguments = (clingo.Function(VALUE_PREDICATE, list(arguments)),)
             for atom in arguments:
                 for answer_set in answer_sets:
                     if atom not in answer_set:
+                        if name == "__expect_value__":
+                            found_values = [value for value in answer_set if value.name == VALUE_PREDICATE and
+                                            value.arguments[0] == atom.arguments[0]]
+                            found_text = ', '.join(str(value) for value in found_values) or "no value"
+                            fail(f"expected {atom} in every answer set{cap}, found {found_text}", name, [atom],
+                                 found_values, sample(answer_set, (projection or frozenset()) | {VALUE_PREDICATE}))
                         fail(f"expected {atom} in every answer set{cap}", name, [atom], [], sample(answer_set))
             if truncated:
                 undecided(name, as_text(arguments))
@@ -650,6 +785,13 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
                      name, [list(expected_cost)], found_costs, sample())
         elif name == "__expect_answer_set__":
             names = compared(arguments)
+            if by_values:
+                if not any(projected(answer_set, names) == frozenset(arguments) for answer_set in answer_sets):
+                    if truncated:
+                        undecided(name, as_text(arguments))
+                    fail(f"expected an answer set {facts(arguments)}, found none\nfor example "
+                         f"{facts(sample(names=names) or ())}", name, as_text(arguments), [], sample(names=names))
+                continue
             outcome, cost = answer_set_with(frozenset(arguments), names)
             if outcome == "no":
                 example = facts(sample(names=names) or ())

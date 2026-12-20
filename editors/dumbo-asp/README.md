@@ -42,7 +42,7 @@ Colors come from the general color scheme (*Settings → Editor → Color Scheme
 | `__doc__`, `__topic__`, `__input__`, `__output__`, ...           | Markup → Attribute                       |
 | `__expect...__`, `__project__`, `__timeout__`, `__input_file__`, `__max_steps__` | Identifiers → Predefined symbol          |
 | `__apply_template__`, `__debug__`, `not`, `#show`, ...           | Keyword                                  |
-| `#count`, `#sum`, `#min`, `#max`                                 | Identifiers → Function call              |
+| `#count`, `#sum`, `#min`, `#max`, theory atoms `&diff`, `&sum`, ... | Identifiers → Function call              |
 | template names `"@dumbo/..."`                                    | Classes → Class name                     |
 | `` `code` `` in strings                                          | Markup → Entity                          |
 

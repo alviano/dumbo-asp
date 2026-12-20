@@ -267,8 +267,8 @@ DOUBLE_WITH_TESTS = """
 __template__("@test/double").
     __doc__("Double the numbers in `number/1`.").
     __topic__("utilities").
-    __input__("number", 1, "the numbers").
-    __output__("double", 1, "twice the numbers").
+    __input__(number, 1, "the numbers").
+    __output__(double, 1, "twice the numbers").
     __example__.
         n(1).
         __apply_template__("@test/double", (number, n), (double, d)).

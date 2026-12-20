@@ -1,9 +1,9 @@
 __template__("@dumbo/subsets").
     __doc__("Add to `subset/2` the pairs of sets (encoded by `set/1` and `in_set/2`) in subset relationship.").
     __topic__("sets and counting").
-    __input__("set", 1, "the set IDs").
-    __input__("in_set", 2, "Element belongs to Set").
-    __output__("subset", 2, "S-S' if S != S' (as IDs) and every element of S is in S'; sets with equal elements are subsets of each other").
+    __input__(set, 1, "the set IDs").
+    __input__(in_set, 2, "Element belongs to Set").
+    __output__(subset, 2, "S-S' if S != S' (as IDs) and every element of S is in S'; sets with equal elements are subsets of each other").
 
     __example__.
         team(t1). team(t2). team(t3).
@@ -33,9 +33,9 @@ __end__.
 __template__("@dumbo/supersets").
     __doc__("Add to `superset/2` the pairs of sets (encoded by `set/1` and `in_set/2`) in superset relationship.").
     __topic__("sets and counting").
-    __input__("set", 1, "the set IDs").
-    __input__("in_set", 2, "Element belongs to Set").
-    __output__("superset", 2, "S-S' if S != S' (as IDs) and every element of S' is in S; sets with equal elements are supersets of each other").
+    __input__(set, 1, "the set IDs").
+    __input__(in_set, 2, "Element belongs to Set").
+    __output__(superset, 2, "S-S' if S != S' (as IDs) and every element of S' is in S; sets with equal elements are supersets of each other").
 
     __example__.
         team(t1). team(t2). team(t3).
@@ -58,9 +58,9 @@ __end__.
 __template__("@dumbo/strict subsets").
     __doc__("Add to `subset/2` the pairs of sets (encoded by `set/1` and `in_set/2`) in strict subset relationship.").
     __topic__("sets and counting").
-    __input__("set", 1, "the set IDs").
-    __input__("in_set", 2, "Element belongs to Set").
-    __output__("subset", 2, "S-S' if every element of S is in S', and S' has some element not in S").
+    __input__(set, 1, "the set IDs").
+    __input__(in_set, 2, "Element belongs to Set").
+    __output__(subset, 2, "S-S' if every element of S is in S', and S' has some element not in S").
 
     __example__.
         team(t1). team(t2). team(t3). team(t4).
@@ -92,9 +92,9 @@ __end__.
 __template__("@dumbo/strict supersets").
     __doc__("Add to `superset/2` the pairs of sets (encoded by `set/1` and `in_set/2`) in strict superset relationship.").
     __topic__("sets and counting").
-    __input__("set", 1, "the set IDs").
-    __input__("in_set", 2, "Element belongs to Set").
-    __output__("superset", 2, "S-S' if every element of S' is in S, and S has some element not in S'").
+    __input__(set, 1, "the set IDs").
+    __input__(in_set, 2, "Element belongs to Set").
+    __output__(superset, 2, "S-S' if every element of S' is in S, and S has some element not in S'").
 
     __example__.
         team(t1). team(t2). team(t3). team(t4).
@@ -126,9 +126,9 @@ __end__.
 __template__("@dumbo/equal sets").
     __doc__("Add to `equals/2` the pairs of sets (encoded by `set/1` and `in_set/2`) with the same elements.").
     __topic__("sets and counting").
-    __input__("set", 1, "the set IDs").
-    __input__("in_set", 2, "Element belongs to Set").
-    __output__("equals", 2, "S-S' if S < S' (as IDs) and they have the same elements").
+    __input__(set, 1, "the set IDs").
+    __input__(in_set, 2, "Element belongs to Set").
+    __output__(equals, 2, "S-S' if S < S' (as IDs) and they have the same elements").
 
     __example__.
         team(t1). team(t2). team(t3).
@@ -152,9 +152,9 @@ __end__.
 __template__("@dumbo/discard duplicate sets").
     __doc__("Add to `unique/1` one set (encoded by `set/1` and `in_set/2`) for each group of sets with the same elements, namely the one with the largest ID (according to the natural order of IDs).").
     __topic__("sets and counting").
-    __input__("set", 1, "the set IDs").
-    __input__("in_set", 2, "Element belongs to Set").
-    __output__("unique", 1, "the largest set ID of each group of sets with the same elements").
+    __input__(set, 1, "the set IDs").
+    __input__(in_set, 2, "Element belongs to Set").
+    __output__(unique, 1, "the largest set ID of each group of sets with the same elements").
 
     __example__.
         team(t1). team(t2). team(t3).
@@ -181,9 +181,9 @@ __template__("@dumbo/exactly one per group").
         "Typical uses: one queen per row, one value per cell, one entry per row/value of a Latin square."
     ).
     __topic__("sets and counting").
-    __input__("group", 1, "the groups").
-    __input__("in_group", 2, "Element belongs to Group").
-    __input__("selected", 1, "the selected elements, usually guessed").
+    __input__(group, 1, "the groups").
+    __input__(in_group, 2, "Element belongs to Group").
+    __input__(selected, 1, "the selected elements, usually guessed").
 
     __example__.
         row(1).
@@ -236,8 +236,8 @@ __template__("@dumbo/at most one per group").
         "Typical uses: at most one queen per diagonal, no two equal values in a line."
     ).
     __topic__("sets and counting").
-    __input__("in_group", 2, "Element belongs to Group").
-    __input__("selected", 1, "the selected elements, usually guessed").
+    __input__(in_group, 2, "Element belongs to Group").
+    __input__(selected, 1, "the selected elements, usually guessed").
 
     __example__.
         cell_in_diagonal((1,1),0). cell_in_diagonal((2,2),0).
@@ -260,9 +260,9 @@ __end__.
 __template__("@dumbo/set union").
     __doc__("Compute the union (`in_union/3`) of every pair of sets encoded by `set/1` and `in_set/2`.").
     __topic__("sets and counting").
-    __input__("set", 1, "the set IDs").
-    __input__("in_set", 2, "(Element,Set)").
-    __output__("in_union", 3, "(Set1,Set2,Element) for each element of Set1 or Set2").
+    __input__(set, 1, "the set IDs").
+    __input__(in_set, 2, "(Element,Set)").
+    __output__(in_union, 3, "(Set1,Set2,Element) for each element of Set1 or Set2").
 
     __example__.
         team(t1). team(t2).
@@ -286,9 +286,9 @@ __end__.
 __template__("@dumbo/set intersection").
     __doc__("Compute the intersection (`in_intersection/3`) of every pair of sets encoded by `set/1` and `in_set/2`.").
     __topic__("sets and counting").
-    __input__("set", 1, "the set IDs").
-    __input__("in_set", 2, "(Element,Set)").
-    __output__("in_intersection", 3, "(Set1,Set2,Element) for each element of both Set1 and Set2").
+    __input__(set, 1, "the set IDs").
+    __input__(in_set, 2, "(Element,Set)").
+    __output__(in_intersection, 3, "(Set1,Set2,Element) for each element of both Set1 and Set2").
 
     __example__.
         team(t1). team(t2).
@@ -311,9 +311,9 @@ __end__.
 __template__("@dumbo/set difference").
     __doc__("Compute the difference (`in_difference/3`) of every pair of sets encoded by `set/1` and `in_set/2`.").
     __topic__("sets and counting").
-    __input__("set", 1, "the set IDs").
-    __input__("in_set", 2, "(Element,Set)").
-    __output__("in_difference", 3, "(Set1,Set2,Element) for each element of Set1 not in Set2").
+    __input__(set, 1, "the set IDs").
+    __input__(in_set, 2, "(Element,Set)").
+    __output__(in_difference, 3, "(Set1,Set2,Element) for each element of Set1 not in Set2").
 
     __example__.
         team(t1). team(t2).
@@ -335,9 +335,9 @@ __end__.
 __template__("@dumbo/set cardinality").
     __doc__("Compute the number of elements (`cardinality/2`) of every set encoded by `set/1` and `in_set/2`; empty sets have cardinality 0.").
     __topic__("sets and counting").
-    __input__("set", 1, "the set IDs").
-    __input__("in_set", 2, "(Element,Set)").
-    __output__("cardinality", 2, "(Set,Number of elements)").
+    __input__(set, 1, "the set IDs").
+    __input__(in_set, 2, "(Element,Set)").
+    __output__(cardinality, 2, "(Set,Number of elements)").
 
     __example__.
         team(t1). team(t2).
@@ -362,9 +362,9 @@ __template__("@dumbo/disjoint sets").
         "To require pairwise disjoint sets: `:- set(S1), set(S2), S1 < S2, not disjoint(S1,S2).`."
     ).
     __topic__("sets and counting").
-    __input__("set", 1, "the set IDs").
-    __input__("in_set", 2, "(Element,Set)").
-    __output__("disjoint", 2, "(Set1,Set2), in both orders, if Set1 and Set2 share no element").
+    __input__(set, 1, "the set IDs").
+    __input__(in_set, 2, "(Element,Set)").
+    __output__(disjoint, 2, "(Set1,Set2), in both orders, if Set1 and Set2 share no element").
 
     __example__.
         team(t1). team(t2). team(t3).
@@ -392,9 +392,9 @@ __template__("@dumbo/exact cover").
         "`selected/1` is usually guessed, e.g. `{selected(S) : set(S)}.`."
     ).
     __topic__("sets and counting").
-    __input__("element", 1, "the elements to cover").
-    __input__("in_set", 2, "(Element,Set)").
-    __input__("selected", 1, "the selected sets").
+    __input__(element, 1, "the elements to cover").
+    __input__(in_set, 2, "(Element,Set)").
+    __input__(selected, 1, "the selected sets").
 
     __example__.
         cell(1..3).
@@ -422,9 +422,9 @@ __template__("@dumbo/set cover").
         "`selected/1` is usually guessed, possibly with `#minimize`."
     ).
     __topic__("sets and counting").
-    __input__("element", 1, "the elements to cover").
-    __input__("in_set", 2, "(Element,Set)").
-    __input__("selected", 1, "the selected sets").
+    __input__(element, 1, "the elements to cover").
+    __input__(in_set, 2, "(Element,Set)").
+    __input__(selected, 1, "the selected sets").
 
     __example__.
         skill(java). skill(sql).
@@ -453,9 +453,9 @@ __template__("@dumbo/exactly k per group").
         "Typical uses: Star Battle (two stars per row, column and region), clue counts."
     ).
     __topic__("sets and counting").
-    __input__("quota", 2, "(Group,K)").
-    __input__("in_group", 2, "Element belongs to Group").
-    __input__("selected", 1, "the selected elements, usually guessed").
+    __input__(quota, 2, "(Group,K)").
+    __input__(in_group, 2, "Element belongs to Group").
+    __input__(selected, 1, "the selected elements, usually guessed").
 
     __example__.
         stars(1,2).
@@ -482,9 +482,9 @@ __template__("@dumbo/at least k per group").
         "Groups without a quota are not constrained."
     ).
     __topic__("sets and counting").
-    __input__("quota", 2, "(Group,K)").
-    __input__("in_group", 2, "Element belongs to Group").
-    __input__("selected", 1, "the selected elements, usually guessed").
+    __input__(quota, 2, "(Group,K)").
+    __input__(in_group, 2, "Element belongs to Group").
+    __input__(selected, 1, "the selected elements, usually guessed").
 
     __example__.
         min_staff(day,2).
@@ -511,9 +511,9 @@ __template__("@dumbo/at most k per group").
         "Groups without a quota are not constrained."
     ).
     __topic__("sets and counting").
-    __input__("quota", 2, "(Group,K)").
-    __input__("in_group", 2, "Element belongs to Group").
-    __input__("selected", 1, "the selected elements, usually guessed").
+    __input__(quota, 2, "(Group,K)").
+    __input__(in_group, 2, "Element belongs to Group").
+    __input__(selected, 1, "the selected elements, usually guessed").
 
     __example__.
         seats(c1,1).
@@ -540,8 +540,8 @@ __template__("@dumbo/count per group").
         "Groups without elements are not reported."
     ).
     __topic__("sets and counting").
-    __input__("in_group", 2, "Element belongs to Group").
-    __output__("count", 2, "(Group,Number of elements)").
+    __input__(in_group, 2, "Element belongs to Group").
+    __output__(count, 2, "(Group,Number of elements)").
 
     __example__.
         enrolled(ann,math). enrolled(bob,math). enrolled(ann,art).
@@ -565,9 +565,9 @@ __template__("@dumbo/sum per group").
         "Elements without a weight count 0; groups without elements are not reported."
     ).
     __topic__("sets and counting").
-    __input__("in_group", 2, "Element belongs to Group").
-    __input__("weight", 2, "(Element,Weight), integer weights").
-    __output__("sum", 2, "(Group,Sum of the weights of its elements)").
+    __input__(in_group, 2, "Element belongs to Group").
+    __input__(weight, 2, "(Element,Weight), integer weights").
+    __output__(sum, 2, "(Group,Sum of the weights of its elements)").
 
     __example__.
         packed_in(a,box1). packed_in(b,box1). packed_in(c,box2).
@@ -593,10 +593,10 @@ __template__("@dumbo/min and max per group").
         "Groups whose elements have no value are not reported."
     ).
     __topic__("sets and counting").
-    __input__("in_group", 2, "Element belongs to Group").
-    __input__("value", 2, "(Element,Value)").
-    __output__("min", 2, "(Group,Smallest value)").
-    __output__("max", 2, "(Group,Largest value)").
+    __input__(in_group, 2, "Element belongs to Group").
+    __input__(value, 2, "(Element,Value)").
+    __output__(min, 2, "(Group,Smallest value)").
+    __output__(max, 2, "(Group,Largest value)").
 
     __example__.
         in_class(ann,a). in_class(bob,a). in_class(cid,b).
@@ -623,9 +623,9 @@ __template__("@dumbo/argmax per group").
         "Ties are all reported; for the smallest value, negate it, e.g. `neg(E,-V) :- cost(E,V).`."
     ).
     __topic__("sets and counting").
-    __input__("in_group", 2, "Element belongs to Group").
-    __input__("value", 2, "(Element,Value)").
-    __output__("argmax", 2, "(Group,Element) for the elements with the largest value in Group").
+    __input__(in_group, 2, "Element belongs to Group").
+    __input__(value, 2, "(Element,Value)").
+    __output__(argmax, 2, "(Group,Element) for the elements with the largest value in Group").
 
     __example__.
         in_class(ann,a). in_class(bob,a). in_class(cid,a).
@@ -651,9 +651,9 @@ __template__("@dumbo/capacity per group").
         "Typical uses: bin packing and knapsack, with `in_group/2` guessed."
     ).
     __topic__("sets and counting").
-    __input__("capacity", 2, "(Group,Capacity)").
-    __input__("in_group", 2, "Element belongs to Group").
-    __input__("weight", 2, "(Element,Weight), integer weights").
+    __input__(capacity, 2, "(Group,Capacity)").
+    __input__(in_group, 2, "Element belongs to Group").
+    __input__(weight, 2, "(Element,Weight), integer weights").
 
     __example__.
         max_kg(box,10).
@@ -679,10 +679,10 @@ __template__("@dumbo/guess subset").
         "Guess a subset (`selected/1`) of the elements in `element/1`, optionally with at least `min_size/1` and at most `max_size/1` elements."
     ).
     __topic__("sets and counting").
-    __input__("element", 1, "the elements").
-    __input__("min_size", 1, "optional lower bound on the number of selected elements").
-    __input__("max_size", 1, "optional upper bound on the number of selected elements").
-    __output__("selected", 1, "the guessed subset").
+    __input__(element, 1, "the elements").
+    __input__(min_size, 1, "optional lower bound on the number of selected elements").
+    __input__(max_size, 1, "optional upper bound on the number of selected elements").
+    __output__(selected, 1, "the guessed subset").
 
     __example__.
         candidate(a). candidate(b).
@@ -725,9 +725,9 @@ __template__("@dumbo/subset sum").
         "Values must be integers."
     ).
     __topic__("sets and counting").
-    __input__("value", 2, "(Element,Value)").
-    __input__("target", 1, "the required sum").
-    __output__("selected", 1, "the guessed subset").
+    __input__(value, 2, "(Element,Value)").
+    __input__(target, 1, "the required sum").
+    __output__(selected, 1, "the guessed subset").
 
     __example__.
         coin(c1,5). coin(c2,2). coin(c3,1).
@@ -753,8 +753,8 @@ __template__("@dumbo/all different per group").
         "Typical uses: Kakuro and Killer Sudoku cages, irregular Sudoku regions. Unlike `@dumbo/at most one per group`, it compares values, not selections."
     ).
     __topic__("sets and counting").
-    __input__("in_group", 2, "Element belongs to Group").
-    __input__("assign", 2, "(Element,Value)").
+    __input__(in_group, 2, "Element belongs to Group").
+    __input__(assign, 2, "(Element,Value)").
 
     __example__.
         in_cage(c1,k). in_cage(c2,k).
@@ -779,9 +779,9 @@ __template__("@dumbo/sum per group equals target").
         "Values must be integers. Typical uses: Kakuro runs and Killer Sudoku cages (with `@dumbo/all different per group`)."
     ).
     __topic__("sets and counting").
-    __input__("target", 2, "(Group,Sum)").
-    __input__("in_group", 2, "Element belongs to Group").
-    __input__("assign", 2, "(Element,Value)").
+    __input__(target, 2, "(Group,Sum)").
+    __input__(in_group, 2, "Element belongs to Group").
+    __input__(assign, 2, "(Element,Value)").
 
     __example__.
         cage_sum(k,7).
@@ -808,8 +808,8 @@ __template__("@dumbo/all equal per group").
         "Typical uses: all border elements of an area share a colour, all tasks of a batch on the same machine. See `@dumbo/all different per group` for the opposite."
     ).
     __topic__("sets and counting").
-    __input__("in_group", 2, "Element belongs to Group").
-    __input__("assign", 2, "(Element,Value)").
+    __input__(in_group, 2, "Element belongs to Group").
+    __input__(assign, 2, "(Element,Value)").
 
     __example__.
         in_batch(j1,b). in_batch(j2,b).
@@ -835,8 +835,8 @@ __template__("@dumbo/hitting set").
         "It is the dual of `@dumbo/set cover`. Typical uses: a minimal set of tests covering all faults, of guards watching all doors."
     ).
     __topic__("sets and counting").
-    __input__("in_set", 2, "(Element,Set)").
-    __input__("selected", 1, "the selected elements").
+    __input__(in_set, 2, "(Element,Set)").
+    __input__(selected, 1, "the selected elements").
 
     __example__.
         watches(g1,door_a). watches(g1,door_b). watches(g2,door_b). watches(g2,door_c). watches(g3,door_c).
@@ -871,8 +871,8 @@ __template__("@dumbo/set packing").
         "Typical uses: non-overlapping bookings, independent sets of tasks sharing resources."
     ).
     __topic__("sets and counting").
-    __input__("in_set", 2, "(Element,Set)").
-    __input__("selected", 1, "the selected sets").
+    __input__(in_set, 2, "(Element,Set)").
+    __input__(selected, 1, "the selected sets").
 
     __example__.
         uses(projector,talk1). uses(room1,talk1). uses(room1,talk2). uses(projector,talk3). uses(room2,talk3).

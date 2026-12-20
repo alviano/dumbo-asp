@@ -52,9 +52,13 @@ def load(path: Path | None) -> dict | None:
                     interface=tuple(Template.PredicateInfo(*predicate) for predicate in metadata["interface"]),
                     example=metadata["example"],
                     tests=tuple(Template.TestCase(*test) for test in metadata["tests"]),
+                    theories=tuple(metadata["theories"]),
+                    theory_options=tuple(metadata.get("theory_options", ())),
                 ),
                 static_id=entry["static_id"],
                 shared_costs=entry["shared_costs"],
+                theories=tuple(entry["theories"]),
+                theory_options=tuple(entry.get("theory_options", ())),
             )
         return templates
     except Exception:
@@ -76,9 +80,13 @@ def save(path: Path | None, templates: dict) -> None:
                               for predicate in template.metadata.interface],
                 "example": template.metadata.example,
                 "tests": [[test.program, test.name] for test in template.metadata.tests],
+                "theories": list(template.metadata.theories),
+                "theory_options": list(template.metadata.theory_options),
             },
             "static_id": template.static_id,
             "shared_costs": template.shared_costs,
+            "theories": list(template.theories),
+            "theory_options": list(template.theory_options),
         } for name, template in templates.items()]}
         path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile("w", dir=path.parent, suffix=".tmp", delete=False) as file:

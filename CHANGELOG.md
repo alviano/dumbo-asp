@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.16.0 (2026-12-20)
+
+### Added
+- External theories: clingo-dl (`dl`), clingcon and clingo-lpx (`lpx`), optional dependencies (`dumbo-asp[dl]`,
+  `[clingcon]`, `[lpx]`, `[theories]`). `__theory__(name)` in templates and programs; tests solve with the theory
+  (also incremental programs and in worker processes), the values of theory variables are the atoms
+  `__value__(Variable, Value)`, and `__expect_value__(variable, value)` checks them; `__expect_answer_set__` and
+  `__expect_no_answer_set__` over values are checked on the enumerated answer sets.
+- `__variable__(name, arity, description)`: the theory variables of a template, mapped by `__apply_template__` and
+  renamed inside theory atoms (local ones, `__x`, for each application); lint reports undeclared or unused theory
+  variables, and theory atoms without a theory.
+- Templates `@dumbo/dl task times`, `@dumbo/dl task precedences`, `@dumbo/dl no overlapping tasks`,
+  `@dumbo/dl makespan within bound`, `@dumbo/csp variable domain`, `@dumbo/csp all different`,
+  `@dumbo/csp linear inequalities`, `@dumbo/lpx linear inequalities` and `@dumbo/lpx maximize`.
+- Names in metadata can be constants as well as strings: `__input__(relation, 2, "...")`; the core templates, the
+  README and the examples use constants.
+- `Template.expand_program_with_theories` (the program, the theories and their options),
+  `SymbolicRule.theory_variables`, `has_theory_atoms` and `apply_theory_variable_renaming`; `describe` and `search`
+  show theories and theory variables; the TextMate grammar highlights theory atoms and the new keywords.
+- Tests of clingcon programs enumerate one answer set per Boolean part when no value is compared, and keep only the
+  optimal answer sets of `&minimize`/`&maximize`; failures of `__expect_value__` show the value found, and values
+  written as expressions (`1/3`) are malformed (rationals are strings, `"1/3"`).
+- Lint reports templates needing two theories; `search` shows the theory of a template.
+- Options of the theory solvers: `__theory__(lpx, "--strict")`, `__theory__(dl, "--propagate=full")`; they are used
+  by the programs and templates applying the template (`Template.theory_options`), and `describe` shows them.
+
+### Changed
+- Names in metadata must be names (`_*[a-z]`, letters, digits, `_` and `'`), also when written as strings.
+- `query/1`, the external of incremental solving, cannot be renamed by `__apply_template__`, and the incremental
+  goal templates no longer declare it as input; a program using `query/1` without `#external query(t).` is malformed,
+  and so is `__expect_horizon__(n)` beyond `__max_steps__`.
+
+### Fixed
+- `Template.instantiate` of templates applying templates with `#program` parts (as `@dumbo/incremental STRIPS
+  state transition`) left an internal `#program` part, so the rules after the application were never grounded.
+- Input files with `#program step(t).`/`check(t).` parts are solved incrementally.
+- `describe` aligns the roles of the interface.
+
 ## 0.15.0 (2026-12-20)
 
 ### Added

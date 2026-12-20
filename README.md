@@ -20,6 +20,9 @@ Add to your project with
 $ poetry add dumbo-asp
 ```
 
+The external theories are optional: add `dumbo-asp[dl]` (clingo-dl), `dumbo-asp[clingcon]`, `dumbo-asp[lpx]`
+(clingo-lpx), or `dumbo-asp[theories]` for all of them (see [External theories](#external-theories)).
+
 Runtime type checks of the API (with [typeguard](https://typeguard.readthedocs.io/)) are off by default, as they slow
 down import and execution; set the environment variable `DUMBO_ASP_TYPECHECK=1` to turn them on (the tests do).
 
@@ -105,8 +108,8 @@ Every core template declares its metadata next to its definition:
 __template__("@dumbo/transitive closure").
     __doc__("Compute the transitive closure (in `closure/2`) of the relation encoded by predicate `relation/2`.").
     __topic__("closures").
-    __input__("relation", 2, "the relation").
-    __output__("closure", 2, "X-Z if Z is reachable from X in one or more steps").
+    __input__(relation, 2, "the relation").
+    __output__(closure, 2, "X-Z if Z is reachable from X in one or more steps").
     __example__.
         parent(a,b). parent(b,c).
         __apply_template__("@dumbo/transitive closure", (relation, parent), (closure, ancestor)).
@@ -127,6 +130,8 @@ __end__.
 inputs are read, the outputs are derived (and possibly read). A predicate the template extends, with facts given by
 the program and more derived by the template, is declared by both; usually, it is clearer to keep them apart (an
 input `start/1` and an output `reach/1`) and let the user map both to one predicate, as in the test above.
+Names in metadata are constants, as `relation` in `__input__(relation, 2, "the relation")`; strings, as `"relation"`,
+are accepted too.
 
 The **example** `__example__. ... __end_example__.` is a concrete usage of the template: some input, the
 `__apply_template__` call, and possibly the expected result. It is run as a test too: it must have an answer set,
@@ -225,7 +230,8 @@ __end_test__.
 
 A program with the parts `#program step(t).` and `#program check(t).` is incremental, as for clingo's `incmode`:
 horizon 0 grounds `base` and `check(0)`, each horizon n > 0 grounds `step(n)` and `check(n)`, and the external
-`query(n)` (declared by `#external query(t).` in `check(t)`) is true at horizon n only. Tests solve such programs
+`query(n)` (declared by `#external query(t).` in `check(t)`, and not renamed by `__apply_template__`) is true at
+horizon n only. Tests solve such programs
 horizon after horizon, and check their expectations at the first horizon with an answer set: `__expect_horizon__(n)`
 states which one, and `__expect__(unsat)` means that there is no answer set up to `__max_steps__`. `query/1` is not
 part of the models, and the rules of a test block are in the `base` part, unless they start another part.
@@ -253,6 +259,56 @@ __end_test__.
 clingo resolves `#include` statements while parsing, so `#include <incmode>.` does not survive the expansion: give it
 to clingo with the expanded program, as in `dumbo-asp expand plan.asp > plan.lp` and then
 `echo '#include <incmode>.' | clingo plan.lp -`.
+
+### External theories
+
+Programs and templates can use the theory atoms of clingo-dl (difference logic: `&diff{ u - v } <= d`), clingcon
+(constraint programming: `&dom`, `&sum`, `&distinct`, `&minimize`, ...) and clingo-lpx (linear programming over the
+rationals: `&sum`, `&maximize`, ...). A template states the theory it needs with `__theory__(dl)` (or `clingcon`,
+`lpx`), and a program with a fact `__theory__(dl).`; a program needs the theories of the templates it applies, and a
+test can use one theory. Tests solve with it, and the values of the theory variables in an answer set are the atoms
+`__value__(Variable, Value)` (integers, or strings such as `"1/3"` for clingo-lpx): they are not part of the models
+unless projected or named, as in `__expect_value__(start(a), 0)` or `__project__(__value__)`.
+
+Options of the theory solver follow its name, as on its command line: `__theory__(lpx, "--strict")` enables strict
+inequalities (as `&sum{ x } > 0`; values may then contain `e`, an infinitesimal), and `__theory__(dl,
+"--propagate=full")` sets a value. The options of a template are also used by the programs and templates applying it;
+two values for the same option are an error, and so is an option the solver does not accept (in tests, a failure of
+kind `__theory__`).
+
+The theory variables named by a template, as `start` in `&diff{ end(T) - start(T) } <= 0`, are declared with
+`__variable__(start, 1, "the start time of a task")` and mapped as predicates: `(start, begins)` in
+`__apply_template__` renames them inside theory atoms; local ones (`__x`) are renamed for each application. Lint
+reports theory variables that are not declared (or the other way around), and theory atoms without a theory.
+
+clingo-dl gives one solution of the difference constraints per answer set (usually the earliest times, but this is
+not guaranteed: constrain the values a test checks), clingo-lpx one solution per answer set, and clingcon one answer
+set per assignment; when no value is compared (in `__project__` or the expectations), tests of clingcon programs
+enumerate one answer set per Boolean part. Objectives of the theories (`&minimize`, `&maximize`) are optimized by
+them: tests see the optimal values, but no cost for `__expect_cost__`; clingcon finds one optimal answer set, not
+all of them. `__expect_value__` takes values as written: rationals are strings, as `"1/3"`. The core
+templates `@dumbo/dl ...` (task times, precedences, no overlapping tasks, makespan within bound), `@dumbo/csp ...`
+(variable domain, all different, linear inequalities) and `@dumbo/lpx ...` (linear inequalities, maximize) use them.
+For example:
+
+```
+job(a). job(b).
+len(a,3). len(b,2).
+on(a,m). on(b,m).
+deadline(5).
+__apply_template__("@dumbo/dl task times", (task, job), (duration, len)).
+__apply_template__("@dumbo/dl no overlapping tasks", (uses, on)).
+__apply_template__("@dumbo/dl makespan within bound", (task, job), (bound, deadline)).
+
+__test__("b first").
+    :- not ordered(b,a).
+    __expect_value__(start(a), 2).
+    __expect_value__(end(a), 5).
+__end_test__.
+```
+
+The expanded program is solved by the theory's own solver, as `clingo-dl` or `clingcon` (with the theory's Python
+package, `python -m clingodl`, `python -m clingcon` or `python -m clingolpx`).
 
 ### Tuple packing: graph templates on grid coordinates
 

@@ -79,6 +79,14 @@
 					<string>support.function.aggregate.dumbo-asp</string>
 				</dict>
 				<dict>
+					<key>comment</key>
+					<string>theory atoms, as &amp;diff and &amp;sum</string>
+					<key>match</key>
+					<string>&amp;[a-z][A-Za-z0-9_]*\b</string>
+					<key>name</key>
+					<string>support.function.theory.dumbo-asp</string>
+				</dict>
+				<dict>
 					<key>match</key>
 					<string>#(true|false|inf|sup|infimum|supremum)\b</string>
 					<key>name</key>
@@ -108,7 +116,7 @@
 					<key>comment</key>
 					<string>metadata of a template</string>
 					<key>match</key>
-					<string>\b__(doc|topic|input|output|shared_costs)__\b</string>
+					<string>\b__(doc|topic|input|output|variable|theory|shared_costs)__\b</string>
 					<key>name</key>
 					<string>entity.other.attribute-name.metadata.dumbo-asp</string>
 				</dict>
@@ -116,7 +124,7 @@
 					<key>comment</key>
 					<string>expectations of tests</string>
 					<key>match</key>
-					<string>\b__(expect|expect_model|expect_models|expect_true|expect_false|expect_possible|expect_cost|expect_answer_set|expect_no_answer_set|expect_horizon|project|timeout|input_file|max_steps)__\b</string>
+					<string>\b__(expect|expect_model|expect_models|expect_true|expect_false|expect_possible|expect_cost|expect_answer_set|expect_no_answer_set|expect_horizon|expect_value|project|timeout|input_file|max_steps)__\b</string>
 					<key>name</key>
 					<string>support.type.expectation.dumbo-asp</string>
 				</dict>

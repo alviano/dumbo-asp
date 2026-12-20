@@ -57,7 +57,7 @@ def test_unsat_up_to_max_steps():
 __test__("too few steps"). __max_steps__(2). __expect__(unsat). __end_test__.
 __test__("too few steps for sat"). __max_steps__(2). __expect__(sat). __end_test__.
 """) == [("too few steps", "", True), ("too few steps for sat", "__expect__", False)]
-    assert "expected horizon 3, found none up to 2" in failure(COUNTER + """
+    assert "__expect_horizon__(3) is beyond __max_steps__ (2)" in failure(COUNTER + """
 __test__. __max_steps__(2). __expect_horizon__(3). __end_test__.
 """)
     assert "expected SAT, found UNSAT up to horizon 2" in failure(COUNTER + """
@@ -166,3 +166,41 @@ def test_readme_incremental_example():
     match = re.search(r"guess\. For example:\n\n```\n(.*?)```", readme, re.DOTALL)
     assert match
     assert outcomes(match.group(1)) == [("a plan of two steps", "", True)]
+
+
+def test_input_files_with_parts_are_incremental(tmp_path):
+    (tmp_path / "inc.lp").write_text("#program step(t). a(t).\n"
+                                     "#program check(t). #external query(t). :- query(t), not a(2).\n")
+    assert [(outcome.passed, outcome.failure) for outcome in Template.test_program(SymbolicProgram.parse(
+        '__test__. __input_file__("inc.lp"). __expect_horizon__(2). __expect_true__(a(1)). __end_test__.'),
+        base_path=tmp_path)] == [(True, "")]
+
+
+def test_query_must_be_an_external():
+    assert "not declared by #external query(t)" in failure("""
+#program check(t). :- query(t), t < 2.
+__test__. __expect_horizon__(2). __end_test__.
+""")
+
+
+def test_query_cannot_be_renamed():
+    with pytest.raises(ValueError, match="cannot be renamed"):
+        Template.expand_program(SymbolicProgram.parse(
+            '#program check(t). __apply_template__("@dumbo/incremental goal", (query, q)).'))
+
+
+def test_instantiate_puts_rules_outside_parts_in_base():
+    _, templates = Template.expand_program(SymbolicProgram.parse("""
+__template__("inner"). #program step(t). i(t). __end__.
+__template__("outer"). o0. __apply_template__("inner"). o1. __end__.
+"""), return_templates=True)
+    program = str(templates["outer"].instantiate())
+    assert "__application_part__" not in program
+    assert "__application_part__" not in str(
+        Template.core_template("@dumbo/incremental STRIPS state transition").instantiate())
+    import clingo  # noqa: PLC0415
+    control = clingo.Control()
+    control.add("base", [], program)
+    control.ground([("base", []), ("step", [clingo.Number(1)])])
+    with control.solve(yield_=True) as handle:
+        assert sorted(str(atom) for atom in next(iter(handle)).symbols(atoms=True)) == ["i(1)", "o0", "o1"]

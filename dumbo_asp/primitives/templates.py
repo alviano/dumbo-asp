@@ -28,6 +28,7 @@ from dumbo_asp.primitives.template_testing import TestOutcome as _TestOutcome
 from dumbo_asp.primitives.template_testing import check_test as _check_test
 from dumbo_asp.primitives.template_testing import run_tests_in_workers as _run_tests_in_workers
 from dumbo_asp.primitives.terms import SymbolicTerm
+from dumbo_asp.primitives.theories import theory_names, theory_options
 from dumbo_asp.utils import typechecked
 
 
@@ -86,7 +87,7 @@ class Template(TemplateTesting, TemplateCatalogue):
         description: str = ""
 
         def __post_init__(self):
-            validate("role", self.role, is_in=["input", "output"])
+            validate("role", self.role, is_in=["input", "output", "variable"])
             validate("arity", self.arity, min_value=0)
 
         def __str__(self):
@@ -98,6 +99,13 @@ class Template(TemplateTesting, TemplateCatalogue):
         interface: tuple["Template.PredicateInfo", ...] = ()
         example: str = ""
         tests: tuple[_TestCase, ...] = ()
+        theories: tuple[str, ...] = ()  # declared by __theory__
+        theory_options: tuple[str, ...] = ()  # declared by __theory__, after the name of the theory
+
+        @property
+        def variables(self) -> tuple["Template.PredicateInfo", ...]:
+            """The families of theory variables, declared by `__variable__`."""
+            return tuple(predicate for predicate in self.interface if predicate.role == "variable")
 
         @property
         def inputs(self) -> tuple["Template.PredicateInfo", ...]:
@@ -121,6 +129,8 @@ class Template(TemplateTesting, TemplateCatalogue):
     metadata: "Template.Metadata" = dataclasses.field(default_factory=lambda: Template.Metadata())
     static_id: str = dataclasses.field(default_factory=lambda: utils.uuid())
     shared_costs: bool = False
+    theories: tuple[str, ...] = ()  # the theories needed: declared, and of the templates it applies
+    theory_options: tuple[str, ...] = ()  # the options of the theory: declared, and of the templates it applies
 
     __core_templates: ClassVar[dict[str, "Template"] | None] = None
     __core_templates_directory = Path(__file__).parent.parent / "templates"
@@ -136,8 +146,10 @@ class Template(TemplateTesting, TemplateCatalogue):
         "symmetry_breaking",
         "optimization",
         "constraints",
+        "theories",
     ]]
-    __METADATA_PREDICATES = ("__topic__", "__input__", "__output__", "__example__", "__test__")
+    __METADATA_PREDICATES = ("__topic__", "__input__", "__output__", "__variable__", "__theory__", "__example__",
+                             "__test__")
     APPLICATION_TERM_PREFIX = "__application_"
     __core_digest: ClassVar[str | None] = None
 
@@ -252,25 +264,47 @@ class Template(TemplateTesting, TemplateCatalogue):
             validate("__topic__ string", arguments[0].is_string(), equals=True)
             validate("one __topic__", metadata["topic"], equals="")
             metadata["topic"] = arguments[0].string_value()
-        elif name in ("__input__", "__output__"):
+        elif name in ("__input__", "__output__", "__variable__"):
             validate(f"{name} arity", len(arguments), min_value=2, max_value=3,
-                     help_msg="{message}", message=f'Expected {name}("name", arity, "description").')
-            validate(f"{name} name", arguments[0].is_string(), equals=True)
+                     help_msg="{message}", message=f'Expected {name}(name, arity, "description").')
             validate(f"{name} arity", arguments[1].is_int(), equals=True)
             if len(arguments) == 3:
                 validate(f"{name} description", arguments[2].is_string(), equals=True)
             metadata["interface"].append(Template.PredicateInfo(
-                name=arguments[0].string_value(),
+                name=Template.__name_of(name, arguments[0]),
                 arity=arguments[1].int_value(),
                 role=name.strip('_'),
                 description=arguments[2].string_value() if len(arguments) == 3 else "",
             ))
+        elif name == "__theory__":
+            theory, options = Template.__theory_of(arguments)
+            metadata["theories"].append(theory)
+            metadata["theory_options"].extend(options)
         elif name in ("__example__", "__test__"):
             raise ValueError(f"{name} is a block of rules: {name}. ... __end_{name.strip('_')}__."
                              if name == "__example__" else
                              f'{name} is a block of rules: {name}("name"). ... __end_{name.strip("_")}__.')
         else:
             raise ValueError(f"Unknown metadata predicate: {name}")
+
+    @staticmethod
+    def __theory_of(arguments) -> tuple[str, tuple[str, ...]]:
+        """The theory and its options in `__theory__(name, "--option", ...)`."""
+        validate("__theory__ arity", len(arguments), min_value=1)
+        for argument in arguments[1:]:
+            validate("__theory__ option", argument.is_string(), equals=True, help_msg="{message}",
+                     message=f"Expected the options of the theory as strings, as \"--strict\": {argument}")
+        theory = theory_names([Template.__name_of("__theory__", arguments[0])])[0]
+        return theory, theory_options(argument.string_value() for argument in arguments[1:])
+
+    @staticmethod
+    def __name_of(metadata: str, argument: SymbolicTerm) -> str:
+        """A name in metadata: a constant (as in `__input__(relation, 2)`), or a string with a name."""
+        name = argument.string_value() if argument.is_string() else \
+            argument.function_name if argument.is_function() and not argument.arguments else ""
+        validate(f"{metadata} name", re.fullmatch(r"_*[a-z][A-Za-z0-9_']*", name) is not None, equals=True,
+                 help_msg="{message}", message=f"Expected a name (a constant, or a string) in {metadata}: {argument}")
+        return name
 
     @staticmethod
     def auto_prefix(program: SymbolicProgram) -> str:
@@ -316,6 +350,16 @@ class Template(TemplateTesting, TemplateCatalogue):
         return Template.__expand_program(program, ids=ApplicationIds(prefix), limit=limit,
                                          register_templates=register_templates, trace=trace,
                                          return_templates=return_templates)
+
+    @staticmethod
+    def expand_program_with_theories(program: SymbolicProgram, *, limit: int = 100_000, prefix: str | None = None) \
+            -> tuple[SymbolicProgram, tuple[str, ...], tuple[str, ...]]:
+        """Expand the program (see `expand_program`), and give the theories it needs (see `theories.THEORIES`) and
+        their options: those of its `__theory__` facts, and of the templates it applies."""
+        Template.__init_core_templates()
+        if prefix == "auto":
+            prefix = Template.auto_prefix(program)
+        return Template.__expand_program(program, ids=ApplicationIds(prefix), limit=limit, return_theories=True)
 
     @staticmethod
     def test_program(program: SymbolicProgram, *, lint: bool = True, timeout: float | None = None,
@@ -382,7 +426,7 @@ class Template(TemplateTesting, TemplateCatalogue):
     @staticmethod
     def __expand_program(program: SymbolicProgram, *, ids: ApplicationIds, limit: int = 100_000,
                          register_templates: bool = False, trace: bool = False, return_templates: bool = False,
-                         return_tests: bool = False):
+                         return_tests: bool = False, return_theories: bool = False):
         templates = {}
         # the template being read: name, rules, the line of __template__, metadata, and flags
         template_under_read: Any = None
@@ -395,6 +439,8 @@ class Template(TemplateTesting, TemplateCatalogue):
                                                    f"If you trust the code, try again by increasing the limit.")
 
         res: list[SymbolicRule] = []
+        program_theories: set[str] = set()  # the theories of the program: __theory__ and the templates it applies
+        program_theory_options: set[str] = set()
         # the #program part of the rules read so far: in the program, base at the beginning; in a template, None
         # until its first #program statement (its rules go to the part where it is applied)
         program_part: SymbolicRule | None = Template.__BASE_PART
@@ -455,7 +501,8 @@ class Template(TemplateTesting, TemplateCatalogue):
                 validate("not a core template", Template.is_core_template(rule.head_atom.arguments[0].string_value()), equals=False)
                 validate("not seen", rule.head_atom.arguments[0].string_value() not in templates, equals=True)
                 template_under_read = (rule.head_atom.arguments[0].string_value(), [], [],
-                                       {"topic": "", "interface": [], "example": "", "tests": []}, [False])
+                                       {"topic": "", "interface": [], "example": "", "tests": [], "theories": [],
+                                        "theory_options": []}, [False], set(), set())
                 template_part = None
             elif rule.head_atom.predicate_name == "__end__":
                 validate("empty body", rule.is_fact, equals=True)
@@ -473,9 +520,14 @@ class Template(TemplateTesting, TemplateCatalogue):
                                             interface=tuple(metadata["interface"]),
                                             example=metadata["example"],
                                             tests=tuple(metadata["tests"]),
+                                            theories=theory_names(metadata["theories"]),
+                                            theory_options=theory_options(metadata["theory_options"]),
                                         ),
                                         static_id=ids.next(),
-                                        shared_costs=template_under_read[4][0])
+                                        shared_costs=template_under_read[4][0],
+                                        theories=theory_names(template_under_read[5] | set(metadata["theories"])),
+                                        theory_options=theory_options(template_under_read[6] |
+                                                                      set(metadata["theory_options"])))
                 if register_templates:
                     Template.__templates()[template_under_read[0]] = the_template
                 else:
@@ -493,15 +545,26 @@ class Template(TemplateTesting, TemplateCatalogue):
                              help_msg="{message}", message=f"Unknown template: {template_name}")
                     template = templates[template_name]
                 mapping = Template.__mapping_of(rule.head_atom)
+                if ("query" in mapping or "query/1" in mapping) and any(
+                        not r.disabled and r.ast_type == clingo.ast.ASTType.External and
+                        str(r).startswith("#external query(") for r in template.program):
+                    raise ValueError(f"{template_name}: query/1 is the external of incremental solving, and cannot "
+                                     f"be renamed")
+                if template_under_read is None:
+                    program_theories.update(template.theories)
+                    program_theory_options.update(template.theory_options)
+                else:
+                    template_under_read[5].update(template.theories)
+                    template_under_read[6].update(template.theory_options)
                 if template_under_read is None:
                     if trace:
                         res.append(rule.disable())
-                    res.extend(with_parts_restored(list(template.instantiate_application(ids.next(), mapping))))
+                    res.extend(with_parts_restored(list(template.__instantiate(ids.next(), mapping))))
                 else:
                     if trace:
                         template_under_read[1].append(rule.disable())
                     template_under_read[1].extend(
-                        with_parts_restored(list(template.instantiate_application(ids.next(), mapping))))
+                        with_parts_restored(list(template.__instantiate(ids.next(), mapping))))
             elif rule.head_atom.predicate_name == "__doc__":
                 validate("empty body", rule.is_fact, equals=True)
                 validate("arg#0", all(argument.is_string() for argument in rule.head_atom.arguments), equals=True)
@@ -525,6 +588,11 @@ class Template(TemplateTesting, TemplateCatalogue):
                                     if rule.head_atom.predicate_arity == 1 else "", [])
             elif rule.head_atom.predicate_name in ("__end_test__", "__end_example__"):
                 raise ValueError(f"{rule.head_atom.predicate_name} without a block to close")
+            elif rule.head_atom.predicate_name == "__theory__" and template_under_read is None:
+                validate("empty body", rule.is_fact, equals=True)
+                theory, options = Template.__theory_of(rule.head_atom.arguments)
+                program_theories.add(theory)
+                program_theory_options.update(options)
             elif rule.head_atom.predicate_name in Template.__METADATA_PREDICATES:
                 validate("empty body", rule.is_fact, equals=True)
                 validate("metadata for templates only", template_under_read is not None, equals=True)
@@ -545,6 +613,8 @@ class Template(TemplateTesting, TemplateCatalogue):
         check_limit()
         res = Template.__without_repeated_constants(res)
         expanded_program = SymbolicProgram.of(res)
+        if return_theories:
+            return expanded_program, theory_names(program_theories), theory_options(program_theory_options)
         if return_tests:
             return expanded_program, templates, tuple(program_tests), SymbolicProgram.of(source)
         if return_templates:
@@ -563,7 +633,9 @@ class Template(TemplateTesting, TemplateCatalogue):
 
     def __str__(self):
         shared_costs = "\n__shared_costs__." if self.shared_costs else ""
-        return f"""__template__({clingo.String(str(self.name))}).{shared_costs}\n{self.program}\n__end__."""
+        options = "".join(f", {clingo.String(option)}" for option in self.theory_options)
+        theories = "".join(f"\n__theory__({theory}{options})." for theory in self.theories)
+        return f"""__template__({clingo.String(str(self.name))}).{shared_costs}{theories}\n{self.program}\n__end__."""
 
     @staticmethod
     def __without_repeated_constants(rules: list[SymbolicRule]) -> list[SymbolicRule]:
@@ -588,13 +660,33 @@ class Template(TemplateTesting, TemplateCatalogue):
         return self.instantiate_application(utils.uuid(), kwargs)
 
     def instantiate_application(self, application_id: str, mapping: dict[str, Predicate]) -> SymbolicProgram:
+        """See `__instantiate`; the rules of the template that are not in a `#program` part of its own go to the
+        `base` part."""
+        return SymbolicProgram.of(Template.__BASE_PART
+                                  if Template.__is_program_part(rule, Template.__APPLICATION_PART_NAME) else rule
+                                  for rule in self.__instantiate(application_id, mapping))
+
+    def __instantiate(self, application_id: str, mapping: dict[str, Predicate]) -> SymbolicProgram:
         """Instantiate the template: rename predicates as in `mapping`, local predicates `__x` (but not dunder
-        predicates `__x__`, which are kept as they are) as `__x_<application_id>`, and static predicates `__static_x` as `_static_x_<static_id>`; weak constraints get the
+        predicates `__x__`, which are kept as they are) as `__x_<application_id>`, and static predicates `__static_x` as `_static_x_<static_id>`; theory variables (see `SymbolicRule.theory_variables`) are renamed in the same way inside theory atoms; weak constraints get the
         term `"__application_<application_id>"` at the end of their tuple (unless the template has shared costs)."""
         Template.__init_core_templates()
         for arg in mapping:
             validate("kwargs", arg.startswith('__'), equals=False,
                      help_msg="Local (or dunder) predicates cannot be renamed externally.")
+        theory_mapping = {}  # theory variables are renamed as predicates, but only inside theory atoms
+        constants = set(name for rule in self.program for name in rule.constant_names)
+        for rule in self.program:
+            for variable in rule.theory_variables:
+                key = f"{variable.name}/{variable.arity}"
+                if variable.arity == 0 and variable.name in constants:
+                    continue
+                if key in mapping or variable.name in mapping:
+                    theory_mapping[key] = mapping[key if key in mapping else variable.name].name
+                elif variable.name.startswith('__static_') and not variable.name.endswith('__'):
+                    theory_mapping[key] = f"{variable.name[1:]}_{self.static_id}"
+                elif variable.name.startswith('__') and not variable.name.endswith('__'):
+                    theory_mapping[key] = f"{variable.name}_{application_id}"
         mapping = {**mapping}
         for predicate in self.program.predicates:
             if not predicate.name.endswith('__'):
@@ -603,6 +695,8 @@ class Template(TemplateTesting, TemplateCatalogue):
                 elif predicate.name.startswith('__'):
                     mapping[predicate.name] = Predicate.parse(f"{predicate.name}_{application_id}")
         program = self.program.apply_predicate_renaming(**mapping)
+        if theory_mapping:
+            program = SymbolicProgram.of(rule.apply_theory_variable_renaming(theory_mapping) for rule in program)
         if self.shared_costs or not any(rule.is_weak_constraint for rule in program):
             return program
         term = SymbolicTerm.of_string(f"{Template.APPLICATION_TERM_PREFIX}{application_id}")

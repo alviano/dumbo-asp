@@ -34,8 +34,8 @@ def test_metadata_of_user_templates():
 __template__("@test/double").
     __doc__("Double the numbers in `number/1`.").
     __topic__("utilities").
-    __input__("number", 1, "the numbers").
-    __output__("double", 1, "twice the numbers").
+    __input__(number, 1, "the numbers").
+    __output__(double, 1, "twice the numbers").
     __example__.
         n(1). n(3).
         __apply_template__("@test/double", (number, n), (double, d)).
@@ -88,8 +88,8 @@ def test_lint_reports_undeclared_predicates():
 __template__("@test/undeclared").
     __doc__("Some doc.").
     __topic__("utilities").
-    __input__("a", 1, "declared and used").
-    __input__("c", 1, "declared, not used").
+    __input__(a, 1, "declared and used").
+    __input__(c, 1, "declared, not used").
     __example__.
         __apply_template__("@test/undeclared").
         __expect__(sat).
@@ -108,10 +108,10 @@ def test_lint_checks_the_role_of_predicates():
 __template__("@test/roles").
     __doc__("Some doc.").
     __topic__("utilities").
-    __input__("a", 1, "read").
-    __input__("a", 1, "read again").
-    __input__("c", 1, "derived, but declared as input").
-    __output__("b", 1, "read, but declared as output").
+    __input__(a, 1, "read").
+    __input__(a, 1, "read again").
+    __input__(c, 1, "derived, but declared as input").
+    __output__(b, 1, "read, but declared as output").
     __example__.
         a(1).
         __apply_template__("@test/roles").
@@ -134,9 +134,9 @@ def test_lint_accepts_a_predicate_both_input_and_output():
 __template__("@test/extend").
     __doc__("Some doc.").
     __topic__("utilities").
-    __input__("reach", 1, "the nodes reached at the start").
-    __input__("link", 2, "the links").
-    __output__("reach", 1, "the nodes reached").
+    __input__(reach, 1, "the nodes reached at the start").
+    __input__(link, 2, "the links").
+    __output__(reach, 1, "the nodes reached").
     __example__.
         reach(1).
         link(1,2).
@@ -218,7 +218,7 @@ def test_search_shows_family_arity():
 def test_describe():
     text = Template.describe("@dumbo/runs in line")
     assert "Interface:" in text
-    assert "output run/4:" in text
+    assert "output   run/4:" in text
     assert "Example:\n  filled(1,1).\n  filled(1,2).\n  filled(1,4).\n" in text
     assert "Test 'gaps and order':" in text
     assert "Variants: @dumbo/exact copy (arity 0)" in Template.describe("@dumbo/exact copy (arity N)")
@@ -268,3 +268,14 @@ def test_readme_program_tests_example():
     program_outcomes = [outcome for outcome in outcomes if not outcome.template]
     assert [(outcome.test, outcome.passed) for outcome in program_outcomes] == [
         ("sizes are quadrupled", True), ("with more items", True)]
+
+
+@pytest.mark.parametrize("name", ["()", '"p q"', '""', "1", "f(x)", "P"])
+def test_invalid_metadata_names(name):
+    with pytest.raises(ValueError, match="Expected a name"):
+        Template.expand_program(SymbolicProgram.parse(f'__template__("t"). __input__({name}, 1). p(1). __end__.'))
+
+
+def test_names_with_primes():
+    _, templates = Template.expand_program(SymbolicProgram.parse('''__template__("t"). __input__(clue', 1). q :- clue'(1). __end__.'''), return_templates=True)
+    assert templates["t"].metadata.interface[0].name == "clue'"

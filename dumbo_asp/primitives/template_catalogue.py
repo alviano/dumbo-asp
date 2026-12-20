@@ -21,6 +21,7 @@ class CatalogueEntry:
     templates: tuple[str, ...]
     guaranteed: str | None = None
     family_arity: int | None = None
+    theories: tuple[str, ...] = ()
 
     @property
     def summary(self) -> str:
@@ -105,6 +106,7 @@ class TemplateCatalogue:
                 templates=tuple(family_members),
                 guaranteed=guaranteed if cls.is_core_template(guaranteed) else None,
                 family_arity=FAMILY_REPRESENTATIVE_ARITY if key in FAMILIES else None,
+                theories=representative.theories,
             ))
         order = {value: index for index, value in enumerate(cls.TOPICS)}
         entries.sort(key=lambda entry: order.get(entry.topic, len(order)))
@@ -179,7 +181,10 @@ class TemplateCatalogue:
                      max_summary_length: int = 100) -> str:
         lines = [f"{entry.name}: {entry.short_summary(max_summary_length)}",
                  f"  in {entry.interface_str('input', with_descriptions=with_descriptions)}"
-                 f"; out {entry.interface_str('output', with_descriptions=with_descriptions)}"]
+                 f"; out {entry.interface_str('output', with_descriptions=with_descriptions)}"
+                 + (f"; variables {entry.interface_str('variable', with_descriptions=with_descriptions)}"
+                    if any(predicate.role == "variable" for predicate in entry.interface) else "")
+                 + (f"; theory {', '.join(entry.theories)}" if entry.theories else "")]
         lines.extend(f"  {line}" for line in entry.example.split('\n') if line.startswith("__apply_template__"))
         if entry.guaranteed:
             lines.append("  also: guaranteed")
@@ -221,9 +226,12 @@ class TemplateCatalogue:
         if entry.guaranteed and name != entry.guaranteed:
             lines.append(f"Variant {entry.guaranteed!r}: same output, plus __debug__ atoms if the output is "
                          f"also derived outside the template.")
+        if template.theories:
+            lines.append(f"Theory: {', '.join(template.theories)}"
+                         + (f" ({' '.join(template.theory_options)})" if template.theory_options else ""))
         lines.append("Interface:")
         for predicate in template.metadata.interface:
-            lines.append(f"  {predicate.role:6} {predicate}: {predicate.description}")
+            lines.append(f"  {predicate.role:8} {predicate}: {predicate.description}")
         lines.append("Example:")
         lines.extend(f"  {line}" for line in template.metadata.example.split('\n'))
         for test in template.metadata.tests:

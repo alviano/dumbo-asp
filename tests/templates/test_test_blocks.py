@@ -9,8 +9,8 @@ DOUBLE = """
 __template__("@test/double").
     __doc__("Double the numbers in `number/1`.").
     __topic__("utilities").
-    __input__("number", 1, "the numbers").
-    __output__("double", 1, "twice the numbers").
+    __input__(number, 1, "the numbers").
+    __output__(double, 1, "twice the numbers").
     __example__.
         n(1).
         __apply_template__("@test/double", (number, n), (double, d)).
@@ -164,8 +164,8 @@ def test_lint_checks_test_blocks():
 __template__("@test/other").
     __doc__("Copy.").
     __topic__("utilities").
-    __input__("number", 1).
-    __output__("copy", 1).
+    __input__(number, 1).
+    __output__(copy, 1).
     __example__.
         __apply_template__("@test/other").
     __end_example__.

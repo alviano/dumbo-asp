@@ -4,8 +4,8 @@ __template__("@dumbo/value precedence").
         "Each solution up to renaming of the values is kept once. Typical uses: colors in graph coloring, bins or teams with no identity."
     ).
     __topic__("symmetry breaking").
-    __input__("value", 1, "the interchangeable values").
-    __input__("assign", 2, "(Element,Value), one value per element").
+    __input__(value, 1, "the interchangeable values").
+    __input__(assign, 2, "(Element,Value), one value per element").
 
     __example__.
         color(r). color(g).
@@ -52,8 +52,8 @@ __template__("@dumbo/ordered interchangeable groups").
         "Each grouping up to renumbering is kept once. Typical uses: bins in bin packing, identical machines, tables of a seating plan."
     ).
     __topic__("symmetry breaking").
-    __input__("group", 1, "the group numbers").
-    __input__("in_group", 2, "(Element,Group)").
+    __input__(group, 1, "the group numbers").
+    __input__(in_group, 2, "(Element,Group)").
 
     __example__.
         bin(1..2).
@@ -105,9 +105,9 @@ __template__("@dumbo/guess partition").
         "Symmetric solutions are removed: groups are numbered in order of their smallest element (in natural order), so each partition is guessed once."
     ).
     __topic__("sets and counting").
-    __input__("element", 1, "the elements").
-    __input__("max_groups", 1, "the maximum number of groups").
-    __output__("in_group", 2, "(Element,Group), Group in 1..max_groups").
+    __input__(element, 1, "the elements").
+    __input__(max_groups, 1, "the maximum number of groups").
+    __output__(in_group, 2, "(Element,Group), Group in 1..max_groups").
 
     __example__.
         guest(a). guest(b).
@@ -151,9 +151,9 @@ __template__("@dumbo/lexicographically ordered rows").
         "Every row must have one value per position. Typical uses: identical machines or vehicles with guessed schedules, interchangeable rows of a matrix."
     ).
     __topic__("symmetry breaking").
-    __input__("row", 1, "the interchangeable rows").
-    __input__("position", 1, "the positions compared, in natural order").
-    __input__("value", 3, "(Row,Pos,Value), one per row and position").
+    __input__(row, 1, "the interchangeable rows").
+    __input__(position, 1, "the positions compared, in natural order").
+    __input__(value, 3, "(Row,Pos,Value), one per row and position").
 
     __example__.
         machine(1..2).

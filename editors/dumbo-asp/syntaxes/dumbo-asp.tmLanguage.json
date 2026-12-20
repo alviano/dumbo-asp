@@ -104,12 +104,12 @@
         {
           "comment": "metadata of a template",
           "name": "storage.type.metadata.dumbo-asp",
-          "match": "\\b__(doc|topic|input|output|shared_costs)__\\b"
+          "match": "\\b__(doc|topic|input|output|variable|theory|shared_costs)__\\b"
         },
         {
           "comment": "expectations of tests",
           "name": "support.function.expectation.dumbo-asp",
-          "match": "\\b__(expect|expect_model|expect_models|expect_true|expect_false|expect_possible|expect_cost|expect_answer_set|expect_no_answer_set|expect_horizon|project|timeout|input_file|max_steps)__\\b"
+          "match": "\\b__(expect|expect_model|expect_models|expect_true|expect_false|expect_possible|expect_cost|expect_answer_set|expect_no_answer_set|expect_horizon|expect_value|project|timeout|input_file|max_steps)__\\b"
         },
         {
           "name": "keyword.other.debug.dumbo-asp",
@@ -131,6 +131,11 @@
         {
           "name": "support.function.aggregate.dumbo-asp",
           "match": "#(count|sum\\+?|min|max)\\b"
+        },
+        {
+          "comment": "theory atoms, as &diff and &sum",
+          "name": "support.function.theory.dumbo-asp",
+          "match": "&[a-z][A-Za-z0-9_]*\\b"
         },
         {
           "name": "constant.language.dumbo-asp",

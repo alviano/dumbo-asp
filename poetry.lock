@@ -205,6 +205,75 @@ files = [
 ]
 
 [[package]]
+name = "clingcon"
+version = "5.2.2"
+description = "CFFI-based bindings to the clingcon solver."
+optional = true
+python-versions = ">=3.9"
+groups = ["main"]
+markers = "extra == \"clingcon\" or extra == \"theories\""
+files = [
+    {file = "clingcon-5.2.2-cp310-cp310-macosx_10_9_x86_64.whl", hash = "sha256:b23d5a5f857680cde8c3440b4f6640159dc4e689e5c5533c75e1ad1f0781a8c2"},
+    {file = "clingcon-5.2.2-cp310-cp310-macosx_11_0_arm64.whl", hash = "sha256:06e4a4f80350068944d17a84f2f4117558e8ba58031508cbf3cd3764be6d00ee"},
+    {file = "clingcon-5.2.2-cp310-cp310-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:40228302fce1f9c00e81f3b21100c5545de476d89f0a3903e18c8fc6bf90533b"},
+    {file = "clingcon-5.2.2-cp310-cp310-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:8968850f58fac0c47a3eb352fb9be164e1de52ecfcc34f568d571c406acc8492"},
+    {file = "clingcon-5.2.2-cp310-cp310-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:a505fb446c455569fd2c2750d4d9169dd1e8015a87c0ccdbbda13e7d4a8ecf86"},
+    {file = "clingcon-5.2.2-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:492d3868b6e738a10a2dcd413d1d1c8a5b566210f09bad61765757a99dc53721"},
+    {file = "clingcon-5.2.2-cp310-cp310-win_amd64.whl", hash = "sha256:18e21892781f17b262a22871ce6e2fced4d8a91e26501400f89b9e92f4537125"},
+    {file = "clingcon-5.2.2-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:5b0c9c7e5b2fe25000fa572f6f3e810a7d378ac161e329a48e65fd0be37fd7e1"},
+    {file = "clingcon-5.2.2-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:e432729aa35d10ea3807a4e0c65a2592eea327c3a612af3b821d39bef77970c8"},
+    {file = "clingcon-5.2.2-cp311-cp311-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:f0ea9637bf14e8098e975619bbf743291abddd358eae3afa86b9ad8f6265da40"},
+    {file = "clingcon-5.2.2-cp311-cp311-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:f89160d07b5bf449d0bed0a021413563b998a947263189e643305d12321ab19d"},
+    {file = "clingcon-5.2.2-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:fd86831de76b0701706e4a563a67918d1edd50a5765ccd14ca3e611b34f3df53"},
+    {file = "clingcon-5.2.2-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:96b9bbbdc001ce281f44ae59d7eb52d61654fc59a62578f865ec0ac22d3b3cfc"},
+    {file = "clingcon-5.2.2-cp311-cp311-win_amd64.whl", hash = "sha256:205024783828870b3d593dd5831f76ea06c88aa4cddeefb3f8d012c356a12ac5"},
+    {file = "clingcon-5.2.2-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:020ceaadcf61444f3999a327b65bb1adc959cbcd90f0c7beccd1510a3a8deeb5"},
+    {file = "clingcon-5.2.2-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:e4663760643a770ab3722773b39357bca1c7b9fc8768fb9fd966c6378fa42de6"},
+    {file = "clingcon-5.2.2-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:d37c74c709a200e69739161da9dee88e54cc65e34ed7695ce46c2e4d5f85eb07"},
+    {file = "clingcon-5.2.2-cp312-cp312-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:c0b245298da540dc62cbfea692f5e7f87bc4268200ea692c9dd89ec4bef6238f"},
+    {file = "clingcon-5.2.2-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:02b8d118ddc742109cd9072005e6bd17b92495650eee254b75137a6103f8ae25"},
+    {file = "clingcon-5.2.2-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:144e000a73167406d713b90e320ad72a0b11e477a794a0ff5edfd1a3a2e1634a"},
+    {file = "clingcon-5.2.2-cp312-cp312-win_amd64.whl", hash = "sha256:4a7bedf779438b787f25133a1d796acab515111656e613ab67473225119c5e46"},
+    {file = "clingcon-5.2.2-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:3e02cccddefb230427dc9d48ce8c1983f091a853be06b523682992a603c4eaef"},
+    {file = "clingcon-5.2.2-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:1a2aa25b111863cab8fd4f75148ec76b88449df81cc2dbc57669e10a41213956"},
+    {file = "clingcon-5.2.2-cp313-cp313-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:5696fe887215f717e67ed6fb4e2e27a25532588cf932326c638995776408bef0"},
+    {file = "clingcon-5.2.2-cp313-cp313-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:9fd244c44ae70a3c14d34ecc483f4016f12966f562ef98bc476757cc4d4b23ca"},
+    {file = "clingcon-5.2.2-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:63c2a3c2aed36adee5112a6c7eec65bf93b0a7c3cd594d34aff95f75896ec513"},
+    {file = "clingcon-5.2.2-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:f51d836646f93c46398a6929e91ffdda4f75c6ae83174e74a0d8dfdb0356ee6f"},
+    {file = "clingcon-5.2.2-cp313-cp313-win_amd64.whl", hash = "sha256:5cc73ae5bf9c8220ab612e1af0b66dadeb21a7c0473e773c308c49f5c50f821a"},
+    {file = "clingcon-5.2.2-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:9a5e396eb689b2c9b1852f23671546f4dd7a172f9ee52cf039ddecea6bcaa38d"},
+    {file = "clingcon-5.2.2-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:f919341ba802d25bb55f59b7f2ad20cb7e0f43e5387613da2198496c7411f1c4"},
+    {file = "clingcon-5.2.2-cp314-cp314-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:a9b1ead9c1685670ddcec76306953858a87200e2adcef4cd657504b003e5a6d5"},
+    {file = "clingcon-5.2.2-cp314-cp314-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:5cb9b6d9db8b95650b74987f89404dc968828a515d59508fa3a689ae92c8bea1"},
+    {file = "clingcon-5.2.2-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:6715b1c6e579f8846472b97c122d569e004fa4c8a37a734d0563542a9416e0e8"},
+    {file = "clingcon-5.2.2-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:8d5ba91d082596b914178c3a8c0a59d422fb66af660125b62052948d35c7ea72"},
+    {file = "clingcon-5.2.2-cp314-cp314-win_amd64.whl", hash = "sha256:be8331ab11a6eccc177a3cab8dc74c9294c605bc5f915a939c1a1bf6b26f9b60"},
+    {file = "clingcon-5.2.2-cp314-cp314t-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:872f20f01e7017bf951b0f65fdb05f4d0189ec41a6c1a528570b8d8df9aab939"},
+    {file = "clingcon-5.2.2-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:b58182397c7c8dc9c3e495bb36e036e1f6aca17e78c7c290fed1203e084b998f"},
+    {file = "clingcon-5.2.2-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:12c427b5fdea0fb19bb5f46852976708d4db9df51fa7de1a19d8df5b86657ef4"},
+    {file = "clingcon-5.2.2-cp315-cp315-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:8953e9725c43c1698e86285de8af9584634fec22830cfef05f21d73d10951cac"},
+    {file = "clingcon-5.2.2-cp315-cp315-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:5e12977b3935c97de37aaec76d31c7c732c96e97044fc72190f41697b568228e"},
+    {file = "clingcon-5.2.2-cp315-cp315-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:65915d44967cc827d36de41d7179c450a08a4f7eaf0dfa5f4a4fe43b72526459"},
+    {file = "clingcon-5.2.2-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:b4f263dc019f60b427990647745a31b54ccae2eb7b68655b58a75beecb4386b3"},
+    {file = "clingcon-5.2.2-cp315-cp315-win_amd64.whl", hash = "sha256:e0c55b0d6e7bdd8b8d0b22dc53e2571aa5aee2fd5dc85a21abaddc303ed3966b"},
+    {file = "clingcon-5.2.2-cp315-cp315t-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:835fc7d44af71a825cdd7e4e29e253b45111bbe14df788ad51f8273385ffb086"},
+    {file = "clingcon-5.2.2-cp39-cp39-macosx_10_9_x86_64.whl", hash = "sha256:0a5e85427a6ada7fa5c20f4acdb99953352b81c51cdc0f86c38e3f9b3b706282"},
+    {file = "clingcon-5.2.2-cp39-cp39-macosx_11_0_arm64.whl", hash = "sha256:b2c59e6b400733594a532ac381a03e943bd68ce64f4a38c4b4047143c969a75e"},
+    {file = "clingcon-5.2.2-cp39-cp39-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:b34fb597195cca0c77f38aef4a04b9ea8d5a1db6c45edca9f9b1d50071571bef"},
+    {file = "clingcon-5.2.2-cp39-cp39-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:6e101ce5b1a30706797b02b453a0ccbde5e6c4bbe355f33209d5c836ac6af36b"},
+    {file = "clingcon-5.2.2-cp39-cp39-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:0176f280c898b4e0975cb698014de6a2e19938cb8243f77480c1289386568283"},
+    {file = "clingcon-5.2.2-cp39-cp39-musllinux_1_2_x86_64.whl", hash = "sha256:72594a3ecd9f542b3daba561c0a1e26505a7652c0ca8d4f24b6c2734d9ad9823"},
+    {file = "clingcon-5.2.2-cp39-cp39-win_amd64.whl", hash = "sha256:5e8d55ca7258b3d0c6f23f3ce30f01418535a2601ee270e73bff235cf8d3645a"},
+    {file = "clingcon-5.2.2-pp311-pypy311_pp80-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:fa55f13b6ea4576f4e215fea3789b684685f14117bbdc710856322acacd12ef7"},
+    {file = "clingcon-5.2.2-pp312-pypy312_pp80-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:b490aab808e9ba4b53ca8184cdbe2659efbd983c174ebb7e79476327e444fc4e"},
+    {file = "clingcon-5.2.2.tar.gz", hash = "sha256:c99ece63af9eb18e9fcf3a8e3fbc32e162f133678484ffd839de14154d8c1d8a"},
+]
+
+[package.dependencies]
+cffi = "*"
+clingo = ">=5.8,<5.9"
+
+[[package]]
 name = "clingo"
 version = "5.8.3"
 description = "CFFI-based bindings to the clingo solver."
@@ -270,6 +339,144 @@ files = [
 
 [package.dependencies]
 cffi = "*"
+
+[[package]]
+name = "clingo-dl"
+version = "1.5.1"
+description = "CFFI-based bindings to the clingo-dl solver."
+optional = true
+python-versions = ">=3.9"
+groups = ["main"]
+markers = "extra == \"dl\" or extra == \"theories\""
+files = [
+    {file = "clingo_dl-1.5.1-cp310-cp310-macosx_10_9_x86_64.whl", hash = "sha256:7f4cbd41422f9a8bcaf2c636d9f8e2249684b4183fc97866830557dd8dfebdfc"},
+    {file = "clingo_dl-1.5.1-cp310-cp310-macosx_11_0_arm64.whl", hash = "sha256:2967c35221bab7b7ce89bf6877b19d4c42ee412c5f6f7b8768c78e0c71b9b32c"},
+    {file = "clingo_dl-1.5.1-cp310-cp310-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:787ca12eeea9d465e46069ce85fe572e6b2b3490478229bf2fd8b79fa06d23be"},
+    {file = "clingo_dl-1.5.1-cp310-cp310-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:8732758353c6df6f823715f2933265b04eb7e92a01a92aa3b36ca78c2e9c0128"},
+    {file = "clingo_dl-1.5.1-cp310-cp310-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:1f1a29bd56613c1c6688e7edebe88db8d9be7b11245b46022d0e6fd06581c204"},
+    {file = "clingo_dl-1.5.1-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:21ec2569a8216a291caa0b75eb1766afefb1aa079082c7881bd1e3cbc8f365ca"},
+    {file = "clingo_dl-1.5.1-cp310-cp310-win_amd64.whl", hash = "sha256:57c0e81f0576bb6e4960e5b062b93ba3ade63d70102821c268f5f7b48e202020"},
+    {file = "clingo_dl-1.5.1-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:5bbab382cf144e7041001a10a6837bd89456cc86561eb39d65f682b5c80ae60d"},
+    {file = "clingo_dl-1.5.1-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:a76c00e8616de067d67350ef3eabb77d4a81916e2599be9f63d46c440472752e"},
+    {file = "clingo_dl-1.5.1-cp311-cp311-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:64705ccf1deb9f3a237cd1ebfaedc80dbab3bd0663db1ded1495b85943703998"},
+    {file = "clingo_dl-1.5.1-cp311-cp311-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:3e6898a7f907b4f73e626fe36ce5a8c69e340889069d912783fa463e15d685f4"},
+    {file = "clingo_dl-1.5.1-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:828a13edf1384ab8d3d64cf36234f257f94dc19725295cdd519a3e209de41b69"},
+    {file = "clingo_dl-1.5.1-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:340aa77b02899215be321f526c665134b9d47702ed977cb2da4aa386cf5d462a"},
+    {file = "clingo_dl-1.5.1-cp311-cp311-win_amd64.whl", hash = "sha256:04fb7efec6ff8681aa46ace9e1f5732efbb404efcc960d2f8cda67ffdd4d8add"},
+    {file = "clingo_dl-1.5.1-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:a552cc03f74d16d9eaab94b7d08b6e05ab9a39322486656c2ec0ed379a142d63"},
+    {file = "clingo_dl-1.5.1-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:02783263809372144e9477d857d2903161cee00561bdbe6e2c5ed306e9c2f1a8"},
+    {file = "clingo_dl-1.5.1-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:4aa78bc6fea2578c88c6a3f8cb0b46448f65a25dfc71fe41b653d5c324b096fc"},
+    {file = "clingo_dl-1.5.1-cp312-cp312-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:2de3061aa1c54aa91db1a01a5f37efb1f53f9cadce5a09befc2534e44bb46221"},
+    {file = "clingo_dl-1.5.1-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:bc7d4eeeb5b9435fa3a0c498d9e360acb17c0ed05c0cba646bbd202bba8b8a88"},
+    {file = "clingo_dl-1.5.1-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:249325a160136b7f1608afc26f10ebc74b28ad360a80758739b9d3438ffa5ac5"},
+    {file = "clingo_dl-1.5.1-cp312-cp312-win_amd64.whl", hash = "sha256:8e871b9bd257b90a7ac90d5a20b9a92ceb2659b1909b2352610dcd47da1e1d06"},
+    {file = "clingo_dl-1.5.1-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:acba9653039c02c8067f66107c8e75c02f76a9dd84f4fddfa49bc0b6c23c7ac7"},
+    {file = "clingo_dl-1.5.1-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:a4ca05e0439e5f0a59fa92356a061d031359857c696cc87b377d475cdfb1a917"},
+    {file = "clingo_dl-1.5.1-cp313-cp313-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:77732343467f60e9e04f6c3aa37791424e0c0a90fe86abcf33171a6024fe7c49"},
+    {file = "clingo_dl-1.5.1-cp313-cp313-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:3e8401b965dba4e673e9eda1e47e5f2b877ab98596b28ccde0049aebda91b12d"},
+    {file = "clingo_dl-1.5.1-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:bb6b6b68163769ed71b19f834cbd233d11284cff21feba1fa92a40a4fdb18dd1"},
+    {file = "clingo_dl-1.5.1-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:923b3321bab96e63da5ebf6b4b3917ff760436b61b747a1bc4ac8f05512c7599"},
+    {file = "clingo_dl-1.5.1-cp313-cp313-win_amd64.whl", hash = "sha256:c4803328f2930c6d9354b6938c5d1a7a1f4442531c5416a925d87103b1a17a63"},
+    {file = "clingo_dl-1.5.1-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:6231cb019c5178d55b89138a56ef6cc6ba470f475127ca97ea080b290f90b007"},
+    {file = "clingo_dl-1.5.1-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:3a9beec9a81180fe4d433b9ccd2c7ad5ab1ac1fef8b98f71face662866cb295b"},
+    {file = "clingo_dl-1.5.1-cp314-cp314-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:ade607aed34ff4e7d4e7ec1aa9b91240dea29d55d639de7f508d6b3ed10b49bd"},
+    {file = "clingo_dl-1.5.1-cp314-cp314-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:5de8fc5f6e1d5b99aed42f209d4113a2775b3fa9b83777243b8fbec9ba8ef213"},
+    {file = "clingo_dl-1.5.1-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:7e070897e9fc86a9532580e4e3de34a3a6f7a9442fae66e2db83f2f0e18533e7"},
+    {file = "clingo_dl-1.5.1-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:fbab548def2a090c3ebd3c4c479379aee9bfcfbc19fc611577ca24dd6131c0b0"},
+    {file = "clingo_dl-1.5.1-cp314-cp314-win_amd64.whl", hash = "sha256:23f30ae042a3a0953f0205517170d95169d576b0f7f657e3c76ba465665a7bc1"},
+    {file = "clingo_dl-1.5.1-cp314-cp314t-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:eedf7b11ffad1f0ac4a55ef1e74773497d3fc1b68e8a6117736037f75c2425b1"},
+    {file = "clingo_dl-1.5.1-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:da0ba9ed0f969f6886043619d7314bda0a558dbcdcd7da04f220170bacdd9a68"},
+    {file = "clingo_dl-1.5.1-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:0773a7a025cac032387e9247cbdcf432c9a87e5976979302f3389af3f895506f"},
+    {file = "clingo_dl-1.5.1-cp315-cp315-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:d7ef08737482f527dcaadfdae2c34f74d17a49887ed2b317cc9a8ef2d345a521"},
+    {file = "clingo_dl-1.5.1-cp315-cp315-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:bbfc49b5c66c3fe5bee3867820717193127382e2a24b6b4c25d187f976b7b0e1"},
+    {file = "clingo_dl-1.5.1-cp315-cp315-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:f0d45370e2137ad2a482e8ebbe322d816c31555b90eacac85d73f9bd183203e0"},
+    {file = "clingo_dl-1.5.1-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:912eaa1cea15e2311ce65f27fbc0bf68d9d9d28cdfa496fc299cf4e2cc494645"},
+    {file = "clingo_dl-1.5.1-cp315-cp315-win_amd64.whl", hash = "sha256:525ae31be9e9b93a13e80ca1637ea9cf7f4703ff6b5045ff3bae51d749c7c3ff"},
+    {file = "clingo_dl-1.5.1-cp315-cp315t-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:f65bca0ac942ed5161e61e76e24c32791ca749f9ec9c09e45578a2fd1895c368"},
+    {file = "clingo_dl-1.5.1-cp39-cp39-macosx_10_9_x86_64.whl", hash = "sha256:573f6c7895fd36d2228aac9bac6e8715e52c3cf0b5b660719b605811f773d41b"},
+    {file = "clingo_dl-1.5.1-cp39-cp39-macosx_11_0_arm64.whl", hash = "sha256:38ebc49cb5dc33bcf93d478e4e040a4aa18ca3c6e2e3dcfca70fec579ea07f23"},
+    {file = "clingo_dl-1.5.1-cp39-cp39-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:c37609c20ce222a2ef26814071e6585e4587f0fc95d6b0ea06f0917095763bf8"},
+    {file = "clingo_dl-1.5.1-cp39-cp39-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:01991d5ff8bf2c9551a29de11dcc75f179097295ad706dcdad5fb71d65499aac"},
+    {file = "clingo_dl-1.5.1-cp39-cp39-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:95db492cd2c4b17ee199058f9ec266c6fa0a992d52de567b75f1e3fca9285229"},
+    {file = "clingo_dl-1.5.1-cp39-cp39-musllinux_1_2_x86_64.whl", hash = "sha256:f9114e4fbbf547551d8dfde5f7360ca3a936cf327c5a9c37b6cc42f6bbf47c3d"},
+    {file = "clingo_dl-1.5.1-cp39-cp39-win_amd64.whl", hash = "sha256:567f34b1480d18943dfda4b1caa1e83c1a8139359902abb24d20fb6220302f1d"},
+    {file = "clingo_dl-1.5.1-pp311-pypy311_pp80-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:deaebead97af0306e19dc34d0a6777bd83583b24ed7b5309a83647a3e7672bbf"},
+    {file = "clingo_dl-1.5.1-pp312-pypy312_pp80-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:7298e01421cdeade3e82af76f917a98bf1fb3994e41f2651e25f495ddc27b091"},
+    {file = "clingo_dl-1.5.1.tar.gz", hash = "sha256:07d199d56362e4ffea09e6b4244f8c6940c95dd7158692e5e010c0c173938610"},
+]
+
+[package.dependencies]
+cffi = "*"
+clingo = ">=5.8,<5.9"
+
+[[package]]
+name = "clingo-lpx"
+version = "1.3.1"
+description = "CFFI-based bindings to the clingo-lpx solver."
+optional = true
+python-versions = ">=3.9"
+groups = ["main"]
+markers = "extra == \"lpx\" or extra == \"theories\""
+files = [
+    {file = "clingo_lpx-1.3.1-cp310-cp310-macosx_10_9_x86_64.whl", hash = "sha256:f205762b4d71122d3b39b4e376fb3c49ce26caed18b9da7b9da5c931233314d9"},
+    {file = "clingo_lpx-1.3.1-cp310-cp310-macosx_11_0_arm64.whl", hash = "sha256:33d151131bcca39980c76051a56d18de41e10a2d3349618fd5155504b9065004"},
+    {file = "clingo_lpx-1.3.1-cp310-cp310-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:79d31d4fab2939699a2b36371a212a05eb2ebabd62e317a3e82075181c11d3a9"},
+    {file = "clingo_lpx-1.3.1-cp310-cp310-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:caf07d308db9d0797af20c729682621abc93e362dbf2d9f68eb29b01848a2964"},
+    {file = "clingo_lpx-1.3.1-cp310-cp310-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:affed55bbbef7d269f40194857824adfcb4f49535b9c3d22f98fad460ad7d864"},
+    {file = "clingo_lpx-1.3.1-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:adf504fd34edd1ab912cde4be2114ad2ec470ccd400e347213f8c210d908d525"},
+    {file = "clingo_lpx-1.3.1-cp310-cp310-win_amd64.whl", hash = "sha256:62d2c35e2124ea98d0e7588dac0501ed97c9adee525eedffab15c678ea5f90de"},
+    {file = "clingo_lpx-1.3.1-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:628fa9cac1ff402fe1c25e829e3ba2ff2a0fbd493f51651885f24b5cb06c7e00"},
+    {file = "clingo_lpx-1.3.1-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:76cf450f8887c3456f0e213ed2b3f27c3597068867f21523694b0a5d44a0b7fa"},
+    {file = "clingo_lpx-1.3.1-cp311-cp311-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:a105313c10327341392f72fe3801c2744832fb743df15856b2b8acc9db535092"},
+    {file = "clingo_lpx-1.3.1-cp311-cp311-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:00a77f232bbed50b4e1ef95d6957a5eab117d9ed1197963fae576f37decb61c7"},
+    {file = "clingo_lpx-1.3.1-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:1c39e48d52b6904bf05036773fa25e2f18a8889a3989264ab3195707bf2c4f68"},
+    {file = "clingo_lpx-1.3.1-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:a23aa11efb161fccaadd4ba043400e3e4530c28f78ecc219b28b4e1798d84144"},
+    {file = "clingo_lpx-1.3.1-cp311-cp311-win_amd64.whl", hash = "sha256:72d4727324b011b1a361ba3cdd1c4f4119a55075ff9ef42cb8549aa366e906fe"},
+    {file = "clingo_lpx-1.3.1-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:b744d01a58b5cb4cbbb2b3637fa9124914624dfd2d9a960f91377517443a336a"},
+    {file = "clingo_lpx-1.3.1-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:20ff2c72f83822571378df6a4939589d25d1238df7150f5d5e26b71208c421aa"},
+    {file = "clingo_lpx-1.3.1-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:b7488cb744664d10c845830fa2c6be31d02cf64ccec96aec5c17c4831fdc6298"},
+    {file = "clingo_lpx-1.3.1-cp312-cp312-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:927107bebdaa807cdb4aec8a7f8ccef877efaa2b65e52d84baf0c0f2b5fad5ad"},
+    {file = "clingo_lpx-1.3.1-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:e3a84cdf9cb6df553dbf86e155a0c173474552efeefac4b7a48597ef041f51ae"},
+    {file = "clingo_lpx-1.3.1-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:a461f2ab4f7bef39b6d089f55c8d84a326dcc83dcd45f2dc745264bafc7efa45"},
+    {file = "clingo_lpx-1.3.1-cp312-cp312-win_amd64.whl", hash = "sha256:fc14fc532b8956f79116a48d6201008afeb2c3f89f42352da19f3c83f2446c48"},
+    {file = "clingo_lpx-1.3.1-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:49400f3de1307eb6a66b902dccbb7704db2e2594bb339ef7171a57cb836d622d"},
+    {file = "clingo_lpx-1.3.1-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:0bf9e8d439e81e1380e30649af5173d6ec262199a25370659ce467602600c241"},
+    {file = "clingo_lpx-1.3.1-cp313-cp313-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:17b659edbf6b0babbe372d806c29e0bc39ed94776c67b5c242483a1aa0624b17"},
+    {file = "clingo_lpx-1.3.1-cp313-cp313-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:99db0a3c3f989c35df90ef25943107b70befb018350de2a5eb0fe78285ffa242"},
+    {file = "clingo_lpx-1.3.1-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:934f0201713e8cc13f07d4546b5845197c067b02b3183fad9f9d70eb95d30f27"},
+    {file = "clingo_lpx-1.3.1-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:371584022042a40a2fe2f49f09e84a64649696b6d6e804c32d0b8bd4ea4262d8"},
+    {file = "clingo_lpx-1.3.1-cp313-cp313-win_amd64.whl", hash = "sha256:a185d211d87c2d56de0ab35e1ec4078c0e63ba858817ea492359c32689eefb19"},
+    {file = "clingo_lpx-1.3.1-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:0f6f53b8d03066e09647c077b5621d1b2c6011314373f5e667fb1685cb19cff2"},
+    {file = "clingo_lpx-1.3.1-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:0faec52664218c323a0cb9eb89fb9dd0a937543c05d597ee0c8f69a7f14842c0"},
+    {file = "clingo_lpx-1.3.1-cp314-cp314-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:feef8b1f6b935de4ce7ee50ea5dcb02a7fc2f12b1edc3699e3917fa9cf841c03"},
+    {file = "clingo_lpx-1.3.1-cp314-cp314-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:0805fb30cc0b4b24e8627e0343b990d72f72b58c6237b2b8f159b75f6706c8a3"},
+    {file = "clingo_lpx-1.3.1-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:be1bee79bf31c39d87fc240408d7478e1c61ebeb9831f878e1736e46fdacd1be"},
+    {file = "clingo_lpx-1.3.1-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:63a9ac44fba8f248397a46f1d6eeb3862737beb2b6ac11fa12c3f1dd4d2b8d2b"},
+    {file = "clingo_lpx-1.3.1-cp314-cp314-win_amd64.whl", hash = "sha256:37172e04ba7cb7b50ea774d89cff47abb25091916de0e42972db569b0fb28663"},
+    {file = "clingo_lpx-1.3.1-cp314-cp314t-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:032cdb276d368f7ffaf90554421d3ceda5f3ae1ba39e1b5827c370d68b4cfe0b"},
+    {file = "clingo_lpx-1.3.1-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:109392c3080d84d0f9ee63aa418826efeaa870f5fbf8bf33d780b4391141a875"},
+    {file = "clingo_lpx-1.3.1-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:ca0f332908bfcbce140469deaf581e2e33778c3ded17b76282debbb9086ea73e"},
+    {file = "clingo_lpx-1.3.1-cp315-cp315-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:8942aee05456c45a9dd7f558885f77058ad187fad795972424ad6dac71bdf7ec"},
+    {file = "clingo_lpx-1.3.1-cp315-cp315-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:098ec26edec33ef7c0f5cad76a16a4de9c6eeb250129e126cfb7f06f12d12dc4"},
+    {file = "clingo_lpx-1.3.1-cp315-cp315-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:ad3fa5f08292904c0e483060a7e852c9581f127d1bfaac48f3b25181d60fc83a"},
+    {file = "clingo_lpx-1.3.1-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:04e7eef9f4a9aa8c111822b60fd97593da28ca8032e05b6f5632823bc6aa7d01"},
+    {file = "clingo_lpx-1.3.1-cp315-cp315-win_amd64.whl", hash = "sha256:d54b119e86b30f791e57cef8a7f9230c669ee25cb932a9c69b2942475e428025"},
+    {file = "clingo_lpx-1.3.1-cp315-cp315t-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:9a08dd58614f313208ad6cfeaeadbd60137bbee9b82fbb4a6ed3fb28ca584588"},
+    {file = "clingo_lpx-1.3.1-cp39-cp39-macosx_10_9_x86_64.whl", hash = "sha256:58301035f9267507e67b67c9b026cf302f2c252db301aea02c6f656ca7366588"},
+    {file = "clingo_lpx-1.3.1-cp39-cp39-macosx_11_0_arm64.whl", hash = "sha256:c519bc7894bfb8de7ffe6719be70fd620612b1c6e2b8ab19d2a70a77eadaecd1"},
+    {file = "clingo_lpx-1.3.1-cp39-cp39-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:0ced7d4a4dd4a226680739bd60d06460b782cafaaf3eb52b668f14606a028e27"},
+    {file = "clingo_lpx-1.3.1-cp39-cp39-manylinux_2_24_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:8d8842c8e0a49fc01edebe1e70b01debfb8244ee565176f3905a95fd2ac9e403"},
+    {file = "clingo_lpx-1.3.1-cp39-cp39-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:c8be33704dad186cf7debb6ccb1bccdafb5dabc00728c045616314bcfafacca9"},
+    {file = "clingo_lpx-1.3.1-cp39-cp39-musllinux_1_2_x86_64.whl", hash = "sha256:12ffa39775d088522f6fe300fe419144713eba595257e42f1411f877d3ce0f40"},
+    {file = "clingo_lpx-1.3.1-cp39-cp39-win_amd64.whl", hash = "sha256:33e8d8872615b4d59e712e49544cf9738a2e86419c78f4273f7e05da85172c86"},
+    {file = "clingo_lpx-1.3.1-pp311-pypy311_pp80-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:361b2a95f52e7b267b0250a438e142b56ec366157f15782a825df1a10580ccd3"},
+    {file = "clingo_lpx-1.3.1-pp312-pypy312_pp80-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:6cea26d238ac1bc20bc92a12d74a8b3ce6db1922245701016f01eb8b3037b521"},
+    {file = "clingo_lpx-1.3.1.tar.gz", hash = "sha256:7d22ca220a30e70937167e9b319aba474b2947d1e554f3f96d78fde24c950ae4"},
+]
+
+[package.dependencies]
+cffi = "*"
+clingo = ">=5.8,<5.9"
 
 [[package]]
 name = "clingox"
@@ -1050,7 +1257,13 @@ decopatch = "*"
 makefun = "*"
 six = "*"
 
+[extras]
+clingcon = ["clingcon"]
+dl = ["clingo-dl"]
+lpx = ["clingo-lpx"]
+theories = ["clingcon", "clingo-dl", "clingo-lpx"]
+
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.13,<4.0"
-content-hash = "e474f4f91d64863eddf195c1f96cf17e494a0908f99c06d5327b2182e129c67b"
+content-hash = "1278314519876c5c17e46f5ebef90d8619b4ed32562e89df300fb41214c627dc"

@@ -42,7 +42,7 @@ jobs:
       - name: Add wasp to the path
         run: echo "$HOME/wasp" >> "$GITHUB_PATH"
       - name: Install dependencies
-        run: poetry install --no-interaction
+        run: poetry install --no-interaction --all-extras
       - name: Run tests, with coverage
         # -rs lists skipped tests: none is expected, as clingo and wasp are installed
         run: poetry run coverage run -m pytest -q -rs
@@ -61,7 +61,7 @@ jobs:
           python-version: "3.13"
           cache: poetry
       - name: Install dependencies
-        run: poetry install --no-interaction
+        run: poetry install --no-interaction --all-extras
       - name: Ruff
         run: poetry run ruff check .
       - name: Mypy

@@ -1,9 +1,9 @@
 __template__("@dumbo/reflexive closure").
     __doc__("Compute the reflexive closure (in `closure/2`) of the relation encoded by predicates `element/1` and `relation/2`.").
     __topic__("closures").
-    __input__("element", 1, "the elements").
-    __input__("relation", 2, "the relation").
-    __output__("closure", 2, "relation plus X-X for every element X").
+    __input__(element, 1, "the elements").
+    __input__(relation, 2, "the relation").
+    __output__(closure, 2, "relation plus X-X for every element X").
 
     __example__.
         city(a). city(b).
@@ -29,9 +29,9 @@ __template__("@dumbo/reflexive closure guaranteed").
         "If the `closure/2` predicate is altered by other rules in the program, a `__debug__` atom is produced."
     ).
     __topic__("closures").
-    __input__("element", 1, "the elements").
-    __input__("relation", 2, "the relation").
-    __output__("closure", 2, "relation plus X-X for every element X").
+    __input__(element, 1, "the elements").
+    __input__(relation, 2, "the relation").
+    __output__(closure, 2, "relation plus X-X for every element X").
 
     __example__.
         city(a). city(b).
@@ -56,8 +56,8 @@ __end__.
 __template__("@dumbo/symmetric closure").
     __doc__("Compute the symmetric closure (in `closure/2`) of the relation encoded by predicate `relation/2`.").
     __topic__("closures").
-    __input__("relation", 2, "the relation, e.g. undirected edges given in one direction").
-    __output__("closure", 2, "relation in both directions").
+    __input__(relation, 2, "the relation, e.g. undirected edges given in one direction").
+    __output__(closure, 2, "relation in both directions").
 
     __example__.
         bridge(a,b).
@@ -81,8 +81,8 @@ __template__("@dumbo/symmetric closure guaranteed").
         "If the `closure/2` predicate is altered by other rules in the program, a `__debug__` atom is produced."
     ).
     __topic__("closures").
-    __input__("relation", 2, "the relation, e.g. undirected edges given in one direction").
-    __output__("closure", 2, "relation in both directions").
+    __input__(relation, 2, "the relation, e.g. undirected edges given in one direction").
+    __output__(closure, 2, "relation in both directions").
 
     __example__.
         bridge(a,b).
@@ -105,8 +105,8 @@ __end__.
 __template__("@dumbo/transitive closure").
     __doc__("Compute the transitive closure (in `closure/2`) of the relation encoded by predicate `relation/2`.").
     __topic__("closures").
-    __input__("relation", 2, "the relation").
-    __output__("closure", 2, "X-Z if Z is reachable from X in one or more steps").
+    __input__(relation, 2, "the relation").
+    __output__(closure, 2, "X-Z if Z is reachable from X in one or more steps").
 
     __example__.
         parent(a,b). parent(b,c).
@@ -130,8 +130,8 @@ __template__("@dumbo/transitive closure guaranteed").
         "If the `closure/2` predicate is altered by other rules in the program, a `__debug__` atom is produced."
     ).
     __topic__("closures").
-    __input__("relation", 2, "the relation").
-    __output__("closure", 2, "X-Z if Z is reachable from X in one or more steps").
+    __input__(relation, 2, "the relation").
+    __output__(closure, 2, "X-Z if Z is reachable from X in one or more steps").
 
     __example__.
         parent(a,b). parent(b,c).
@@ -164,8 +164,8 @@ __template__("@dumbo/antisymmetric part").
         "The new relation is stored in predicate `closure/2`."
     ).
     __topic__("closures").
-    __input__("relation", 2, "the relation").
-    __output__("closure", 2, "X-Y of relation such that Y-X is not in relation (loops X-X are kept)").
+    __input__(relation, 2, "the relation").
+    __output__(closure, 2, "X-Y of relation such that Y-X is not in relation (loops X-X are kept)").
 
     __example__.
         likes(a,b). likes(b,a). likes(a,c). likes(c,c).
@@ -187,9 +187,9 @@ __end__.
 __template__("@dumbo/equivalence closure").
     __doc__("Compute the equivalence closure (in `closure/2`) of the relation encoded by predicates `element/1` and `relation/2`.").
     __topic__("closures").
-    __input__("element", 1, "the elements").
-    __input__("relation", 2, "the relation").
-    __output__("closure", 2, "smallest equivalence relation containing relation").
+    __input__(element, 1, "the elements").
+    __input__(relation, 2, "the relation").
+    __output__(closure, 2, "smallest equivalence relation containing relation").
 
     __example__.
         item(a). item(b). item(c).
@@ -218,9 +218,9 @@ __template__("@dumbo/equivalence closure guaranteed").
         "If the `closure/2` predicate is altered by other rules in the program, a `__debug__` atom is produced."
     ).
     __topic__("closures").
-    __input__("element", 1, "the elements").
-    __input__("relation", 2, "the relation").
-    __output__("closure", 2, "smallest equivalence relation containing relation").
+    __input__(element, 1, "the elements").
+    __input__(relation, 2, "the relation").
+    __output__(closure, 2, "smallest equivalence relation containing relation").
 
     __example__.
         item(a). item(b). item(c).
@@ -245,8 +245,8 @@ __end__.
 __template__("@dumbo/inverse relation").
     __doc__("Compute the inverse relation (in `inverse/2`) of the relation encoded by predicate `relation/2`.").
     __topic__("closures").
-    __input__("relation", 2, "the relation").
-    __output__("inverse", 2, "Y-X for every X-Y in relation (also: transpose of cell(R,C))").
+    __input__(relation, 2, "the relation").
+    __output__(inverse, 2, "Y-X for every X-Y in relation (also: transpose of cell(R,C))").
 
     __example__.
         parent(a,b).
@@ -269,8 +269,8 @@ __template__("@dumbo/inverse relation guaranteed").
         "If the `inverse/2` predicate is altered by other rules in the program, a `__debug__` atom is produced."
     ).
     __topic__("closures").
-    __input__("relation", 2, "the relation").
-    __output__("inverse", 2, "Y-X for every X-Y in relation").
+    __input__(relation, 2, "the relation").
+    __output__(inverse, 2, "Y-X for every X-Y in relation").
 
     __example__.
         parent(a,b).
@@ -293,8 +293,8 @@ __end__.
 __template__("@dumbo/relation composition").
     __doc__("Compute the relation composition (in `composed/2`) of the relation encoded by predicate `relation/2`.").
     __topic__("closures").
-    __input__("relation", 2, "the relation").
-    __output__("composed", 2, "X-Z if X-Y and Y-Z are in relation (two steps)").
+    __input__(relation, 2, "the relation").
+    __output__(composed, 2, "X-Z if X-Y and Y-Z are in relation (two steps)").
 
     __example__.
         parent(a,b). parent(b,c).
@@ -317,8 +317,8 @@ __template__("@dumbo/relation composition guaranteed").
         "If the `composed/2` predicate is altered by other rules in the program, a `__debug__` atom is produced."
     ).
     __topic__("closures").
-    __input__("relation", 2, "the relation").
-    __output__("composed", 2, "X-Z if X-Y and Y-Z are in relation (two steps)").
+    __input__(relation, 2, "the relation").
+    __output__(composed, 2, "X-Z if X-Y and Y-Z are in relation (two steps)").
 
     __example__.
         parent(a,b). parent(b,c).
@@ -343,8 +343,8 @@ __template__("@dumbo/relation is a function").
         "Require `relation/2` to be a total function from `domain/1`: every element of the domain is mapped to exactly one value."
     ).
     __topic__("closures").
-    __input__("domain", 1, "the domain").
-    __input__("relation", 2, "(Element,Value)").
+    __input__(domain, 1, "the domain").
+    __input__(relation, 2, "(Element,Value)").
 
     __example__.
         person(a). person(b).
@@ -373,7 +373,7 @@ __end__.
 __template__("@dumbo/relation is injective").
     __doc__("Require `relation/2` to be injective: no two different elements are related to the same value.").
     __topic__("closures").
-    __input__("relation", 2, "(Element,Value)").
+    __input__(relation, 2, "(Element,Value)").
 
     __example__.
         assigned_desk(ann,1). assigned_desk(bob,2).
@@ -393,8 +393,8 @@ __end__.
 __template__("@dumbo/relation is surjective").
     __doc__("Require `relation/2` to be surjective onto `codomain/1`: every element of the codomain is the value of some element.").
     __topic__("closures").
-    __input__("relation", 2, "(Element,Value)").
-    __input__("codomain", 1, "the values that must be covered").
+    __input__(relation, 2, "(Element,Value)").
+    __input__(codomain, 1, "the values that must be covered").
 
     __example__.
         shift(day). shift(night).
@@ -420,8 +420,8 @@ __template__("@dumbo/relation is a partial order").
         "For a strict order, check the reflexive closure."
     ).
     __topic__("closures").
-    __input__("element", 1, "the elements").
-    __input__("relation", 2, "the relation").
+    __input__(element, 1, "the elements").
+    __input__(relation, 2, "the relation").
 
     __example__.
         task(a). task(b). task(c).
@@ -462,8 +462,8 @@ __template__("@dumbo/relation is a total order").
         "For a strict order, check the reflexive closure."
     ).
     __topic__("closures").
-    __input__("element", 1, "the elements").
-    __input__("relation", 2, "the relation").
+    __input__(element, 1, "the elements").
+    __input__(relation, 2, "the relation").
 
     __example__.
         runner(a). runner(b).
@@ -489,8 +489,8 @@ __template__("@dumbo/transitive reduction").
         "Self-loops are dropped; the result is not meaningful for relations with cycles."
     ).
     __topic__("closures").
-    __input__("relation", 2, "the relation, without cycles (self-loops are allowed)").
-    __output__("reduction", 2, "links of relation/2 not implied by transitivity").
+    __input__(relation, 2, "the relation, without cycles (self-loops are allowed)").
+    __output__(reduction, 2, "links of relation/2 not implied by transitivity").
 
     __example__.
         precedes(a,b). precedes(b,c). precedes(a,c). precedes(a,a).
@@ -517,9 +517,9 @@ __template__("@dumbo/guess total function").
         "See `@dumbo/relation is injective` and `@dumbo/relation is surjective` to restrict it further."
     ).
     __topic__("closures").
-    __input__("domain", 1, "the domain").
-    __input__("codomain", 1, "the possible values").
-    __output__("function", 2, "(Element,Value)").
+    __input__(domain, 1, "the domain").
+    __input__(codomain, 1, "the possible values").
+    __output__(function, 2, "(Element,Value)").
 
     __example__.
         exam(math).
@@ -545,10 +545,10 @@ __template__("@dumbo/guess one-to-one assignment").
         "Every left element gets exactly one right element and every right element is used at most once; if the two sets have the same size, the assignment is a bijection. Typical uses: workers to jobs, students to projects, stable-marriage style problems."
     ).
     __topic__("closures").
-    __input__("left", 1, "the elements to assign").
-    __input__("right", 1, "the elements to assign to").
-    __input__("allowed", 2, "(Left,Right) pairs that can be assigned").
-    __output__("assign", 2, "(Left,Right)").
+    __input__(left, 1, "the elements to assign").
+    __input__(right, 1, "the elements to assign to").
+    __input__(allowed, 2, "(Left,Right) pairs that can be assigned").
+    __output__(assign, 2, "(Left,Right)").
 
     __example__.
         worker(ann). worker(bob).
@@ -576,8 +576,8 @@ __template__("@dumbo/undirected edges").
         "Self-loops are dropped. For both directions of every link, see `@dumbo/symmetric closure`."
     ).
     __topic__("graphs").
-    __input__("link", 2, "edges, in either or both directions").
-    __output__("edge", 2, "(X,Y) with X < Y for each edge").
+    __input__(link, 2, "edges, in either or both directions").
+    __output__(edge, 2, "(X,Y) with X < Y for each edge").
 
     __example__.
         road(a,b). road(b,a). road(c,b). road(c,c).

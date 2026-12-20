@@ -1,8 +1,8 @@
 __template__("@my/double").
     __doc__("Double the numbers.").
     __topic__("utilities").
-    __input__("number", 1).
-    __output__("double", 1).
+    __input__(number, 1).
+    __output__(double, 1).
 
     __example__.
         n(1).
@@ -16,8 +16,8 @@ __end__.
 __template__("@my/quadruple").
     __doc__("Quadruple the numbers, applying @my/double twice.").
     __topic__("utilities").
-    __input__("number", 1).
-    __output__("quadruple", 1).
+    __input__(number, 1).
+    __output__(quadruple, 1).
 
     __example__.
         n(3).
