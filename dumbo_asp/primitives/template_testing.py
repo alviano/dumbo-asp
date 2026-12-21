@@ -89,6 +89,7 @@ class ParsedTest:
     input_files: tuple[str, ...] = ()
     max_steps: int | None = None
     constants: tuple[tuple[str, str], ...] = ()  # __const__(name, value)
+    preferred: bool = False  # __preferred__
 
 
 @typechecked
@@ -153,7 +154,12 @@ class TemplateTesting:
       `base_path` of `test_program`;
     - `__max_steps__(n)`: the largest horizon of an incremental program (default `MAX_TEST_STEPS`);
     - `__const__(name, value)`: the value of a constant, overriding its `#const` definition (as clingo's
-      `-c name=value`).
+      `-c name=value`);
+    - `__preferred__`: the answer sets are the preferred ones according to the `#heuristic` directives of the
+      program, as with clingo's `--heuristic=Domain --enum-mode=domRec` (for example, `#heuristic p(X). [1,false]`
+      keeps the answer sets whose `p` atoms are subset-minimal; see `@dumbo/subset-minimal (arity N)`). Unlike clingo,
+      which gives one answer set for each preferred assignment of the atoms in `#heuristic`, the test sees all the
+      answer sets with a preferred assignment. Not for programs with weak constraints, theories or incremental parts.
 
     A program with `#program step(t).` or `#program check(t).` parts is incremental, and is solved as by clingo's
     `incmode`: horizon 0 grounds `base` and `check(0)`, horizon n > 0 grounds `step(n)` and `check(n)`, and the
@@ -174,7 +180,7 @@ class TemplateTesting:
     Enumeration stops at `MAX_TEST_ANSWER_SETS` answer sets: an expectation that cannot be decided by them fails,
     saying so.
     """
-    SETTINGS = ("__project__", "__timeout__", "__input_file__", "__max_steps__", "__const__")
+    SETTINGS = ("__project__", "__timeout__", "__input_file__", "__max_steps__", "__const__", "__preferred__")
     MAX_TEST_ANSWER_SETS = 10_000
     MAX_TEST_STEPS = 100
     TRUST_SCRIPTS = False
@@ -190,6 +196,7 @@ class TemplateTesting:
         input_files: list[str] = []
         max_steps: int | None = None
         constants: dict[str, str] = {}
+        preferred = False
         for rule in SymbolicProgram.parse(program):
             name = rule.head_atom.predicate_name if not rule.disabled and rule.is_normal_rule else ""
             if not (name.startswith("__expect") and name.endswith("__")) and name not in cls.SETTINGS:
@@ -231,6 +238,10 @@ class TemplateTesting:
                 check(max_steps is None, "to be given once")
                 max_steps = arguments[0].number
                 continue
+            if name == "__preferred__":
+                check(not arguments, "no arguments")
+                preferred = True
+                continue
             if name == "__const__":
                 check(len(arguments) == 2 and arguments[0].type == clingo.SymbolType.Function and
                       not arguments[0].arguments and arguments[0].positive, "a constant name and a value")
@@ -262,7 +273,7 @@ class TemplateTesting:
                       "atoms")
             expectations.append((name, arguments))
         return ParsedTest(SymbolicProgram.of(rules), tuple(expectations), projection, timeout, tuple(input_files),
-                          max_steps, tuple(sorted(constants.items())))
+                          max_steps, tuple(sorted(constants.items())), preferred)
 
     def run_test(self, test: "TestCase", *, expect_sat_by_default: bool = False, prefix: str | None = None,
                  timeout: float | None = None, base_path: Path | None = None) -> None:
@@ -359,6 +370,16 @@ class TemplateTesting:
         incremental = any(rule.ast_type == clingo.ast.ASTType.Program and
                           str(rule).split()[1].split('(')[0] in ("step", "check") for rule in statements)
         max_steps = cls.MAX_TEST_STEPS if parsed.max_steps is None else parsed.max_steps
+        if parsed.preferred:
+            if not any(rule.ast_type == clingo.ast.ASTType.Heuristic for rule in statements):
+                fail("__preferred__ needs #heuristic directives (as #heuristic p(X). [1,false], or "
+                     "@dumbo/subset-minimal)", "malformed")
+            for unsupported, found in (
+                    ("weak constraints", any(rule.ast_type == clingo.ast.ASTType.Minimize or
+                                             rule.is_weak_constraint for rule in statements)),
+                    ("theories", bool(theories)), ("incremental programs", incremental)):
+                if found:
+                    fail(f"__preferred__ is not supported with {unsupported}", "malformed")
         if not incremental:
             for name, kind in (("__max_steps__", parsed.max_steps is not None),
                                ("__expect_horizon__", any(e == "__expect_horizon__" for e, _ in expectations))):
@@ -390,6 +411,7 @@ class TemplateTesting:
             theory=theories[0] if theories else None,
             theory_options=options,
             constants=parsed.constants,
+            preferred=parsed.preferred,
             scripts=any(scripts_of(content) for content in [str(program)] + [content for _, content in inputs]),
             trust_scripts=cls.TRUST_SCRIPTS,
         )
@@ -503,8 +525,19 @@ class TestJob:
     theory: str | None = None  # the theory solving the theory atoms (see `theories.THEORIES`)
     theory_options: tuple[str, ...] = ()  # its options, as `--strict`
     constants: tuple[tuple[str, str], ...] = ()  # (name, value), as clingo's -c name=value
+    preferred: bool = False  # whether only the preferred answer sets count (see `__preferred__`)
     scripts: bool = False  # whether the program or the input files have #script blocks (run in a worker process)
     trust_scripts: bool = False  # whether any script can run, not only the harmless ones (see `scripts`)
+
+
+class _HeuristicAtoms(clingo.Observer):
+    """The program atoms of the ground #heuristic directives."""
+
+    def __init__(self) -> None:
+        self.atoms: set[int] = set()
+
+    def heuristic(self, atom: int, type_, bias: int, priority: int, condition) -> None:
+        self.atoms.add(atom)
 
 
 def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> None:
@@ -530,7 +563,11 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
     if job.scripts:  # in a worker process (see `scripts`)
         SandboxedPython.install(trusted=job.trust_scripts)
     control = clingo.Control(["--models=0", "--opt-mode=optN", "--warn=none",
+                              *(["--heuristic=Domain"] if job.preferred else []),
                               *(f"--const={name}={value}" for name, value in job.constants)])
+    heuristic_atoms = _HeuristicAtoms()
+    if job.preferred:
+        control.register_observer(heuristic_atoms)
     theory = None
     if job.theory is not None:
         try:
@@ -621,12 +658,31 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
     def facts(atoms) -> str:
         return ' '.join(sorted(str(atom) + '.' for atom in atoms)) or "(none)"
 
+    # with __preferred__, the preferred assignments of the atoms in #heuristic are computed by clingo (domRec), and
+    # the answer sets with one of them are enumerated (clingo gives one answer set for each assignment)
+    marked: list[clingo.Symbol] = []
+    preferred: set[frozenset[clingo.Symbol]] = set()
+    if job.preferred:
+        marked = [atom.symbol for atom in control.symbolic_atoms if atom.literal in heuristic_atoms.atoms]
+        solve_configuration = control.configuration.solve
+        assert isinstance(solve_configuration, clingo.Configuration)
+        solve_configuration.enum_mode = "domRec"
+
+        def on_preferred_model(model: clingo.Model) -> bool:
+            preferred.add(frozenset(atom for atom in marked if model.contains(atom)))
+            return True
+
+        solve(on_preferred_model)
+        solve_configuration.enum_mode = "auto"  # the domain heuristic does not change the answer sets
+
     # answer sets are enumerated until the expectations are decided, up to MAX_TEST_ANSWER_SETS
     kinds = set(name for name, _ in expectations)
     # answer sets compared on the values of theory variables are checked on the enumerated answer sets
+    # (also with __preferred__: a solve with assumptions finds the preferred answer sets among those with them)
     by_values = theory is not None and any(VALUE_PREDICATE in (compared(arguments) or ())
                                            for name, arguments in expectations
-                                           if name in ("__expect_answer_set__", "__expect_no_answer_set__"))
+                                           if name in ("__expect_answer_set__", "__expect_no_answer_set__")) or \
+        job.preferred and bool(kinds & {"__expect_answer_set__", "__expect_no_answer_set__"})
     # the objectives of clingcon (&minimize, &maximize) are optimized by branch and bound: each model improves the
     # previous one (its cost is the theory symbol __csp_cost), so all models are needed, and only the best count
     theory_objective = job.theory == "clingcon" and any(
@@ -660,6 +716,8 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
         nonlocal truncated
         if model.cost and not model.optimality_proven:
             return True  # with weak constraints, only optimal models count
+        if job.preferred and frozenset(atom for atom in marked if model.contains(atom)) not in preferred:
+            return True
         atoms = frozenset(model.symbols(atoms=True))
         if theory is not None:
             atoms |= value_atoms(theory, model)

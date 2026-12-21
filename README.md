@@ -187,10 +187,19 @@ A test block can also have these settings:
 | `__input_file__("path")`  | the facts (and rules) of a file are added to the test, as they are (without templates)  |
 | `__max_steps__(n)`        | the largest horizon of an incremental program (default `Template.MAX_TEST_STEPS`, 100)  |
 | `__const__(name, value)`  | the value of a constant, overriding its `#const` (as `clingo -c name=value`)            |
+| `__preferred__`           | only the answer sets preferred by the `#heuristic` directives count (see below)         |
 
 A relative path in `__input_file__` is relative to the file of the test with `dumbo-asp test`, and to the
 `base_path` argument of `Template.test_program` (by default the current directory) otherwise. The timeout interrupts
 solving, and the worker process running the test is stopped if grounding takes longer (see below).
+
+With `__preferred__`, a test sees only the answer sets preferred according to the `#heuristic` directives, as with
+`clingo --heuristic=Domain --enum-mode=domRec`: `#heuristic p(X). [1,false]` keeps the answer sets whose `p` atoms
+are subset-minimal (as applied by `@dumbo/subset-minimal (arity N)`), and `[1,true]` those where they are
+subset-maximal. clingo gives one answer set for each preferred assignment of the atoms in `#heuristic`; tests see
+all the answer sets with a preferred assignment, so that the other atoms are free. Without `__preferred__`,
+`#heuristic` does not change the answer sets. `__preferred__` is not supported with weak constraints, theories or
+incremental programs.
 
 Tests see the atoms of the answer sets: `#show` (also of terms, as `#show q(X) : p(X).`) and `#project` do not
 change them; use `__project__` instead.

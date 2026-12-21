@@ -16,6 +16,10 @@ FAMILIES = {
     "@dumbo/key on first argument (arity N)":
         "Require the first argument of `predicate/N` to be a key (N = 2..9): no two instances share it, "
         "as in a database primary key.",
+    "@dumbo/subset-minimal (arity N)":
+        "Prefer the answer sets whose `predicate/N` atoms are subset-minimal (N = 0..9), with `#heuristic`: "
+        "in tests with `__preferred__` (or clingo --heuristic=Domain --enum-mode=domRec), as for minimal "
+        "diagnoses or repairs.",
     "@dumbo/collect argument I of N":
         "Collect in `output/1` the I-th argument of every `input/N` atom (1 <= I <= N <= 9), "
         "for example the sources of the edges in `link/2`.",
@@ -109,6 +113,27 @@ __debug__("Expecting some instance of ", predicate({arity}), ", found none") :- 
                          tests=(f"{input_predicate}{args(arity)}. {input_predicate}{args(arity, 2)}.\n{apply}\n"
                                 f"__expect_model__({output_predicate}({other_arity + 1}), "
                                 f"{output_predicate}({other_arity + 2})).",))
+
+    for arity in range(10):
+        terms = ','.join('X' + str(i) for i in range(arity))
+        atom = f"predicate({terms})" if arity > 0 else "predicate"
+        choice = "ab" if arity == 0 else f"ab{args(arity)}"
+        other = "ok" if arity == 0 else f"ab{args(arity, 2)}"
+        apply = f'__apply_template__("@dumbo/subset-minimal (arity {arity})", (predicate, ab)).'
+        register(f"subset-minimal (arity {arity})\n#heuristic {atom}. [1,false]",
+                 f"Prefer the answer sets whose `predicate/{arity}` atoms are subset-minimal, with "
+                 f"`#heuristic {atom}. [1,false]`: the preference applies in tests with `__preferred__` (and in "
+                 f"clingo with `--heuristic=Domain --enum-mode=domRec`), and otherwise does not change the answer "
+                 f"sets. With several applications, the answer sets are subset-minimal on all their predicates "
+                 f"together.",
+                 topic="optimization",
+                 interface=(("predicate", arity, "input", "the predicate whose atoms are minimized"),),
+                 example=f"{{{choice}; {other}}}.\n:- not {choice}, not {other}.\n{apply}\n__preferred__.\n" +
+                         (f"__expect_models__(2).\n__expect_no_answer_set__({choice}, {other})." if arity > 0 else
+                          "__expect_model__(ok)."),
+                 tests=(f"{{{choice}; {other}}}.\n{apply}\n__preferred__.\n" +
+                        ("__expect_model__()." if arity > 0 else "__expect_false__(ab).\n__expect_models__(2)."),
+                        f"{{{choice}; {other}}}.\n{apply}\n__expect_models__(4)."))
 
     for arity in range(2, 10):
         key_terms = ','.join(['K'] + [f'X{index}' for index in range(1, arity)])

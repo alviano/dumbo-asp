@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.0 (2026-12-21)
+
+### Added
+- `__preferred__` in test blocks: only the answer sets preferred according to `#heuristic` count (as clingo's
+  `--heuristic=Domain --enum-mode=domRec`, but with all the answer sets of each preferred assignment).
+- Templates `@dumbo/subset-minimal (arity N)` (N = 0..9): prefer the answer sets whose `predicate/N` atoms are
+  subset-minimal.
+
 ## 0.17.1 (2026-12-20)
 
 ### Changed
