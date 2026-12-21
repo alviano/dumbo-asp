@@ -736,29 +736,29 @@ __end__.
 
 __template__("@dumbo/visible count along line").
     __doc__(
-        "Count (`visible_count(Line,N)`) the positions of each line seen from its start: a position with `height(Line,Pos,H)` is seen if all earlier positions are lower.",
+        "Count (`visible_count(Line,N)`) the positions of each line seen from its start: a position with `value(Line,Pos,V)` is seen if all earlier positions have lower values.",
         "Positions are compared in natural order; for the view from the other end, give the line again with reversed positions (e.g. `Pos = Size+1-Col`).",
-        "Typical use: Skyscrapers clues."
+        "Typical use: Skyscrapers clues (V is the height of a building)."
     ).
     __topic__("grids").
-    __input__(height, 3, "(Line,Pos,Height)").
+    __input__(value, 3, "(Line,Pos,Value)").
     __output__(visible_count, 2, "(Line,Number of visible positions)").
 
     __example__.
         building((row,1),1,2). building((row,1),2,1). building((row,1),3,3). building((row,1),4,3).
-        __apply_template__("@dumbo/visible count along line", (height, building), (visible_count, seen)).
+        __apply_template__("@dumbo/visible count along line", (value, building), (visible_count, seen)).
         __expect_model__(seen((row,1),2)).
     __end_example__.
 
-    __test__("increasing heights, and one position").
+    __test__("increasing values, and one position").
         building(l,1,1). building(l,2,2). building(l,3,3). building(m,1,5).
-        __apply_template__("@dumbo/visible count along line", (height, building), (visible_count, seen)).
+        __apply_template__("@dumbo/visible count along line", (value, building), (visible_count, seen)).
         __expect_model__(seen(l,3), seen(m,1)).
     __end_test__.
 
-    __line(L) :- height(L,_,_).
-    __hidden(L,P) :- height(L,P,H), height(L,P',H'), P' < P, H' >= H.
-    visible_count(L,N) :- __line(L), N = #count{P : height(L,P,_), not __hidden(L,P)}.
+    __line(L) :- value(L,_,_).
+    __hidden(L,P) :- value(L,P,H), value(L,P',H'), P' < P, H' >= H.
+    visible_count(L,N) :- __line(L), N = #count{P : value(L,P,_), not __hidden(L,P)}.
 __end__.
 
 __template__("@dumbo/polyomino placement").

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0 (2026-12-21)
+
+### Changed
+- `@dumbo/visible count along line` takes its input as `value(Line,Pos,V)` (it was `height/3`): programs mapping
+  `height` in `__apply_template__` must map `value` instead.
+
 ## 0.20.1 (2026-12-21)
 
 ### Changed
