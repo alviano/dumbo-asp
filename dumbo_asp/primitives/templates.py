@@ -14,6 +14,7 @@ from dumbo_utils.validation import validate
 from dumbo_asp import utils
 from dumbo_asp.primitives import template_cache
 from dumbo_asp.primitives.atoms import SymbolicAtom
+from dumbo_asp.primitives.clingo_options import Suggestion, resolve, suggestion
 from dumbo_asp.primitives.core_template_families import register_families
 from dumbo_asp.primitives.predicates import Predicate
 from dumbo_asp.primitives.programs import SymbolicProgram
@@ -101,6 +102,7 @@ class Template(TemplateTesting, TemplateCatalogue):
         tests: tuple[_TestCase, ...] = ()
         theories: tuple[str, ...] = ()  # declared by __theory__
         theory_options: tuple[str, ...] = ()  # declared by __theory__, after the name of the theory
+        clingo_options: tuple[Suggestion, ...] = ()  # declared by __clingo_option__
 
         @property
         def variables(self) -> tuple["Template.PredicateInfo", ...]:
@@ -131,6 +133,28 @@ class Template(TemplateTesting, TemplateCatalogue):
     shared_costs: bool = False
     theories: tuple[str, ...] = ()  # the theories needed: declared, and of the templates it applies
     theory_options: tuple[str, ...] = ()  # the options of the theory: declared, and of the templates it applies
+    clingo_options: tuple[Suggestion, ...] = ()  # the suggested clingo options: declared, and of applied templates
+
+    @dataclasses.dataclass(frozen=True)
+    class Expansion:
+        """An expanded program, and what it needs: theories (and their options), and the clingo options suggested
+        by it and by the templates it applies (see `clingo_options`), with the conflicts among them."""
+        program: SymbolicProgram
+        theories: tuple[str, ...] = ()
+        theory_options: tuple[str, ...] = ()
+        clingo_options: tuple[str, ...] = ()
+        clingo_option_conflicts: tuple[str, ...] = ()
+
+        def header(self) -> str:
+            """Comments with what the program needs, to run it with clingo (empty if nothing is needed)."""
+            lines = [f"% theory: {', '.join(self.theories)}" + (f" ({' '.join(self.theory_options)})"
+                                                                if self.theory_options else "")] \
+                if self.theories else []
+            if self.clingo_options:
+                lines.append(f"% clingo options: {' '.join(self.clingo_options)}")
+            lines.extend(f"% conflicting clingo options (left to the default): {conflict}"
+                         for conflict in self.clingo_option_conflicts)
+            return '\n'.join(lines)
 
     __core_templates: ClassVar[dict[str, "Template"] | None] = None
     __core_templates_directory = Path(__file__).parent.parent / "templates"
@@ -148,7 +172,8 @@ class Template(TemplateTesting, TemplateCatalogue):
         "constraints",
         "theories",
     ]]
-    __METADATA_PREDICATES = ("__topic__", "__input__", "__output__", "__variable__", "__theory__", "__example__",
+    __METADATA_PREDICATES = ("__topic__", "__input__", "__output__", "__variable__", "__theory__", "__clingo_option__",
+                             "__example__",
                              "__test__")
     APPLICATION_TERM_PREFIX = "__application_"
     __core_digest: ClassVar[str | None] = None
@@ -276,6 +301,8 @@ class Template(TemplateTesting, TemplateCatalogue):
                 role=name.strip('_'),
                 description=arguments[2].string_value() if len(arguments) == 3 else "",
             ))
+        elif name == "__clingo_option__":
+            metadata["clingo_options"].append(Template.__clingo_option_of(arguments))
         elif name == "__theory__":
             theory, options = Template.__theory_of(arguments)
             metadata["theories"].append(theory)
@@ -286,6 +313,23 @@ class Template(TemplateTesting, TemplateCatalogue):
                              f'{name} is a block of rules: {name}("name"). ... __end_{name.strip("_")}__.')
         else:
             raise ValueError(f"Unknown metadata predicate: {name}")
+
+    @staticmethod
+    def __clingo_option_of(arguments) -> Suggestion:
+        """The suggestion in `__clingo_option__("--option", "value", Weight, Priority)`: the value is omitted for a
+        flag, and weight and priority are optional."""
+        validate("__clingo_option__ arity", len(arguments), min_value=1, max_value=4)
+        validate("__clingo_option__ option", arguments[0].is_string(), equals=True, help_msg="{message}",
+                 message=f"Expected the option as a string, as \"--opt-strategy\": {arguments[0]}")
+        value = arguments[1].string_value() if len(arguments) > 1 and arguments[1].is_string() else ""
+        numbers = arguments[2:] if len(arguments) > 1 and arguments[1].is_string() else arguments[1:]
+        validate("__clingo_option__ weight and priority", len(numbers), max_value=2, help_msg="{message}",
+                 message="Expected __clingo_option__(\"--option\", \"value\", Weight, Priority)")
+        for argument in numbers:
+            validate("__clingo_option__ weight and priority", argument.is_int(), equals=True, help_msg="{message}",
+                     message=f"Expected the value as a string, and integers for the weight and the priority: "
+                             f"{argument}")
+        return suggestion(arguments[0].string_value(), value, *(argument.int_value() for argument in numbers))
 
     @staticmethod
     def __theory_of(arguments) -> tuple[str, tuple[str, ...]]:
@@ -359,7 +403,19 @@ class Template(TemplateTesting, TemplateCatalogue):
         Template.__init_core_templates()
         if prefix == "auto":
             prefix = Template.auto_prefix(program)
-        return Template.__expand_program(program, ids=ApplicationIds(prefix), limit=limit, return_theories=True)
+        expansion = Template.expand(program, limit=limit, prefix=prefix)
+        return expansion.program, expansion.theories, expansion.theory_options
+
+    @staticmethod
+    def expand(program: SymbolicProgram, *, limit: int = 100_000, prefix: str | None = None) -> "Template.Expansion":
+        """Expand the program (see `expand_program`), and give what it needs (see `Template.Expansion`)."""
+        Template.__init_core_templates()
+        if prefix == "auto":
+            prefix = Template.auto_prefix(program)
+        expanded, theories, options, suggestions = Template.__expand_program(
+            program, ids=ApplicationIds(prefix), limit=limit, return_theories=True)
+        chosen, conflicts = resolve(suggestions)
+        return Template.Expansion(expanded, theories, options, chosen, conflicts)
 
     @staticmethod
     def test_program(program: SymbolicProgram, *, lint: bool = True, timeout: float | None = None,
@@ -441,6 +497,7 @@ class Template(TemplateTesting, TemplateCatalogue):
         res: list[SymbolicRule] = []
         program_theories: set[str] = set()  # the theories of the program: __theory__ and the templates it applies
         program_theory_options: set[str] = set()
+        program_clingo_options: set[Suggestion] = set()
         # the #program part of the rules read so far: in the program, base at the beginning; in a template, None
         # until its first #program statement (its rules go to the part where it is applied)
         program_part: SymbolicRule | None = Template.__BASE_PART
@@ -502,7 +559,7 @@ class Template(TemplateTesting, TemplateCatalogue):
                 validate("not seen", rule.head_atom.arguments[0].string_value() not in templates, equals=True)
                 template_under_read = (rule.head_atom.arguments[0].string_value(), [], [],
                                        {"topic": "", "interface": [], "example": "", "tests": [], "theories": [],
-                                        "theory_options": []}, [False], set(), set())
+                                        "theory_options": [], "clingo_options": []}, [False], set(), set(), set())
                 template_part = None
             elif rule.head_atom.predicate_name == "__end__":
                 validate("empty body", rule.is_fact, equals=True)
@@ -522,12 +579,15 @@ class Template(TemplateTesting, TemplateCatalogue):
                                             tests=tuple(metadata["tests"]),
                                             theories=theory_names(metadata["theories"]),
                                             theory_options=theory_options(metadata["theory_options"]),
+                                            clingo_options=tuple(sorted(set(metadata["clingo_options"]))),
                                         ),
                                         static_id=ids.next(),
                                         shared_costs=template_under_read[4][0],
                                         theories=theory_names(template_under_read[5] | set(metadata["theories"])),
                                         theory_options=theory_options(template_under_read[6] |
-                                                                      set(metadata["theory_options"])))
+                                                                      set(metadata["theory_options"])),
+                                        clingo_options=tuple(sorted(template_under_read[7] |
+                                                                    set(metadata["clingo_options"]))))
                 if register_templates:
                     Template.__templates()[template_under_read[0]] = the_template
                 else:
@@ -553,9 +613,11 @@ class Template(TemplateTesting, TemplateCatalogue):
                 if template_under_read is None:
                     program_theories.update(template.theories)
                     program_theory_options.update(template.theory_options)
+                    program_clingo_options.update(template.clingo_options)
                 else:
                     template_under_read[5].update(template.theories)
                     template_under_read[6].update(template.theory_options)
+                    template_under_read[7].update(template.clingo_options)
                 if template_under_read is None:
                     if trace:
                         res.append(rule.disable())
@@ -593,6 +655,9 @@ class Template(TemplateTesting, TemplateCatalogue):
                 theory, options = Template.__theory_of(rule.head_atom.arguments)
                 program_theories.add(theory)
                 program_theory_options.update(options)
+            elif rule.head_atom.predicate_name == "__clingo_option__" and template_under_read is None:
+                validate("empty body", rule.is_fact, equals=True)
+                program_clingo_options.add(Template.__clingo_option_of(rule.head_atom.arguments))
             elif rule.head_atom.predicate_name in Template.__METADATA_PREDICATES:
                 validate("empty body", rule.is_fact, equals=True)
                 validate("metadata for templates only", template_under_read is not None, equals=True)
@@ -614,7 +679,8 @@ class Template(TemplateTesting, TemplateCatalogue):
         res = Template.__without_repeated_constants(res)
         expanded_program = SymbolicProgram.of(res)
         if return_theories:
-            return expanded_program, theory_names(program_theories), theory_options(program_theory_options)
+            return expanded_program, theory_names(program_theories), theory_options(program_theory_options), \
+                tuple(sorted(program_clingo_options))
         if return_tests:
             return expanded_program, templates, tuple(program_tests), SymbolicProgram.of(source)
         if return_templates:
@@ -635,6 +701,9 @@ class Template(TemplateTesting, TemplateCatalogue):
         shared_costs = "\n__shared_costs__." if self.shared_costs else ""
         options = "".join(f", {clingo.String(option)}" for option in self.theory_options)
         theories = "".join(f"\n__theory__({theory}{options})." for theory in self.theories)
+        theories += "".join(f"\n__clingo_option__({clingo.String(f'--{option}')}, "
+                            + (f"{clingo.String(value)}, " if value else "") + f"{weight}, {priority})."
+                            for option, value, weight, priority in self.clingo_options)
         return f"""__template__({clingo.String(str(self.name))}).{shared_costs}{theories}\n{self.program}\n__end__."""
 
     @staticmethod

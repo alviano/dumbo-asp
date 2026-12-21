@@ -104,7 +104,7 @@
         {
           "comment": "metadata of a template",
           "name": "storage.type.metadata.dumbo-asp",
-          "match": "\\b__(doc|topic|input|output|variable|theory|shared_costs)__\\b"
+          "match": "\\b__(doc|topic|input|output|variable|theory|clingo_option|shared_costs)__\\b"
         },
         {
           "comment": "expectations of tests",

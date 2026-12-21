@@ -4,6 +4,7 @@ __template__("@dumbo/satisfy clauses").
         "A clause with `weight(Clause,W)` is soft: violating it costs W at priority `level/1` (default 0), as in weighted MaxSAT. Variables are the ones occurring in some clause."
     ).
     __topic__("logic and constraints").
+    __clingo_option__("--opt-strategy", "usc,oll,stratify").
     __input__(positive, 2, "(Clause,Var): Var occurs positively in Clause").
     __input__(negative, 2, "(Clause,Var): Var occurs negatively in Clause").
     __input__(weight, 2, "optional (Clause,W) for soft clauses").

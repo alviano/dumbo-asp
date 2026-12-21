@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, NoReturn, cast
 import clingo
 import clingo.ast
 
+from dumbo_asp.primitives.clingo_options import resolve
 from dumbo_asp.primitives.predicates import Predicate
 from dumbo_asp.primitives.programs import SymbolicProgram
 from dumbo_asp.primitives.rules import SymbolicRule
@@ -113,6 +114,11 @@ class TemplateTesting:
         @staticmethod
         def expand_program_with_theories(program: SymbolicProgram) \
                 -> tuple[SymbolicProgram, tuple[str, ...], tuple[str, ...]]: ...
+
+        @staticmethod
+        def expand(program: SymbolicProgram) -> Any: ...
+
+        clingo_options: tuple[tuple[str, str, int, int], ...]
 
         def predicates(self) -> tuple[Predicate, ...]: ...
 
@@ -352,8 +358,8 @@ class TemplateTesting:
             except OSError as error:
                 fail(f"cannot read the input file {file}: {error.strerror or error}", "__input_file__", [file])
         # the rules of the test start in the base part, wherever the prefix ends
-        program, theories, options = cls.expand_program_with_theories(
-            SymbolicProgram.parse(prefix + "\n#program base.\n" + str(parsed.rules)))
+        expansion = cls.expand(SymbolicProgram.parse(prefix + "\n#program base.\n" + str(parsed.rules)))
+        program, theories, options = expansion.program, expansion.theories, expansion.theory_options
         statements = list(program)
         for _, content in inputs:  # input files are checked by clingo, when they cannot be parsed here
             try:
@@ -412,6 +418,9 @@ class TemplateTesting:
             theory_options=options,
             constants=parsed.constants,
             preferred=parsed.preferred,
+            # __preferred__ needs the domain heuristic
+            clingo_options=tuple(option for option in expansion.clingo_options
+                                 if not (parsed.preferred and option.startswith("--heuristic="))),
             scripts=any(scripts_of(content) for content in [str(program)] + [content for _, content in inputs]),
             trust_scripts=cls.TRUST_SCRIPTS,
         )
@@ -497,6 +506,8 @@ class TemplateTesting:
             res.append(f"{name}/{arity} is a theory variable not declared by __variable__")
         for name, arity in sorted(declared_variables - variables):
             res.append(f"{name}/{arity} is declared by __variable__ but not used in theory atoms")
+        for conflict in resolve(self.clingo_options)[1]:
+            res.append(f"conflicting clingo options, left to the default: {conflict}")
         if len(self.theories) > 1:
             res.append(f"the template needs the theories {', '.join(self.theories)}, but a test can use only one")
         if not self.theories and not own_theory and any(rule.has_theory_atoms for rule in self.program):
@@ -526,6 +537,7 @@ class TestJob:
     theory_options: tuple[str, ...] = ()  # its options, as `--strict`
     constants: tuple[tuple[str, str], ...] = ()  # (name, value), as clingo's -c name=value
     preferred: bool = False  # whether only the preferred answer sets count (see `__preferred__`)
+    clingo_options: tuple[str, ...] = ()  # the suggested options of the search (see `clingo_options`)
     scripts: bool = False  # whether the program or the input files have #script blocks (run in a worker process)
     trust_scripts: bool = False  # whether any script can run, not only the harmless ones (see `scripts`)
 
@@ -562,9 +574,13 @@ def check_test(job: TestJob, progress: Callable[[str], None] | None = None) -> N
                      f"with Template.TRUST_SCRIPTS = True (dumbo-asp test --trust-scripts)", "__script__", [reason])
     if job.scripts:  # in a worker process (see `scripts`)
         SandboxedPython.install(trusted=job.trust_scripts)
-    control = clingo.Control(["--models=0", "--opt-mode=optN", "--warn=none",
-                              *(["--heuristic=Domain"] if job.preferred else []),
-                              *(f"--const={name}={value}" for name, value in job.constants)])
+    try:
+        control = clingo.Control(["--models=0", "--opt-mode=optN", "--warn=none", *job.clingo_options,
+                                  *(["--heuristic=Domain"] if job.preferred else []),
+                                  *(f"--const={name}={value}" for name, value in job.constants)])
+    except RuntimeError as error:
+        fail(f"clingo does not accept the options {' '.join(job.clingo_options)}: {error}", "__clingo_option__",
+             job.clingo_options)
     heuristic_atoms = _HeuristicAtoms()
     if job.preferred:
         control.register_observer(heuristic_atoms)

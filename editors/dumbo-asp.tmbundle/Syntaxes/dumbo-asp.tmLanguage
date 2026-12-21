@@ -116,7 +116,7 @@
 					<key>comment</key>
 					<string>metadata of a template</string>
 					<key>match</key>
-					<string>\b__(doc|topic|input|output|variable|theory|shared_costs)__\b</string>
+					<string>\b__(doc|topic|input|output|variable|theory|clingo_option|shared_costs)__\b</string>
 					<key>name</key>
 					<string>entity.other.attribute-name.metadata.dumbo-asp</string>
 				</dict>

@@ -57,7 +57,9 @@ $ dumbo-asp search grid connected               # search the core templates (no 
 $ dumbo-asp describe "@dumbo/transitive closure"
 ```
 
-The same is available as `python -m dumbo_asp ...`. Files given together are read as a single program.
+The same is available as `python -m dumbo_asp ...`. Files given together are read as a single program. `expand`
+starts with comments saying what the program needs to run with clingo: its theory, and the suggested clingo options
+(see below).
 
 ## Templates
 
@@ -337,6 +339,32 @@ __end_test__.
 
 The expanded program is solved by the theory's own solver, as `clingo-dl` or `clingcon` (with the theory's Python
 package, `python -m clingodl`, `python -m clingcon` or `python -m clingolpx`).
+
+### Suggested clingo options
+
+Templates and programs can suggest options of clingo's search, as `--opt-strategy=usc` (core-guided optimization)
+or `--configuration=crafty`, with a weight and a priority as in `#heuristic` and weak constraints:
+
+```
+__clingo_option__("--opt-strategy", "usc").            % weight 1 at priority 0
+__clingo_option__("--configuration", "crafty", 2, 1). % weight 2 at priority 1
+__clingo_option__("--eq-dfs").                         % a flag, without value
+```
+
+Values are strings, as `"usc,k,disjoint"`, and are compared as a whole: `"usc"` and `"usc,k"` are different
+values of `--opt-strategy`. Suggestions are inherited by the templates and programs that apply a template. The values
+of an option are compared
+as weak constraints are: at the highest priority first, by the largest weight of a suggestion of the value (not the
+sum, so that applying a template more times, or through several templates, does not count more). The best value is
+used by tests and printed by `dumbo-asp expand`; if two values are equally good, the option is left to clingo's
+default, and lint reports the conflict. A program overrides its templates by suggesting at a higher priority.
+
+Only the options of the search can be suggested (see `clingo_options.SEARCH_OPTIONS`): the configuration (one of
+`auto`, `frumpy`, `jumpy`, `tweety`, `handy`, `crafty`, `trendy`, `many`), the heuristic, the optimization strategy,
+restarts, deletion, preprocessing, parallel search, ... Options that change the answer sets have their own settings
+(`__const__`, `__project__`, `__preferred__`), and the options of a theory go in `__theory__`. Some core templates
+suggest options that were measured to help on typical instances, as `--opt-strategy=usc,oll,stratify` for
+`@dumbo/traveling salesperson`.
 
 ### Tuple packing: graph templates on grid coordinates
 

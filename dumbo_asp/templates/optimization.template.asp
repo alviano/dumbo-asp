@@ -118,6 +118,7 @@ __template__("@dumbo/minimum spanning tree").
         "Links can be given in either or both directions (if both, the smaller weight is used); tree edges are reported as `tree(X,Y)` with X < Y. The cost is paid at priority `level/1` (default 0)."
     ).
     __topic__("optimization").
+    __clingo_option__("--opt-strategy", "usc,oll,stratify").
     __input__(node, 1, "the nodes").
     __input__(link, 3, "(X,Y,Weight) undirected edges").
     __input__(level, 1, "optional priority of the cost (default 0)").
@@ -245,6 +246,8 @@ __template__("@dumbo/knapsack").
         "Every item needs a value; weights and values are integers. The objective has priority `level/1` (default 0)."
     ).
     __topic__("optimization").
+    __clingo_option__("--configuration", "crafty").
+    __clingo_option__("--opt-strategy", "bb").
     __input__(weight, 2, "(Item,Weight)").
     __input__(value, 2, "(Item,Value)").
     __input__(capacity, 1, "the largest total weight").
@@ -290,6 +293,7 @@ __template__("@dumbo/bin packing").
         "Bins are numbered by integers and interchangeable: used bins come first, sorted by their smallest item (see `@dumbo/ordered interchangeable groups`). The cost has priority `level/1` (default 0)."
     ).
     __topic__("optimization").
+    __clingo_option__("--opt-strategy", "bb").
     __input__(size, 2, "(Item,Size), integer sizes").
     __input__(bin, 1, "the bins, numbered by integers").
     __input__(capacity, 1, "the capacity of every bin").
@@ -339,6 +343,7 @@ __template__("@dumbo/traveling salesperson").
         "For undirected graphs, give links in both directions. The cost has priority `level/1` (default 0). See `@dumbo/hamiltonian cycle`."
     ).
     __topic__("optimization").
+    __clingo_option__("--opt-strategy", "usc,oll,stratify").
     __input__(node, 1, "the nodes").
     __input__(link, 3, "(From,To,Cost)").
     __input__(level, 1, "optional priority of the cost (default 0)").

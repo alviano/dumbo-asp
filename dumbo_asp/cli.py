@@ -38,7 +38,11 @@ def _test(args) -> int:
 
 def _expand(args) -> int:
     from dumbo_asp.primitives.templates import Template
-    print(Template.expand_program(_read_program(args.files), prefix=args.prefix))
+    expansion = Template.expand(_read_program(args.files), prefix=args.prefix)
+    header = expansion.header()
+    if header:
+        print(header)
+    print(expansion.program)
     return 0
 
 

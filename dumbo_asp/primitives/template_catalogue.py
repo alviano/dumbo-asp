@@ -229,6 +229,10 @@ class TemplateCatalogue:
         if template.theories:
             lines.append(f"Theory: {', '.join(template.theories)}"
                          + (f" ({' '.join(template.theory_options)})" if template.theory_options else ""))
+        if template.clingo_options:
+            lines.append("Suggested clingo options: " + ', '.join(
+                f"--{option}{'=' + value if value else ''} ({weight}@{priority})"
+                for option, value, weight, priority in template.clingo_options))
         lines.append("Interface:")
         for predicate in template.metadata.interface:
             lines.append(f"  {predicate.role:8} {predicate}: {predicate.description}")

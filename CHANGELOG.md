@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.19.0 (2026-12-21)
+
+### Added
+- `__clingo_option__("--option", "value", Weight, Priority)` in templates and programs: suggested options of clingo's
+  search, inherited by the programs and templates applying a template, and resolved as weak constraints (the best
+  value at the highest priority; equally good values are left to the default and reported by lint). Tests use them,
+  and `dumbo-asp expand` prints them, with the theory, as comments; `Template.expand` gives them
+  (`Template.Expansion`). Only options of the search can be suggested (`clingo_options.SEARCH_OPTIONS`), with values
+  made of words and numbers, and `--configuration` only with a named preset.
+- Measured suggestions in core templates: `--opt-strategy=usc,oll,stratify` for `@dumbo/satisfy clauses`,
+  `@dumbo/traveling salesperson` and `@dumbo/minimum spanning tree`; `--configuration=crafty` and
+  `--opt-strategy=bb` for `@dumbo/knapsack`; `--opt-strategy=bb` for `@dumbo/bin packing`.
+
 ## 0.18.0 (2026-12-21)
 
 ### Added
