@@ -133,3 +133,20 @@ __apply_template__("@dumbo/traveling salesperson").
     assert expansion.clingo_option_conflicts == (
         "--opt-strategy: --opt-strategy=bb, --opt-strategy=usc,oll,stratify are equally suggested",)
     assert "Suggested clingo options: --opt-strategy=usc,oll,stratify (1@0)" in Template.describe("@dumbo/traveling salesperson")
+
+
+def test_negated_flags():
+    assert suggestion("--no-init-moms") == suggestion("--init-moms", "no") == ("init-moms", "no", 1, 0)
+    expansion = Template.expand(SymbolicProgram.parse("""
+__clingo_option__("--no-init-moms", 2).
+__clingo_option__("--init-moms").
+__clingo_option__("--sign-fix").
+"""))
+    assert expansion.clingo_options == ("--no-init-moms", "--sign-fix")
+    assert Template.expand(SymbolicProgram.parse('__clingo_option__("--no-init-moms"). __clingo_option__("--init-moms").'
+                                                 )).clingo_option_conflicts == (
+        "--init-moms: --init-moms, --no-init-moms are equally suggested",)
+    with pytest.raises(ValueError, match="takes no value"):
+        suggestion("--no-init-moms", "yes")
+    with pytest.raises(ValueError, match="cannot be suggested"):
+        suggestion("--dom-mod", "level,show")

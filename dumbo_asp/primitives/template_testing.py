@@ -917,6 +917,10 @@ WORKER_GRACE_SECONDS = 1.0
 (with the best cost found), so stopping the worker is needed only while grounding."""
 
 
+WORKER_EXIT_SECONDS = 5.0
+"""How long a worker with no more jobs is given to exit by itself, before it is stopped."""
+
+
 def _worker_main(connection) -> None:
     """The loop of a worker process: check the jobs received, until None."""
     connection.send(("ready",))
@@ -955,8 +959,10 @@ def run_tests_in_workers(jobs: list[TestJob], *, workers: int) -> list[Exception
         child_connection.close()
         active[connection] = {"process": process, "job": None, "deadline": None, "phase": "", "ready": False}
 
-    def stop_worker(connection) -> None:
+    def stop_worker(connection, *, wait: float = 0.0) -> None:
+        """Stop the worker, killing it if it is still alive after `wait` seconds (to exit by itself)."""
         worker = active.pop(connection)
+        worker["process"].join(wait)
         if worker["process"].is_alive():
             worker["process"].kill()
         worker["process"].join()
@@ -1016,7 +1022,7 @@ def run_tests_in_workers(jobs: list[TestJob], *, workers: int) -> list[Exception
                         time.monotonic() + timeout + WORKER_GRACE_SECONDS
                 else:
                     connection.send(None)
-                    stop_worker(connection)
+                    stop_worker(connection, wait=WORKER_EXIT_SECONDS)
             now = time.monotonic()
             for connection, worker in list(active.items()):
                 if worker["deadline"] is not None and now >= worker["deadline"]:

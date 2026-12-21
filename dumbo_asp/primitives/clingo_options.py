@@ -27,8 +27,18 @@ SEARCH_OPTIONS = frozenset({
     "del-on-restart", "sat-prepro", "lookahead", "sign-def", "sign-def-disj", "save-progress", "rand-freq", "seed",
     "init-watches", "score-res", "strengthen", "otfs", "update-lbd", "contraction", "loops", "reverse-arcs",
     "learn-explicit", "trans-ext", "eq", "eq-dfs", "backprop", "parallel-mode", "share", "distribute", "integrate",
+    "global-restarts", "reset-restarts", "local-restarts", "restart-on-model", "init-moms", "sign-fix", "berk-huang",
+    "vsids-acids", "vsids-progress", "nant", "rand-prob", "no-lookback", "update-act", "acyc-prop", "forget-on-step",
+    "update-mode",
 })
-"""The clingo options that can be suggested: they affect the search, not the answer sets."""
+"""The clingo options that can be suggested: they affect the search, not the answer sets. (`--dom-mod` is not among
+them: it changes the preferred answer sets of `__preferred__`.)"""
+
+NEGATABLE = frozenset({
+    "backprop", "restart-on-model", "init-moms", "sign-fix", "berk-huang", "vsids-acids", "nant", "local-restarts",
+})
+"""The flags that can be switched off, as `--no-init-moms`: suggested as `__clingo_option__("--no-init-moms")`, or
+with the value `"no"`; both are the value `no` of the option, in conflict with the flag."""
 
 Suggestion = tuple[str, str, int, int]
 """A suggestion: option (without `--`), value (empty for a flag), weight and priority."""
@@ -45,7 +55,12 @@ def suggestion(name: str, value: str = "", weight: int = 1, priority: int = 0) -
     if value and re.fullmatch(r"([A-Za-z]+|[+-]?[0-9]+(\.[0-9]+)?)(,([A-Za-z]+|[+-]?[0-9]+(\.[0-9]+)?))*", value) is None:
         raise ValueError(f"malformed value of the clingo option {name}: {value} (each part, separated by commas, "
                          f"must be a word or a number)")
-    option, text = name[2:], as_argument(name[2:], value)
+    option = name[2:]
+    if option.startswith("no-") and option[3:] in NEGATABLE:
+        if value:
+            raise ValueError(f"{name} takes no value")
+        option, value = option[3:], "no"
+    text = as_argument(option, value)
     if option not in SEARCH_OPTIONS:
         raise ValueError(f"the clingo option --{option} cannot be suggested: only options of the search, as "
                          f"--configuration, --heuristic or --opt-strategy (see clingo_options.SEARCH_OPTIONS)")
@@ -62,6 +77,8 @@ def suggestion(name: str, value: str = "", weight: int = 1, priority: int = 0) -
 
 def as_argument(option: str, value: str) -> str:
     """The command-line argument of the option."""
+    if option in NEGATABLE and value == "no":
+        return f"--no-{option}"
     return f"--{option}={value}" if value else f"--{option}"
 
 

@@ -71,6 +71,10 @@ ignore_missing_imports = true
 
 [tool.coverage.run]
 source = ["dumbo_asp"]
+# tests with scripts or a timeout run in worker processes: measure them too (`coverage combine` joins the data)
+concurrency = ["multiprocessing", "thread"]
+parallel = true
+sigterm = true
 
 [tool.coverage.report]
 fail_under = 94

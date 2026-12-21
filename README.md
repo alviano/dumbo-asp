@@ -349,6 +349,7 @@ or `--configuration=crafty`, with a weight and a priority as in `#heuristic` and
 __clingo_option__("--opt-strategy", "usc").            % weight 1 at priority 0
 __clingo_option__("--configuration", "crafty", 2, 1). % weight 2 at priority 1
 __clingo_option__("--eq-dfs").                         % a flag, without value
+__clingo_option__("--no-init-moms").                   % a flag switched off (the value "no" of --init-moms)
 ```
 
 Values are strings, as `"usc,k,disjoint"`, and are compared as a whole: `"usc"` and `"usc,k"` are different
@@ -361,7 +362,8 @@ default, and lint reports the conflict. A program overrides its templates by sug
 
 Only the options of the search can be suggested (see `clingo_options.SEARCH_OPTIONS`): the configuration (one of
 `auto`, `frumpy`, `jumpy`, `tweety`, `handy`, `crafty`, `trendy`, `many`), the heuristic, the optimization strategy,
-restarts, deletion, preprocessing, parallel search, ... Options that change the answer sets have their own settings
+restarts, deletion, preprocessing, parallel search, ... (not `--dom-mod`, which changes the answer sets of
+`__preferred__`). Options that change the answer sets have their own settings
 (`__const__`, `__project__`, `__preferred__`), and the options of a theory go in `__theory__`. Some core templates
 suggest options that were measured to help on typical instances, as `--opt-strategy=usc,oll,stratify` for
 `@dumbo/traveling salesperson`.

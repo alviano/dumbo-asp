@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- More options of the search can be suggested (as `--global-restarts`, `--rand-prob`, `--vsids-progress`), and
+  flags can be switched off, as `__clingo_option__("--no-init-moms")`.
+
+### Fixed
+- Test workers with no more jobs exit by themselves (they were killed), and coverage measures them.
+
 ## 0.19.0 (2026-12-21)
 
 ### Added

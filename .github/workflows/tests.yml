@@ -48,7 +48,7 @@ jobs:
         run: poetry run coverage run -m pytest -q -rs
       - name: Coverage report
         # fails if the coverage is below the threshold in pyproject.toml
-        run: poetry run coverage report
+        run: poetry run coverage combine && poetry run coverage report
 
   lint:
     runs-on: ubuntu-latest
