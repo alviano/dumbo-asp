@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.0 (2026-12-21)
 
 ### Added
 - More options of the search can be suggested (as `--global-restarts`, `--rand-prob`, `--vsids-progress`), and
