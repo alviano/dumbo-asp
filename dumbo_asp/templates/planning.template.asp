@@ -485,6 +485,137 @@ __template__("@dumbo/STRIPS state transition").
     __apply_template__("@dumbo/action preconditions", (occurs, occurs), (precondition, precondition), (holds, holds)).
 __end__.
 
+__template__("@dumbo/inertia of multi-valued fluents").
+    __doc__(
+        "Frame axiom for multi-valued fluents: a fluent keeps its value (`value(Fluent,Value,T)`) from T to T+1 unless it is assigned at T+1 (`assigned(Fluent,Value,T+1)`). A fluent has at most one value at each time step, so two different values at once are unsatisfiable.",
+        "Initial values are in `init/2`, overridden by assignments at time 0; time steps in `time/1`. A fluent with no initial value has none until assigned. Assignments by actions come from `@dumbo/multi-valued action effects`; for fluents that are just true or false see `@dumbo/inertia`."
+    ).
+    __topic__("planning").
+    __input__(time, 1, "the time steps, consecutive integers starting from 0").
+    __input__(init, 2, "optional (Fluent,Value): the value of Fluent at time 0").
+    __input__(assigned, 3, "optional (Fluent,Value,T): Fluent takes Value at T").
+    __output__(value, 3, "(Fluent,Value,T): the value of Fluent at T").
+
+    __example__.
+        step(0..3).
+        initially(robot,hall).
+        moved_to(robot,kitchen,2).
+        __apply_template__("@dumbo/inertia of multi-valued fluents", (time, step), (init, initially), (assigned, moved_to), (value, at)).
+        __expect_model__(at(robot,hall,0), at(robot,hall,1), at(robot,kitchen,2), at(robot,kitchen,3)).
+    __end_example__.
+
+    __test__("no initial value: none until assigned").
+        step(0..2).
+        set_to(lamp,dim,1).
+        __apply_template__("@dumbo/inertia of multi-valued fluents", (time, step), (init, initially), (assigned, set_to), (value, at)).
+        __expect_model__(at(lamp,dim,1), at(lamp,dim,2)).
+    __end_test__.
+
+    __test__("an assignment at time 0 overrides the initial value").
+        step(0..1).
+        initially(lamp,off).
+        set_to(lamp,dim,0).
+        __apply_template__("@dumbo/inertia of multi-valued fluents", (time, step), (init, initially), (assigned, set_to), (value, at)).
+        __expect_model__(at(lamp,dim,0), at(lamp,dim,1)).
+    __end_test__.
+
+    __test__("fluents change independently").
+        step(0..2).
+        initially(lamp,off). initially(fan,low).
+        set_to(lamp,bright,1). set_to(fan,high,2). set_to(lamp,off,2).
+        __apply_template__("@dumbo/inertia of multi-valued fluents", (time, step), (init, initially), (assigned, set_to), (value, at)).
+        __expect_model__(
+            at(lamp,off,0), at(lamp,bright,1), at(lamp,off,2),
+            at(fan,low,0), at(fan,low,1), at(fan,high,2)
+        ).
+    __end_test__.
+
+    __test__("two values at once").
+        step(0..1).
+        set_to(lamp,dim,1).
+        set_to(lamp,bright,1).
+        __apply_template__("@dumbo/inertia of multi-valued fluents", (time, step), (init, initially), (assigned, set_to), (value, at)).
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("two initial values").
+        step(0..1).
+        initially(lamp,off). initially(lamp,dim).
+        __apply_template__("@dumbo/inertia of multi-valued fluents", (time, step), (init, initially), (assigned, set_to), (value, at)).
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("the same value assigned twice").
+        step(0..1).
+        set_to(lamp,dim,1).
+        set_to(lamp,dim,1).
+        __apply_template__("@dumbo/inertia of multi-valued fluents", (time, step), (init, initially), (assigned, set_to), (value, at)).
+        __expect_model__(at(lamp,dim,1)).
+    __end_test__.
+
+    __assigned(F,T) :- assigned(F,_,T).
+    value(F,V,0) :- init(F,V), time(0), not __assigned(F,0).
+    value(F,V,T) :- assigned(F,V,T), time(T).
+    value(F,V,T+1) :- value(F,V,T), time(T+1), not __assigned(F,T+1).
+    :- value(F,V,T), value(F,W,T), V < W.
+__end__.
+
+__template__("@dumbo/multi-valued action effects").
+    __doc__(
+        "Effects of actions on multi-valued fluents: an action occurring at T (`occurs(Action,T)`) gives Fluent the Value in `sets(Action,Fluent,Value)` at T. They are given in `assigned/3`, ready for `@dumbo/inertia of multi-valued fluents`, which makes actions giving different values to the same fluent at once unsatisfiable.",
+        "For fluents that are just true or false see `@dumbo/action effects`."
+    ).
+    __topic__("planning").
+    __input__(occurs, 2, "(Action,T)").
+    __input__(sets, 3, "(Action,Fluent,Value)").
+    __output__(assigned, 3, "(Fluent,Value,T): Fluent takes Value at T").
+
+    __example__.
+        step(0..2).
+        initially(robot,hall).
+        moves(go_kitchen,robot,kitchen).
+        do(go_kitchen,2).
+        __apply_template__("@dumbo/multi-valued action effects", (occurs, do), (sets, moves)).
+        __apply_template__("@dumbo/inertia of multi-valued fluents", (time, step), (init, initially), (value, at)).
+        __project__(at).
+        __expect_model__(at(robot,hall,0), at(robot,hall,1), at(robot,kitchen,2)).
+    __end_example__.
+
+    __test__("an action with several effects").
+        occurs(reset,1).
+        sets(reset,lamp,off).
+        sets(reset,fan,low).
+        __apply_template__("@dumbo/multi-valued action effects").
+        __expect_model__(assigned(lamp,off,1), assigned(fan,low,1)).
+    __end_test__.
+
+    __test__("conflicting actions at once").
+        step(0..1).
+        do(dim,1). do(brighten,1).
+        changes(dim,lamp,dim).
+        changes(brighten,lamp,bright).
+        __apply_template__("@dumbo/multi-valued action effects", (occurs, do), (sets, changes)).
+        __apply_template__("@dumbo/inertia of multi-valued fluents", (time, step), (value, at)).
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("guessed actions reach a goal value").
+        step(0..2).
+        move(go_kitchen). move(go_hall).
+        moves(go_kitchen,robot,kitchen).
+        moves(go_hall,robot,hall).
+        initially(robot,hall).
+        __apply_template__("@dumbo/one action per step", (time, step), (action, move), (occurs, do)).
+        __apply_template__("@dumbo/multi-valued action effects", (occurs, do), (sets, moves)).
+        __apply_template__("@dumbo/inertia of multi-valued fluents", (time, step), (init, initially), (value, at)).
+        :- not at(robot,kitchen,2).
+        __project__(do).
+        __expect_models__(2).
+    __end_test__.
+
+    assigned(F,V,T) :- occurs(A,T), sets(A,F,V).
+__end__.
+
 __template__("@dumbo/incremental inertia").
     __doc__(
         "Frame axiom for incremental planning (clingo's incmode): `holds(Fluent,0)` for the fluents in `init/1`, and at each step t a fluent holds if it is initiated at t (`initiated(Fluent,t)`), or held at t-1 and is not terminated at t (`terminated(Fluent,t)`).",

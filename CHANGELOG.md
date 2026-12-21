@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.0 (2026-12-21)
+
+### Added
+- Planning with multi-valued fluents: `@dumbo/inertia of multi-valued fluents` (`value(Fluent,Value,T)` keeps its
+  value until assigned; at most one value per step) and `@dumbo/multi-valued action effects` (`sets(Action,Fluent,
+  Value)` gives `assigned/3`).
+
 ## 0.21.0 (2026-12-21)
 
 ### Changed
