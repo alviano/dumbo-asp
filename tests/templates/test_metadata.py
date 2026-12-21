@@ -181,12 +181,12 @@ def test_search_grid_connected():
     text = Template.search("grid connected")
     assert len(text) <= 2000
     assert "@dumbo/connected undirected graph" in text
-    assert '__apply_template__("@dumbo/connected grid cells", (cell, water)).' in text
+    assert '__apply_template__("@dumbo/connected grid cells", (cell, sea)).' in text
     assert "in cell/2; out -" in text
 
 
 @pytest.mark.parametrize("query,expected", [
-    ("hashi", "@dumbo/connected undirected graph"),
+    ("connected undirected", "@dumbo/connected undirected graph"),
     ("nonogram", "@dumbo/runs in line"),
     ("exactly one", "@dumbo/exactly one per group"),
     ("transpose", "@dumbo/transpose grid"),
@@ -245,7 +245,7 @@ def test_readme_tuple_packing_example():
     program = Template.expand_program(SymbolicProgram.parse(example))
     assert Model.of_program(program)
 
-    disconnected = example.replace("bridge(1,3,3,3,1).", "")
+    disconnected = example.replace("cable(1,3,3,3).", "")
     program = Template.expand_program(SymbolicProgram.parse(disconnected))
     with pytest.raises(Model.NoModelError):
         Model.of_program(program)

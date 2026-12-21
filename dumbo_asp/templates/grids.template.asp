@@ -11,16 +11,16 @@ __template__("@dumbo/generate grid").
     __output__(grid, 2, "cells (Row,Col)").
 
     __example__.
-        height(2).
-        width(1).
-        __apply_template__("@dumbo/generate grid", (rows, height), (cols, width), (grid, cell)).
+        nrows(2).
+        ncols(1).
+        __apply_template__("@dumbo/generate grid", (rows, nrows), (cols, ncols), (grid, cell)).
         __expect_model__(row(1), row(2), col(1), cell(1,1), cell(2,1)).
     __end_example__.
 
     __test__("one row").
-        height(1).
-        width(3).
-        __apply_template__("@dumbo/generate grid", (rows, height), (cols, width), (grid, cell)).
+        nrows(1).
+        ncols(3).
+        __apply_template__("@dumbo/generate grid", (rows, nrows), (cols, ncols), (grid, cell)).
         __expect_model__(cell(1,1), cell(1,2), cell(1,3), col(1), col(2), col(3), row(1)).
     __end_test__.
 
@@ -323,28 +323,28 @@ __template__("@dumbo/cells between in line").
     __doc__(
         "Compute the cells strictly between the two cells of each `pair/2` in the same row or column.",
         "Cells are packed as `(Row,Col)`; pairs not in the same row or column are ignored, and the order of the two cells of a pair does not matter.",
-        "Typical use: Hashi bridges must not cross islands or other bridges, e.g. `:- bridge(A,B), between(A,B,X), island(X).`"
+        "Typical use: a straight segment drawn between two cells must not pass over an occupied cell, e.g. `:- segment(A,B), between(A,B,X), occupied(X).`"
     ).
     __topic__("grids").
     __input__(pair, 2, "pairs of cells ((R1,C1),(R2,C2))").
     __output__(between, 3, "(A,B,X) for every cell X strictly between the cells A and B of a pair").
 
     __example__.
-        candidate((1,1),(1,4)). candidate((3,2),(1,2)). candidate((1,1),(2,2)). candidate((5,5),(5,6)).
-        __apply_template__("@dumbo/cells between in line", (pair, candidate), (between, crosses)).
+        segment((1,1),(1,4)). segment((3,2),(1,2)). segment((1,1),(2,2)). segment((5,5),(5,6)).
+        __apply_template__("@dumbo/cells between in line", (pair, segment), (between, crosses)).
         __expect_model__(crosses((1,1),(1,4),(1,2)), crosses((1,1),(1,4),(1,3)), crosses((3,2),(1,2),(2,2))).
     __end_example__.
 
-    __test__("crossing islands are prevented").
-        island((1,1)). island((1,3)). island((1,5)).
-        candidate((1,1),(1,3)). candidate((1,1),(1,5)). candidate((1,3),(1,5)).
-        {bridge(A,B) : candidate(A,B)}.
-        __apply_template__("@dumbo/cells between in line", (pair, candidate), (between, crosses)).
-        :- bridge(A,B), crosses(A,B,X), island(X).
-        :- #count{A,B : bridge(A,B)} = 0.
-        __project__(bridge).
-        __expect_false__(bridge((1,1),(1,5))).
-        __expect_possible__(bridge((1,1),(1,3)), bridge((1,3),(1,5))).
+    __test__("passing over stations is prevented").
+        station((1,1)). station((1,3)). station((1,5)).
+        segment((1,1),(1,3)). segment((1,1),(1,5)). segment((1,3),(1,5)).
+        {track(A,B) : segment(A,B)}.
+        __apply_template__("@dumbo/cells between in line", (pair, segment), (between, crosses)).
+        :- track(A,B), crosses(A,B,X), station(X).
+        :- #count{A,B : track(A,B)} = 0.
+        __project__(track).
+        __expect_false__(track((1,1),(1,5))).
+        __expect_possible__(track((1,1),(1,3)), track((1,3),(1,5))).
         __expect_models__(3).
     __end_test__.
 
@@ -359,7 +359,7 @@ __template__("@dumbo/runs in line").
         "Compute the runs (maximal blocks of consecutive positions) of `on(Line,Pos)` as `run(Line,Index,Start,Length)`.",
         "Index counts the runs of a line from 1, in increasing order of Start.",
         "Positions must be integers; lines can be any term, e.g. `on((row,R),C) :- filled(R,C).` and `on((col,C),R) :- filled(R,C).` for both directions of a grid.",
-        "Typical use (Nonogram): `:- clue(L,I,N), not run(L,I,_,N).` and `:- run(L,I,_,_), not clue(L,I,_).`; `on/2` can be guessed."
+        "Typical use (Nonogram): `:- hint(L,I,N), not run(L,I,_,N).` and `:- run(L,I,_,_), not hint(L,I,_).`; `on/2` can be guessed."
     ).
     __topic__("grids").
     __input__(on, 2, "(Line,Pos): position Pos of Line is filled").
@@ -375,18 +375,18 @@ __template__("@dumbo/runs in line").
     __end_example__.
 
     __test__("nonogram").
-        clue((row,1),1,3).
-        clue((row,2),1,1).
-        clue((row,3),1,1). clue((row,3),2,1).
-        clue((col,1),1,1). clue((col,1),2,1).
-        clue((col,2),1,2).
-        clue((col,3),1,1). clue((col,3),2,1).
+        hint((row,1),1,3).
+        hint((row,2),1,1).
+        hint((row,3),1,1). hint((row,3),2,1).
+        hint((col,1),1,1). hint((col,1),2,1).
+        hint((col,2),1,2).
+        hint((col,3),1,1). hint((col,3),2,1).
         {filled(R,C)} :- R = 1..3, C = 1..3.
         on((row,R),C) :- filled(R,C).
         on((col,C),R) :- filled(R,C).
         __apply_template__("@dumbo/runs in line").
-        :- clue(L,I,N), not run(L,I,_,N).
-        :- run(L,I,_,_), not clue(L,I,_).
+        :- hint(L,I,N), not run(L,I,_,N).
+        :- run(L,I,_,_), not hint(L,I,_).
         __project__(filled).
         __expect_model__(filled(1,1), filled(1,2), filled(1,3), filled(2,2), filled(3,1), filled(3,3)).
     __end_test__.
@@ -406,27 +406,27 @@ __template__("@dumbo/connected grid cells").
     __doc__(
         "Require the cells in `cell/2` to form one region of orthogonally adjacent cells.",
         "Cells are given as `cell(Row,Col)` and can be guessed; no cells is accepted.",
-        "Typical uses: all water of Nurikabe connected, a single region of shaded cells. For connectivity through bridges or other links see `@dumbo/connected undirected graph`."
+        "Typical uses: all sea of Nurikabe connected, a single region of shaded cells. For connectivity through arbitrary links see `@dumbo/connected undirected graph`."
     ).
     __topic__("grids").
     __input__(cell, 2, "(Row,Col) of the cells that must form one region").
 
     __example__.
-        water(1,1). water(1,2). water(2,2).
-        __apply_template__("@dumbo/connected grid cells", (cell, water)).
+        sea(1,1). sea(1,2). sea(2,2).
+        __apply_template__("@dumbo/connected grid cells", (cell, sea)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        water(1,1). water(2,2).
-        __apply_template__("@dumbo/connected grid cells", (cell, water)).
+        sea(1,1). sea(2,2).
+        __apply_template__("@dumbo/connected grid cells", (cell, sea)).
         __expect__(unsat).
     __end_test__.
 
     __test__("no cells or one cell").
-        {water(1,1); water(2,2)}.
-        __apply_template__("@dumbo/connected grid cells", (cell, water)).
-        __project__(water).
+        {sea(1,1); sea(2,2)}.
+        __apply_template__("@dumbo/connected grid cells", (cell, sea)).
+        __project__(sea).
         __expect_models__(3).
         __expect_answer_set__.
     __end_test__.
@@ -553,20 +553,20 @@ __end__.
 __template__("@dumbo/no 2x2 block").
     __doc__(
         "Forbid 2x2 blocks of cells all in `cell/2`.",
-        "Typical uses: Nurikabe (no 2x2 water), Yin-Yang, Tapa."
+        "Typical uses: Nurikabe (no 2x2 sea), Yin-Yang, Tapa."
     ).
     __topic__("grids").
     __input__(cell, 2, "(Row,Col) of the cells").
 
     __example__.
-        water(1,1). water(1,2). water(2,1).
-        __apply_template__("@dumbo/no 2x2 block", (cell, water)).
+        sea(1,1). sea(1,2). sea(2,1).
+        __apply_template__("@dumbo/no 2x2 block", (cell, sea)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        water(1,1). water(1,2). water(2,1). water(2,2).
-        __apply_template__("@dumbo/no 2x2 block", (cell, water)).
+        sea(1,1). sea(1,2). sea(2,1). sea(2,2).
+        __apply_template__("@dumbo/no 2x2 block", (cell, sea)).
         __expect__(unsat).
     __end_test__.
 
@@ -576,7 +576,7 @@ __end__.
 __template__("@dumbo/neighbor count in grid").
     __doc__(
         "Count (`count/3`) for every cell of `grid/2` the cells in `on/2` among its 8 neighbours (king moves).",
-        "Typical use (Minesweeper): `:- clue(R,C,N), not count(R,C,N).`."
+        "Typical use (Minesweeper): `:- hint(R,C,N), not count(R,C,N).`."
     ).
     __topic__("grids").
     __input__(grid, 2, "(Row,Col) of the cells of the grid").
@@ -604,7 +604,7 @@ __template__("@dumbo/line of sight in grid").
     __doc__(
         "Compute the cells visible from each cell of `grid/2` along rows and columns (`visible(R1,C1,R2,C2)`): visibility stops at the cells in `blocker/2`.",
         "Blockers see nothing and are not seen; `blocker/2` can be guessed.",
-        "Typical uses: Akari (`lit(R,C) :- bulb(R',C'), visible(R',C',R,C).`), Kuromasu, Skyscrapers-like counts."
+        "Typical uses: Akari (`lit(R,C) :- lamp(R',C'), visible(R',C',R,C).`), Kuromasu, Skyscrapers-like counts."
     ).
     __topic__("grids").
     __input__(grid, 2, "(Row,Col) of the cells of the grid").
@@ -613,15 +613,15 @@ __template__("@dumbo/line of sight in grid").
 
     __example__.
         cell(1,1..4).
-        wall(1,3).
-        __apply_template__("@dumbo/line of sight in grid", (grid, cell), (blocker, wall), (visible, lit_by)).
+        rock(1,3).
+        __apply_template__("@dumbo/line of sight in grid", (grid, cell), (blocker, rock), (visible, lit_by)).
         __expect_model__(lit_by(1,1,1,2), lit_by(1,2,1,1)).
     __end_example__.
 
     __test__("column").
         cell(1..3,1).
-        wall(3,1).
-        __apply_template__("@dumbo/line of sight in grid", (grid, cell), (blocker, wall), (visible, lit_by)).
+        rock(3,1).
+        __apply_template__("@dumbo/line of sight in grid", (grid, cell), (blocker, rock), (visible, lit_by)).
         __expect_model__(lit_by(1,1,2,1), lit_by(2,1,1,1)).
     __end_test__.
 
@@ -634,7 +634,7 @@ __end__.
 __template__("@dumbo/regions of grid cells").
     __doc__(
         "Compute the regions (maximal sets of orthogonally adjacent cells) of the cells in `cell/2`: `region(R,C,Id)` gives the region of each cell, identified by its smallest cell `(R',C')`, and `region_size(Id,N)` its number of cells.",
-        "`cell/2` can be guessed. Typical uses: Nurikabe and Fillomino (`:- clue(R,C,N), region(R,C,Id), not region_size(Id,N).`)."
+        "`cell/2` can be guessed. Typical uses: Nurikabe and Fillomino (`:- hint(R,C,N), region(R,C,Id), not region_size(Id,N).`)."
     ).
     __topic__("grids").
     __input__(cell, 2, "(Row,Col) of the cells").
@@ -643,16 +643,16 @@ __template__("@dumbo/regions of grid cells").
 
     __example__.
         white(1,1). white(1,2). white(2,4). white(3,4).
-        __apply_template__("@dumbo/regions of grid cells", (cell, white), (region, island), (region_size, island_size)).
-        __expect_model__(island(1,1,(1,1)), island(1,2,(1,1)), island(2,4,(2,4)), island(3,4,(2,4)),
-            island_size((1,1),2), island_size((2,4),2)).
+        __apply_template__("@dumbo/regions of grid cells", (cell, white), (region, area), (region_size, area_size)).
+        __expect_model__(area(1,1,(1,1)), area(1,2,(1,1)), area(2,4,(2,4)), area(3,4,(2,4)),
+            area_size((1,1),2), area_size((2,4),2)).
     __end_example__.
 
     __test__("L-shape and a single cell").
         white(1,1). white(2,1). white(2,2). white(4,4).
-        __apply_template__("@dumbo/regions of grid cells", (cell, white), (region, island), (region_size, island_size)).
-        __expect_model__(island(1,1,(1,1)), island(2,1,(1,1)), island(2,2,(1,1)), island(4,4,(4,4)), island_size((1,1),3),
-            island_size((4,4),1)).
+        __apply_template__("@dumbo/regions of grid cells", (cell, white), (region, area), (region_size, area_size)).
+        __expect_model__(area(1,1,(1,1)), area(2,1,(1,1)), area(2,2,(1,1)), area(4,4,(4,4)), area_size((1,1),3),
+            area_size((4,4),1)).
     __end_test__.
 
     __node((R,C)) :- cell(R,C).
@@ -863,7 +863,7 @@ __end__.
 __template__("@dumbo/sliding moves in grid").
     __doc__(
         "Compute where a piece sliding from each free cell of `grid/2` in each of the 4 directions stops: `slide(R1,C1,DR,DC,R2,C2)`, with (DR,DC) one of (0,1), (0,-1), (1,0), (-1,0), and (R2,C2) the last cell before a cell of `blocker/2` or the border.",
-        "No atom is reported if the piece cannot move in that direction; `blocker/2` can be guessed. Typical uses: ice-sliding puzzles and walls of Ricochet Robots; blockers that change over time (e.g. other robots) are not handled by a single application."
+        "No atom is reported if the piece cannot move in that direction; `blocker/2` can be guessed. Typical uses: ice-sliding puzzles and the barriers of Ricochet Robots; blockers that change over time (e.g. other robots) are not handled by a single application."
     ).
     __topic__("grids").
     __input__(grid, 2, "(Row,Col) of the cells of the grid").
@@ -872,16 +872,16 @@ __template__("@dumbo/sliding moves in grid").
 
     __example__.
         cell(1,1..4).
-        wall(1,4).
-        __apply_template__("@dumbo/sliding moves in grid", (grid, cell), (blocker, wall), (slide, slides_to)).
+        rock(1,4).
+        __apply_template__("@dumbo/sliding moves in grid", (grid, cell), (blocker, rock), (slide, slides_to)).
         __expect_model__(slides_to(1,1,0,1,1,3), slides_to(1,2,0,1,1,3), slides_to(1,2,0,-1,1,1),
             slides_to(1,3,0,-1,1,1)).
     __end_example__.
 
     __test__("column").
         cell(1..3,1).
-        wall(1,1).
-        __apply_template__("@dumbo/sliding moves in grid", (grid, cell), (blocker, wall), (slide, slides_to)).
+        rock(1,1).
+        __apply_template__("@dumbo/sliding moves in grid", (grid, cell), (blocker, rock), (slide, slides_to)).
         __expect_model__(slides_to(2,1,1,0,3,1), slides_to(3,1,-1,0,2,1)).
     __end_test__.
 

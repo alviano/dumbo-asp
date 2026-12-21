@@ -9,17 +9,17 @@ __template__("@dumbo/reachable nodes").
     __output__(reach, 1, "nodes reachable from some start node (start nodes included)").
 
     __example__.
-        depot(a).
-        road(a,b). road(b,c). road(d,a).
-        __apply_template__("@dumbo/reachable nodes", (start, depot), (link, road), (reach, served)).
-        __expect_model__(served(a), served(b), served(c)).
+        origin(a).
+        track(a,b). track(b,c). track(d,a).
+        __apply_template__("@dumbo/reachable nodes", (start, origin), (link, track), (reach, accessible)).
+        __expect_model__(accessible(a), accessible(b), accessible(c)).
     __end_example__.
 
     __test__("cycle and two start nodes").
-        depot(a). depot(c).
-        road(a,b). road(b,a). road(d,c).
-        __apply_template__("@dumbo/reachable nodes", (start, depot), (link, road), (reach, served)).
-        __expect_model__(served(a), served(b), served(c)).
+        origin(a). origin(c).
+        track(a,b). track(b,a). track(d,c).
+        __apply_template__("@dumbo/reachable nodes", (start, origin), (link, track), (reach, accessible)).
+        __expect_model__(accessible(a), accessible(b), accessible(c)).
     __end_test__.
 
     reach(X) :- start(X).
@@ -88,22 +88,22 @@ __template__("@dumbo/connected graph").
 
     __example__.
         room(1). room(2). room(3).
-        door(1,2). door(2,3).
-        __apply_template__("@dumbo/connected graph", (node, room), (link, door)).
+        passage(1,2). passage(2,3).
+        __apply_template__("@dumbo/connected graph", (node, room), (link, passage)).
         __expect__(sat).
     __end_example__.
 
     __test__.
         room(1). room(2). room(3).
-        door(1,2).
-        __apply_template__("@dumbo/connected graph", (node, room), (link, door)).
+        passage(1,2).
+        __apply_template__("@dumbo/connected graph", (node, room), (link, passage)).
         __expect__(unsat).
     __end_test__.
 
     __test__.
         room(1). room(2). room(3).
-        door(1,2). door(1,3).
-        __apply_template__("@dumbo/connected graph", (node, room), (link, door)).
+        passage(1,2). passage(1,3).
+        __apply_template__("@dumbo/connected graph", (node, room), (link, passage)).
         __expect__(sat).
     __end_test__.
 
@@ -137,7 +137,7 @@ __end__.
 __template__("@dumbo/connected undirected graph").
     __doc__(
         "Require the undirected graph `node/1`, `link/2` to be connected (links in any direction).",
-        "Nodes can be tuples: e.g. for Hashi use `node((R,C))` for islands and `link((R1,C1),(R2,C2))` for bridges.",
+        "Nodes can be tuples: e.g. `node((R,C))` for points on a map and `link((R1,C1),(R2,C2))` for the connections between them.",
         "Each node is trivially connected to itself, so do not require a node to reach itself."
     ).
     __topic__("graphs").
@@ -145,20 +145,20 @@ __template__("@dumbo/connected undirected graph").
     __input__(link, 2, "edges, in either or both directions").
 
     __example__.
-        island(1,1,1). island(1,3,2). island(3,3,1).
-        bridge(1,1,1,3,1). bridge(3,3,1,3,1).
-        isl((R,C)) :- island(R,C,_).
-        adj((R1,C1),(R2,C2)) :- bridge(R1,C1,R2,C2,_).
-        __apply_template__("@dumbo/connected undirected graph", (node, isl), (link, adj)).
+        tower(1,1,north). tower(1,3,east). tower(3,3,south).
+        cable(1,1,1,3). cable(3,3,1,3).
+        site((R,C)) :- tower(R,C,_).
+        wired((R1,C1),(R2,C2)) :- cable(R1,C1,R2,C2).
+        __apply_template__("@dumbo/connected undirected graph", (node, site), (link, wired)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        island(1,1,1). island(1,3,1). island(3,3,1).
-        bridge(1,1,1,3,1).
-        isl((R,C)) :- island(R,C,_).
-        adj((R1,C1),(R2,C2)) :- bridge(R1,C1,R2,C2,_).
-        __apply_template__("@dumbo/connected undirected graph", (node, isl), (link, adj)).
+        tower(1,1,north). tower(1,3,east). tower(3,3,south).
+        cable(1,1,1,3).
+        site((R,C)) :- tower(R,C,_).
+        wired((R1,C1),(R2,C2)) :- cable(R1,C1,R2,C2).
+        __apply_template__("@dumbo/connected undirected graph", (node, site), (link, wired)).
         __expect__(unsat).
     __end_test__.
 
@@ -184,10 +184,10 @@ __template__("@dumbo/spanning tree of undirected graph").
     __output__(tree, 2, "guessed edges X-Y (X < Y) of a spanning tree").
 
     __example__.
-        city(1). city(2). city(3).
-        road(1,2). road(2,3).
-        __apply_template__("@dumbo/spanning tree of undirected graph", (node, city), (link, road), (tree, built)).
-        __expect_model__(built(1,2), built(2,3)).
+        room(1). room(2). room(3).
+        corridor(1,2). corridor(2,3).
+        __apply_template__("@dumbo/spanning tree of undirected graph", (node, room), (link, corridor), (tree, kept)).
+        __expect_model__(kept(1,2), kept(2,3)).
     __end_example__.
 
     __test__("path graph").
@@ -389,9 +389,9 @@ __template__("@dumbo/strongly connected components").
     __output__(in_scc, 2, "Node belongs to SCC ID").
 
     __example__.
-        city(1). city(2). city(3).
-        road(1,2). road(2,1). road(2,3).
-        __apply_template__("@dumbo/strongly connected components", (node, city), (link, road)).
+        page(1). page(2). page(3).
+        links_to(1,2). links_to(2,1). links_to(2,3).
+        __apply_template__("@dumbo/strongly connected components", (node, page), (link, links_to)).
         __expect_model__(scc(1), scc(3), in_scc(1,1), in_scc(2,1), in_scc(3,3)).
     __end_example__.
 
@@ -424,9 +424,9 @@ __template__("@dumbo/condensation graph").
     __output__(scc_link, 2, "links between different SCCs").
 
     __example__.
-        city(1). city(2). city(3).
-        road(1,2). road(2,1). road(2,3).
-        __apply_template__("@dumbo/condensation graph", (node, city), (link, road)).
+        module(1). module(2). module(3).
+        imports(1,2). imports(2,1). imports(2,3).
+        __apply_template__("@dumbo/condensation graph", (node, module), (link, imports)).
         __expect_model__(scc(1), scc(3), in_scc(1,1), in_scc(2,1), in_scc(3,3), scc_link(1,3)).
     __end_example__.
 
@@ -453,16 +453,16 @@ __template__("@dumbo/hamiltonian cycle").
     __output__(cycle, 2, "guessed edges of the cycle").
 
     __example__.
-        city(1). city(2). city(3).
-        road(1,2). road(2,3). road(3,1).
-        __apply_template__("@dumbo/hamiltonian cycle", (node, city), (link, road), (cycle, tour)).
+        venue(1). venue(2). venue(3).
+        shuttle(1,2). shuttle(2,3). shuttle(3,1).
+        __apply_template__("@dumbo/hamiltonian cycle", (node, venue), (link, shuttle), (cycle, tour)).
         __expect_model__(tour(1,2), tour(2,3), tour(3,1)).
     __end_example__.
 
     __test__.
-        city(1). city(2). city(3).
-        road(1,2). road(2,3). road(3,2).
-        __apply_template__("@dumbo/hamiltonian cycle", (node, city), (link, road), (cycle, tour)).
+        venue(1). venue(2). venue(3).
+        shuttle(1,2). shuttle(2,3). shuttle(3,2).
+        __apply_template__("@dumbo/hamiltonian cycle", (node, venue), (link, shuttle), (cycle, tour)).
         __expect__(unsat).
     __end_test__.
 
@@ -483,22 +483,22 @@ __template__("@dumbo/hamiltonian path").
     __output__(path, 2, "guessed edges of the path").
 
     __example__.
-        city(1). city(2). city(3).
-        road(1,2). road(2,3). road(3,2).
-        __apply_template__("@dumbo/hamiltonian path", (node, city), (link, road), (path, route)).
-        __expect_model__(route(1,2), route(2,3)).
+        exhibit(1). exhibit(2). exhibit(3).
+        aisle(1,2). aisle(2,3). aisle(3,2).
+        __apply_template__("@dumbo/hamiltonian path", (node, exhibit), (link, aisle), (path, visit)).
+        __expect_model__(visit(1,2), visit(2,3)).
     __end_example__.
 
     __test__.
-        city(1). city(2). city(3).
-        road(1,2). road(1,3).
-        __apply_template__("@dumbo/hamiltonian path", (node, city), (link, road), (path, route)).
+        exhibit(1). exhibit(2). exhibit(3).
+        aisle(1,2). aisle(1,3).
+        __apply_template__("@dumbo/hamiltonian path", (node, exhibit), (link, aisle), (path, visit)).
         __expect__(unsat).
     __end_test__.
 
     __test__.
-        city(1).
-        __apply_template__("@dumbo/hamiltonian path", (node, city), (link, road), (path, route)).
+        exhibit(1).
+        __apply_template__("@dumbo/hamiltonian path", (node, exhibit), (link, aisle), (path, visit)).
         __expect__(sat).
     __end_test__.
 
@@ -631,18 +631,18 @@ __template__("@dumbo/dominating set").
     __input__(selected, 1, "the selected nodes").
 
     __example__.
-        town(a). town(b). town(c).
-        road(a,b). road(c,b).
-        hospital(b).
-        __apply_template__("@dumbo/dominating set", (node, town), (link, road), (selected, hospital)).
+        server(a). server(b). server(c).
+        connected_to(a,b). connected_to(c,b).
+        monitor(b).
+        __apply_template__("@dumbo/dominating set", (node, server), (link, connected_to), (selected, monitor)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        town(a). town(b). town(c).
-        road(a,b). road(c,b).
-        hospital(a).
-        __apply_template__("@dumbo/dominating set", (node, town), (link, road), (selected, hospital)).
+        server(a). server(b). server(c).
+        connected_to(a,b). connected_to(c,b).
+        monitor(a).
+        __apply_template__("@dumbo/dominating set", (node, server), (link, connected_to), (selected, monitor)).
         __expect__(unsat).
     __end_test__.
 
@@ -758,16 +758,16 @@ __template__("@dumbo/shortest distance").
     __output__(distance, 2, "(Node,Length of a shortest path from some start node)").
 
     __example__.
-        home(a).
-        road(a,b). road(b,c). road(a,c). road(c,d).
-        __apply_template__("@dumbo/shortest distance", (start, home), (link, road), (distance, hops)).
+        hub(a).
+        flight(a,b). flight(b,c). flight(a,c). flight(c,d).
+        __apply_template__("@dumbo/shortest distance", (start, hub), (link, flight), (distance, hops)).
         __expect_model__(hops(a,0), hops(b,1), hops(c,1), hops(d,2)).
     __end_example__.
 
     __test__("two start nodes and an unreachable node").
-        home(a). home(c).
-        road(a,b). road(b,c). road(c,d). road(e,a).
-        __apply_template__("@dumbo/shortest distance", (start, home), (link, road), (distance, hops)).
+        hub(a). hub(c).
+        flight(a,b). flight(b,c). flight(c,d). flight(e,a).
+        __apply_template__("@dumbo/shortest distance", (start, hub), (link, flight), (distance, hops)).
         __expect_model__(hops(a,0), hops(b,1), hops(c,0), hops(d,1)).
     __end_test__.
 
@@ -788,17 +788,17 @@ __template__("@dumbo/weighted shortest distance").
     __output__(distance, 2, "(Node,Length of a shortest path from some start node)").
 
     __example__.
-        home(a).
-        road(a,b,5). road(a,c,1). road(c,b,2). road(b,d,1).
-        __apply_template__("@dumbo/weighted shortest distance", (start, home), (link, road), (distance, km)).
-        __expect_model__(km(a,0), km(b,3), km(c,1), km(d,4)).
+        terminal(a).
+        rail(a,b,5). rail(a,c,1). rail(c,b,2). rail(b,d,1).
+        __apply_template__("@dumbo/weighted shortest distance", (start, terminal), (link, rail), (distance, minutes)).
+        __expect_model__(minutes(a,0), minutes(b,3), minutes(c,1), minutes(d,4)).
     __end_example__.
 
     __test__("cycle").
-        home(a).
-        road(a,b,2). road(b,a,1). road(b,c,2). road(a,c,5).
-        __apply_template__("@dumbo/weighted shortest distance", (start, home), (link, road), (distance, km)).
-        __expect_model__(km(a,0), km(b,2), km(c,4)).
+        terminal(a).
+        rail(a,b,2). rail(b,a,1). rail(b,c,2). rail(a,c,5).
+        __apply_template__("@dumbo/weighted shortest distance", (start, terminal), (link, rail), (distance, minutes)).
+        __expect_model__(minutes(a,0), minutes(b,2), minutes(c,4)).
     __end_test__.
 
     __bound(B) :- B = #sum{W,X,Y : link(X,Y,W)}.
@@ -916,28 +916,28 @@ __template__("@dumbo/guess path between two nodes").
     __output__(path, 2, "guessed edges of the path").
 
     __example__.
-        road(a,b). road(b,c). road(a,c). road(c,a).
-        home(a).
-        work(c).
-        :- route(a,c).
-        __apply_template__("@dumbo/guess path between two nodes", (link, road), (source, home), (target, work), (path, route)).
-        __expect_model__(route(a,b), route(b,c)).
+        trail(a,b). trail(b,c). trail(a,c). trail(c,a).
+        camp(a).
+        summit(c).
+        :- hike(a,c).
+        __apply_template__("@dumbo/guess path between two nodes", (link, trail), (source, camp), (target, summit), (path, hike)).
+        __expect_model__(hike(a,b), hike(b,c)).
     __end_example__.
 
     __test__.
-        road(a,b). road(c,b).
-        home(a).
-        work(c).
-        __apply_template__("@dumbo/guess path between two nodes", (link, road), (source, home), (target, work), (path, route)).
+        trail(a,b). trail(c,b).
+        camp(a).
+        summit(c).
+        __apply_template__("@dumbo/guess path between two nodes", (link, trail), (source, camp), (target, summit), (path, hike)).
         __expect__(unsat).
     __end_test__.
 
     __test__.
-        road(a,b). road(b,c). road(c,d). road(d,c).
-        home(a).
-        work(b).
-        :- not route(c,d).
-        __apply_template__("@dumbo/guess path between two nodes", (link, road), (source, home), (target, work), (path, route)).
+        trail(a,b). trail(b,c). trail(c,d). trail(d,c).
+        camp(a).
+        summit(b).
+        :- not hike(c,d).
+        __apply_template__("@dumbo/guess path between two nodes", (link, trail), (source, camp), (target, summit), (path, hike)).
         __expect__(unsat).
     __end_test__.
 
@@ -962,40 +962,40 @@ __template__("@dumbo/eulerian path").
     __input__(closed, 0, "optional: require a circuit").
 
     __example__.
-        bridge(a,b). bridge(b,c). bridge(c,a). bridge(c,d).
-        __apply_template__("@dumbo/eulerian path", (link, bridge)).
+        stroke(a,b). stroke(b,c). stroke(c,a). stroke(c,d).
+        __apply_template__("@dumbo/eulerian path", (link, stroke)).
         __expect__(sat).
     __end_example__.
 
     __test__.
-        bridge(a,b). bridge(b,c). bridge(c,a). bridge(c,d).
+        stroke(a,b). stroke(b,c). stroke(c,a). stroke(c,d).
         closed.
-        __apply_template__("@dumbo/eulerian path", (link, bridge)).
+        __apply_template__("@dumbo/eulerian path", (link, stroke)).
         __expect__(unsat).
     __end_test__.
 
     __test__.
-        bridge(a,b). bridge(a,c). bridge(a,d).
-        __apply_template__("@dumbo/eulerian path", (link, bridge)).
+        stroke(a,b). stroke(a,c). stroke(a,d).
+        __apply_template__("@dumbo/eulerian path", (link, stroke)).
         __expect__(unsat).
     __end_test__.
 
     __test__.
-        bridge(a,b). bridge(c,d).
-        __apply_template__("@dumbo/eulerian path", (link, bridge)).
+        stroke(a,b). stroke(c,d).
+        __apply_template__("@dumbo/eulerian path", (link, stroke)).
         __expect__(unsat).
     __end_test__.
 
     __test__("a self-loop away from the other links").
-        bridge(a,b). bridge(c,c).
-        __apply_template__("@dumbo/eulerian path", (link, bridge)).
+        stroke(a,b). stroke(c,c).
+        __apply_template__("@dumbo/eulerian path", (link, stroke)).
         __expect__(unsat).
     __end_test__.
 
     __test__("a self-loop keeps the degree even").
-        bridge(a,b). bridge(b,c). bridge(c,a). bridge(a,a).
+        stroke(a,b). stroke(b,c). stroke(c,a). stroke(a,a).
         closed.
-        __apply_template__("@dumbo/eulerian path", (link, bridge)).
+        __apply_template__("@dumbo/eulerian path", (link, stroke)).
         __expect__(sat).
     __end_test__.
 
@@ -1072,7 +1072,7 @@ __template__("@dumbo/path positions").
     __doc__(
         "Number the nodes along a simple path or loop (`path/2`, e.g. guessed by `@dumbo/hamiltonian path` or `@dumbo/single loop in grid`): `position(Node,I)` with the first node at position 1.",
         "The path starts at the node in `start/1` if given (required for loops), otherwise at the node without predecessor.",
-        "Typical uses: Hidato and Numbrix (`:- clue(R,C,N), not position((R,C),N).`), turning a guessed path into a sequence."
+        "Typical uses: Hidato and Numbrix (`:- hint(R,C,N), not position((R,C),N).`), turning a guessed path into a sequence."
     ).
     __topic__("graphs").
     __input__(path, 2, "the edges of a simple path or loop").
@@ -1114,19 +1114,19 @@ __template__("@dumbo/guess connected subset").
     __output__(selected, 1, "the guessed connected set").
 
     __example__.
-        town(a). town(b). town(c). town(d).
-        road(a,b). road(b,c). road(c,d).
-        must_serve(a). must_serve(c).
-        :- served(d).
-        __apply_template__("@dumbo/guess connected subset", (node, town), (link, road), (terminal, must_serve), (selected, served)).
-        __expect_model__(served(a), served(b), served(c)).
+        parcel(a). parcel(b). parcel(c). parcel(d).
+        borders(a,b). borders(b,c). borders(c,d).
+        required(a). required(c).
+        :- reserve(d).
+        __apply_template__("@dumbo/guess connected subset", (node, parcel), (link, borders), (terminal, required), (selected, reserve)).
+        __expect_model__(reserve(a), reserve(b), reserve(c)).
     __end_example__.
 
     __test__.
-        town(a). town(b). town(c).
-        road(a,b).
-        must_serve(a). must_serve(c).
-        __apply_template__("@dumbo/guess connected subset", (node, town), (link, road), (terminal, must_serve), (selected, served)).
+        parcel(a). parcel(b). parcel(c).
+        borders(a,b).
+        required(a). required(c).
+        __apply_template__("@dumbo/guess connected subset", (node, parcel), (link, borders), (terminal, required), (selected, reserve)).
         __expect__(unsat).
     __end_test__.
 
@@ -1205,16 +1205,16 @@ __template__("@dumbo/degree-constrained subgraph").
     __output__(subgraph, 2, "(X,Y) with X < Y for each chosen edge").
 
     __example__.
-        road(a,b). road(b,c). road(c,a).
-        lanes(a,2,2). lanes(b,2,2). lanes(c,2,2).
-        __apply_template__("@dumbo/degree-constrained subgraph", (link, road), (degree_bounds, lanes), (subgraph, built)).
-        __expect_model__(built(a,b), built(a,c), built(b,c)).
+        possible_link(a,b). possible_link(b,c). possible_link(c,a).
+        ports(a,2,2). ports(b,2,2). ports(c,2,2).
+        __apply_template__("@dumbo/degree-constrained subgraph", (link, possible_link), (degree_bounds, ports), (subgraph, wired)).
+        __expect_model__(wired(a,b), wired(a,c), wired(b,c)).
     __end_example__.
 
     __test__.
-        road(a,b). road(b,c).
-        lanes(a,1,1). lanes(b,0,1). lanes(c,1,1).
-        __apply_template__("@dumbo/degree-constrained subgraph", (link, road), (degree_bounds, lanes), (subgraph, built)).
+        possible_link(a,b). possible_link(b,c).
+        ports(a,1,1). ports(b,0,1). ports(c,1,1).
+        __apply_template__("@dumbo/degree-constrained subgraph", (link, possible_link), (degree_bounds, ports), (subgraph, wired)).
         __expect__(unsat).
     __end_test__.
 
@@ -1267,19 +1267,19 @@ __template__("@dumbo/routing tree to targets").
     __output__(route, 2, "the guessed links").
 
     __example__.
-        wire(s,a). wire(a,b). wire(a,c). wire(s,c).
+        cable(s,a). cable(a,b). cable(a,c). cable(s,c).
         sender(s).
         receiver(b). receiver(c).
         :- used(s,c).
-        __apply_template__("@dumbo/routing tree to targets", (link, wire), (root, sender), (target, receiver), (route, used)).
+        __apply_template__("@dumbo/routing tree to targets", (link, cable), (root, sender), (target, receiver), (route, used)).
         __expect_model__(used(s,a), used(a,b), used(a,c)).
     __end_example__.
 
     __test__.
-        wire(s,a). wire(b,a).
+        cable(s,a). cable(b,a).
         sender(s).
         receiver(b).
-        __apply_template__("@dumbo/routing tree to targets", (link, wire), (root, sender), (target, receiver), (route, used)).
+        __apply_template__("@dumbo/routing tree to targets", (link, cable), (root, sender), (target, receiver), (route, used)).
         __expect__(unsat).
     __end_test__.
 
@@ -1293,7 +1293,7 @@ __end__.
 __template__("@dumbo/reachable nodes per scenario").
     __doc__(
         "Compute, for every scenario, the nodes reached (`reach(Scenario,Node)`) from its start nodes (`start(Scenario,Node)`) following `link/2` without entering the nodes blocked in that scenario (`blocked(Scenario,Node)`).",
-        "Typical uses: what is still served when a component fails, reachability for each agent or commodity."
+        "Typical uses: what still works when a component fails, reachability for each agent or commodity."
     ).
     __topic__("graphs").
     __input__(start, 2, "(Scenario,Node)").
@@ -1302,19 +1302,19 @@ __template__("@dumbo/reachable nodes per scenario").
     __output__(reach, 2, "(Scenario,Node)").
 
     __example__.
-        source(s1,t). source(s2,t).
-        pipe(t,a). pipe(a,b).
-        broken(s1,a).
-        __apply_template__("@dumbo/reachable nodes per scenario", (start, source), (link, pipe), (blocked, broken), (reach, served)).
-        __expect_model__(served(s1,t), served(s2,t), served(s2,a), served(s2,b)).
+        origin(s1,t). origin(s2,t).
+        channel(t,a). channel(a,b).
+        failed(s1,a).
+        __apply_template__("@dumbo/reachable nodes per scenario", (start, origin), (link, channel), (blocked, failed), (reach, supplied)).
+        __expect_model__(supplied(s1,t), supplied(s2,t), supplied(s2,a), supplied(s2,b)).
     __end_example__.
 
     __test__("cycle and two start nodes").
-        source(s1,a). source(s1,c).
-        pipe(a,b). pipe(b,a). pipe(b,d).
-        broken(s1,d).
-        __apply_template__("@dumbo/reachable nodes per scenario", (start, source), (link, pipe), (blocked, broken), (reach, served)).
-        __expect_model__(served(s1,a), served(s1,b), served(s1,c)).
+        origin(s1,a). origin(s1,c).
+        channel(a,b). channel(b,a). channel(b,d).
+        failed(s1,d).
+        __apply_template__("@dumbo/reachable nodes per scenario", (start, origin), (link, channel), (blocked, failed), (reach, supplied)).
+        __expect_model__(supplied(s1,a), supplied(s1,b), supplied(s1,c)).
     __end_test__.
 
     reach(S,X) :- start(S,X), not blocked(S,X).

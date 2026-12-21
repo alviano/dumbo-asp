@@ -12,29 +12,29 @@ __template__("@dumbo/inertia").
 
     __example__.
         step(0..3).
-        initially(lamp).
-        turned_off(lamp,2).
-        turned_on(lamp,3).
-        __apply_template__("@dumbo/inertia", (time, step), (init, initially), (initiated, turned_on), (terminated, turned_off), (holds, lit)).
-        __expect_model__(lit(lamp,0), lit(lamp,1), lit(lamp,3)).
+        initially(pump).
+        turned_off(pump,2).
+        turned_on(pump,3).
+        __apply_template__("@dumbo/inertia", (time, step), (init, initially), (initiated, turned_on), (terminated, turned_off), (holds, running)).
+        __expect_model__(running(pump,0), running(pump,1), running(pump,3)).
     __end_example__.
 
     __test__("initiated later, and never terminated").
         step(0..2).
-        turned_on(lamp,1).
-        initially(door).
-        __apply_template__("@dumbo/inertia", (time, step), (init, initially), (initiated, turned_on), (terminated, turned_off), (holds, lit)).
-        __expect_model__(lit(door,0), lit(door,1), lit(door,2), lit(lamp,1), lit(lamp,2)).
+        turned_on(pump,1).
+        initially(heater).
+        __apply_template__("@dumbo/inertia", (time, step), (init, initially), (initiated, turned_on), (terminated, turned_off), (holds, running)).
+        __expect_model__(running(heater,0), running(heater,1), running(heater,2), running(pump,1), running(pump,2)).
     __end_test__.
 
     __test__("initiated and terminated at the same step").
         step(0..2).
-        initially(lamp).
-        turned_on(lamp,1).
-        turned_off(lamp,1).
-        turned_off(lamp,2).
-        __apply_template__("@dumbo/inertia", (time, step), (init, initially), (initiated, turned_on), (terminated, turned_off), (holds, lit)).
-        __expect_model__(lit(lamp,0), lit(lamp,1)).
+        initially(pump).
+        turned_on(pump,1).
+        turned_off(pump,1).
+        turned_off(pump,2).
+        __apply_template__("@dumbo/inertia", (time, step), (init, initially), (initiated, turned_on), (terminated, turned_off), (holds, running)).
+        __expect_model__(running(pump,0), running(pump,1)).
     __end_test__.
 
     holds(F,0) :- init(F), time(0).
@@ -108,16 +108,16 @@ __template__("@dumbo/goal at horizon").
 
     __example__.
         step(0..2).
-        wanted(door_open).
-        true_at(door_open,2).
+        wanted(gate_open).
+        true_at(gate_open,2).
         __apply_template__("@dumbo/goal at horizon", (time, step), (goal, wanted), (holds, true_at)).
         __expect__(sat).
     __end_example__.
 
     __test__.
         step(0..2).
-        wanted(door_open).
-        true_at(door_open,1).
+        wanted(gate_open).
+        true_at(gate_open,1).
         __apply_template__("@dumbo/goal at horizon", (time, step), (goal, wanted), (holds, true_at)).
         __expect__(unsat).
     __end_test__.
@@ -268,13 +268,13 @@ __template__("@dumbo/action effects").
 
     __example__.
         step(0..2).
-        initially(dark).
-        switches_on(press,light). switches_off(press,dark).
-        do(press,2).
+        initially(dry).
+        switches_on(spray,wet). switches_off(spray,dry).
+        do(spray,2).
         __apply_template__("@dumbo/action effects", (occurs, do), (adds, switches_on), (deletes, switches_off)).
         __apply_template__("@dumbo/inertia", (time, step), (init, initially), (holds, state)).
         __project__(state).
-        __expect_model__(state(dark,0), state(dark,1), state(light,2)).
+        __expect_model__(state(dry,0), state(dry,1), state(wet,2)).
     __end_example__.
 
     __test__("added wins").
@@ -305,13 +305,13 @@ __template__("@dumbo/parallel actions").
 
     __example__.
         step(0..1).
-        robot_action(load). robot_action(drive). robot_action(beep).
-        requires(load,parked).
-        removes(drive,parked).
-        exclusive(beep,drive).
-        __apply_template__("@dumbo/parallel actions", (time, step), (action, robot_action), (mutex, exclusive), (deletes, removes), (precondition, requires), (occurs, do)).
+        task(paint). task(sand). task(sweep).
+        requires(paint,dry).
+        removes(sand,dry).
+        exclusive(sweep,sand).
+        __apply_template__("@dumbo/parallel actions", (time, step), (action, task), (mutex, exclusive), (deletes, removes), (precondition, requires), (occurs, do)).
         __expect_models__(5).
-        __expect_possible__(do(load,1), do(beep,1)).
+        __expect_possible__(do(paint,1), do(sweep,1)).
     __end_example__.
 
     __test__("deleting a precondition").
@@ -497,31 +497,31 @@ __template__("@dumbo/incremental inertia").
     __output__(holds, 2, "(Fluent,T): Fluent is true at T").
 
     __example__.
-        initially(dark).
+        initially(dry).
         __apply_template__("@dumbo/incremental inertia", (init, initially), (initiated, switched_on), (terminated, switched_off), (holds, state)).
         #program step(t).
-        switched_on(light,t) :- t = 2.
-        switched_off(dark,t) :- t = 2.
+        switched_on(wet,t) :- t = 2.
+        switched_off(dry,t) :- t = 2.
         #program check(t).
         #external query(t).
-        :- query(t), not state(light,t).
+        :- query(t), not state(wet,t).
         __project__(state).
         __expect_horizon__(2).
-        __expect_model__(state(dark,0), state(dark,1), state(light,2)).
+        __expect_model__(state(dry,0), state(dry,1), state(wet,2)).
     __end_example__.
 
     __test__("initiated and terminated at the same step").
-        initially(lamp).
-        __apply_template__("@dumbo/incremental inertia", (init, initially), (initiated, on), (terminated, off), (holds, lit)).
+        initially(pump).
+        __apply_template__("@dumbo/incremental inertia", (init, initially), (initiated, on), (terminated, off), (holds, running)).
         #program step(t).
-        on(lamp,t) :- t = 1.
-        off(lamp,t) :- t = 1.
+        on(pump,t) :- t = 1.
+        off(pump,t) :- t = 1.
         #program check(t).
         #external query(t).
         :- query(t), t < 1.
-        __project__(lit).
+        __project__(running).
         __expect_horizon__(1).
-        __expect_model__(lit(lamp,0), lit(lamp,1)).
+        __expect_model__(running(pump,0), running(pump,1)).
     __end_test__.
 
     #program base.
@@ -577,16 +577,16 @@ __template__("@dumbo/incremental action effects").
     __output__(terminated, 2, "(Fluent,T): Fluent becomes false at T").
 
     __example__.
-        switches_on(press,light).
-        switches_off(press,dark).
+        switches_on(spray,wet).
+        switches_off(spray,dry).
         __apply_template__("@dumbo/incremental action effects", (occurs, do), (adds, switches_on), (deletes, switches_off)).
         #program step(t).
-        do(press,t) :- t = 1.
+        do(spray,t) :- t = 1.
         #program check(t).
         #external query(t).
         :- query(t), t < 1.
         __project__(initiated, terminated).
-        __expect_model__(initiated(light,1), terminated(dark,1)).
+        __expect_model__(initiated(wet,1), terminated(dry,1)).
     __end_example__.
 
     __test__("added wins").
@@ -655,15 +655,15 @@ __template__("@dumbo/incremental goal").
     __input__(holds, 2, "(Fluent,T)").
 
     __example__.
-        wanted(door_open).
+        wanted(gate_open).
         __apply_template__("@dumbo/incremental goal", (goal, wanted), (holds, true_at)).
         #program step(t).
-        true_at(door_open,t) :- t >= 2.
+        true_at(gate_open,t) :- t >= 2.
         __expect_horizon__(2).
     __end_example__.
 
     __test__("a goal never reached").
-        wanted(door_open).
+        wanted(gate_open).
         __apply_template__("@dumbo/incremental goal", (goal, wanted), (holds, true_at)).
         __max_steps__(5).
         __expect__(unsat).

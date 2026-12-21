@@ -258,7 +258,7 @@ __end__.
 __template__("@dumbo/csp linear inequalities").
     __doc__(
         "Constraint programming (clingcon): for each constraint C with `bound(C,B)`, the sum of K*V over `coefficient(C,V,K)` is at most B, on integer variables.",
-        "A lower bound is an upper bound with negated coefficients. Typical uses: with `@dumbo/csp variable domain`, capacities and budgets."
+        "A lower bound is an upper bound with negated coefficients. Typical uses: with `@dumbo/csp variable domain`, capacities and spending limits."
     ).
     __topic__("logic and constraints").
     __theory__(clingcon).

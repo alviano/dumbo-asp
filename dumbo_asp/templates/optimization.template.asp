@@ -9,27 +9,27 @@ __template__("@dumbo/minimize selected").
     __input__(level, 1, "optional priority of the cost (default 0)").
 
     __example__.
-        {open_depot(a); open_depot(b)} >= 1.
+        {hire(a); hire(b)} >= 1.
         opening_cost(a,5). opening_cost(b,3).
-        __apply_template__("@dumbo/minimize selected", (selected, open_depot), (weight, opening_cost)).
-        __expect_model__(open_depot(b)).
+        __apply_template__("@dumbo/minimize selected", (selected, hire), (weight, opening_cost)).
+        __expect_model__(hire(b)).
     __end_example__.
 
     __test__.
-        {open_depot(a); open_depot(b); open_depot(c)} >= 2.
+        {hire(a); hire(b); hire(c)} >= 2.
         opening_cost(a,5).
-        __apply_template__("@dumbo/minimize selected", (selected, open_depot), (weight, opening_cost)).
-        __expect_model__(open_depot(b), open_depot(c)).
+        __apply_template__("@dumbo/minimize selected", (selected, hire), (weight, opening_cost)).
+        __expect_model__(hire(b), hire(c)).
     __end_test__.
 
     __test__("levels rank objectives").
-        {open_depot(a); open_depot(b)} = 1.
+        {hire(a); hire(b)} = 1.
         opening_cost(a,1). opening_cost(b,5).
         risk(a,9). risk(b,1).
         high(1).
-        __apply_template__("@dumbo/minimize selected", (selected, open_depot), (weight, opening_cost)).
-        __apply_template__("@dumbo/minimize selected", (selected, open_depot), (weight, risk), (level, high)).
-        __expect_model__(open_depot(b)).
+        __apply_template__("@dumbo/minimize selected", (selected, hire), (weight, opening_cost)).
+        __apply_template__("@dumbo/minimize selected", (selected, hire), (weight, risk), (level, high)).
+        __expect_model__(hire(b)).
         __expect_cost__(1, 5).
     __end_test__.
 
@@ -125,19 +125,19 @@ __template__("@dumbo/minimum spanning tree").
     __output__(tree, 2, "edges X-Y (X < Y) of a minimum spanning tree").
 
     __example__.
-        city(a). city(b). city(c).
-        road(a,b,1). road(b,c,2). road(a,c,5).
-        __apply_template__("@dumbo/minimum spanning tree", (node, city), (link, road), (tree, built)).
-        __expect_model__(built(a,b), built(b,c)).
+        site(a). site(b). site(c).
+        trench(a,b,1). trench(b,c,2). trench(a,c,5).
+        __apply_template__("@dumbo/minimum spanning tree", (node, site), (link, trench), (tree, laid)).
+        __expect_model__(laid(a,b), laid(b,c)).
     __end_example__.
 
     __test__("ties and links in both directions").
-        city(a). city(b). city(c).
-        road(a,b,1). road(b,a,9). road(b,c,2). road(c,b,2). road(a,c,2).
-        __apply_template__("@dumbo/minimum spanning tree", (node, city), (link, road), (tree, built)).
-        __project__(built).
+        site(a). site(b). site(c).
+        trench(a,b,1). trench(b,a,9). trench(b,c,2). trench(c,b,2). trench(a,c,2).
+        __apply_template__("@dumbo/minimum spanning tree", (node, site), (link, trench), (tree, laid)).
+        __project__(laid).
         __expect_models__(2).
-        __expect_true__(built(a,b)).
+        __expect_true__(laid(a,b)).
         __expect_cost__(3).
     __end_test__.
 
@@ -351,9 +351,9 @@ __template__("@dumbo/traveling salesperson").
 
     __example__.
         city(rome). city(milan). city(naples).
-        road(rome,milan,6). road(milan,naples,8). road(naples,rome,2).
-        road(milan,rome,6). road(naples,milan,9). road(rome,naples,3).
-        __apply_template__("@dumbo/traveling salesperson", (node, city), (link, road), (cycle, tour)).
+        flight(rome,milan,6). flight(milan,naples,8). flight(naples,rome,2).
+        flight(milan,rome,6). flight(naples,milan,9). flight(rome,naples,3).
+        __apply_template__("@dumbo/traveling salesperson", (node, city), (link, flight), (cycle, tour)).
         __expect_model__(tour(rome,milan), tour(milan,naples), tour(naples,rome)).
         __expect_cost__(16).
     __end_example__.

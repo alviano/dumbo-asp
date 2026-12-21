@@ -38,7 +38,7 @@ def test_expand_command(capsys):
 
 
 def test_search_and_describe_commands(capsys):
-    assert main(["search", "hashi"]) == 0
+    assert main(["search", "connected undirected"]) == 0
     assert "@dumbo/connected undirected graph" in capsys.readouterr().out
     assert main(["search"]) == 0
     assert "# graphs" in capsys.readouterr().out

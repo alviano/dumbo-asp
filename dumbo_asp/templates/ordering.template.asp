@@ -150,14 +150,14 @@ __template__("@dumbo/successor in natural order per group").
 
     __example__.
         scheduled_on(9,mon). scheduled_on(14,mon). scheduled_on(10,tue).
-        __apply_template__("@dumbo/successor in natural order per group", (in_group, scheduled_on), (next, then), (first, opens), (last, closes)).
-        __expect_model__(then(mon,9,14), opens(mon,9), closes(mon,14), opens(tue,10), closes(tue,10)).
+        __apply_template__("@dumbo/successor in natural order per group", (in_group, scheduled_on), (next, then), (first, starts), (last, ends)).
+        __expect_model__(then(mon,9,14), starts(mon,9), ends(mon,14), starts(tue,10), ends(tue,10)).
     __end_example__.
 
     __test__("numbers and symbols").
         scheduled_on(b,g). scheduled_on(1,g). scheduled_on(a,g).
-        __apply_template__("@dumbo/successor in natural order per group", (in_group, scheduled_on), (next, then), (first, opens), (last, closes)).
-        __expect_model__(closes(g,b), opens(g,1), then(g,1,a), then(g,a,b)).
+        __apply_template__("@dumbo/successor in natural order per group", (in_group, scheduled_on), (next, then), (first, starts), (last, ends)).
+        __expect_model__(ends(g,b), starts(g,1), then(g,1,a), then(g,a,b)).
     __end_test__.
 
     __group(G) :- in_group(_,G).

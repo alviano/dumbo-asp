@@ -113,30 +113,30 @@ __template__("@dumbo/debug relation within domains").
     __input__(codomain, 1, "allowed second arguments").
 
     __example__.
-        __apply_template__("@dumbo/debug relation within domains", (relation, road), (domain, city), (codomain, city)).
+        __apply_template__("@dumbo/debug relation within domains", (relation, parent), (domain, person), (codomain, person)).
     __end_example__.
 
     __test__.
-        city(a). city(b).
-        road(a,b).
+        person(a). person(b).
+        parent(a,b).
         __apply_template__("@dumbo/fail if debug messages").
-        __apply_template__("@dumbo/debug relation within domains", (relation, road), (domain, city), (codomain, city)).
+        __apply_template__("@dumbo/debug relation within domains", (relation, parent), (domain, person), (codomain, person)).
         __expect__(sat).
     __end_test__.
 
     __test__.
-        city(a). city(b).
-        road(a,c).
+        person(a). person(b).
+        parent(a,c).
         __apply_template__("@dumbo/fail if debug messages").
-        __apply_template__("@dumbo/debug relation within domains", (relation, road), (domain, city), (codomain, city)).
+        __apply_template__("@dumbo/debug relation within domains", (relation, parent), (domain, person), (codomain, person)).
         __expect__(unsat).
     __end_test__.
 
     __test__.
-        city(a). city(b).
-        road(c,a).
+        person(a). person(b).
+        parent(c,a).
         __apply_template__("@dumbo/fail if debug messages").
-        __apply_template__("@dumbo/debug relation within domains", (relation, road), (domain, city), (codomain, city)).
+        __apply_template__("@dumbo/debug relation within domains", (relation, parent), (domain, person), (codomain, person)).
         __expect__(unsat).
     __end_test__.
 

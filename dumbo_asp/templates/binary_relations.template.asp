@@ -6,10 +6,10 @@ __template__("@dumbo/reflexive closure").
     __output__(closure, 2, "relation plus X-X for every element X").
 
     __example__.
-        city(a). city(b).
-        road(a,b).
-        __apply_template__("@dumbo/reflexive closure", (element, city), (relation, road), (closure, road_or_stay)).
-        __expect_model__(road_or_stay(a,a), road_or_stay(b,b), road_or_stay(a,b)).
+        doc(a). doc(b).
+        cites(a,b).
+        __apply_template__("@dumbo/reflexive closure", (element, doc), (relation, cites), (closure, cites_or_self)).
+        __expect_model__(cites_or_self(a,a), cites_or_self(b,b), cites_or_self(a,b)).
     __end_example__.
 
     __test__("closure into the relation itself").
@@ -34,17 +34,17 @@ __template__("@dumbo/reflexive closure guaranteed").
     __output__(closure, 2, "relation plus X-X for every element X").
 
     __example__.
-        city(a). city(b).
-        road(a,b).
-        __apply_template__("@dumbo/reflexive closure guaranteed", (element, city), (relation, road), (closure, road_or_stay)).
-        __expect_model__(road_or_stay(a,a), road_or_stay(b,b), road_or_stay(a,b)).
+        doc(a). doc(b).
+        cites(a,b).
+        __apply_template__("@dumbo/reflexive closure guaranteed", (element, doc), (relation, cites), (closure, cites_or_self)).
+        __expect_model__(cites_or_self(a,a), cites_or_self(b,b), cites_or_self(a,b)).
     __end_example__.
 
     __test__("closure altered outside the template").
-        city(a). city(b).
-        road(a,b).
-        road_or_stay(b,a).
-        __apply_template__("@dumbo/reflexive closure guaranteed", (element, city), (relation, road), (closure, road_or_stay)).
+        doc(a). doc(b).
+        cites(a,b).
+        cites_or_self(b,a).
+        __apply_template__("@dumbo/reflexive closure guaranteed", (element, doc), (relation, cites), (closure, cites_or_self)).
         __apply_template__("@dumbo/fail if debug messages").
         __expect__(unsat).
     __end_test__.
@@ -60,15 +60,15 @@ __template__("@dumbo/symmetric closure").
     __output__(closure, 2, "relation in both directions").
 
     __example__.
-        bridge(a,b).
-        __apply_template__("@dumbo/symmetric closure", (relation, bridge), (closure, adjacent)).
-        __expect_model__(adjacent(a,b), adjacent(b,a)).
+        friend(a,b).
+        __apply_template__("@dumbo/symmetric closure", (relation, friend), (closure, friends)).
+        __expect_model__(friends(a,b), friends(b,a)).
     __end_example__.
 
     __test__("loops and links in both directions").
-        bridge(a,a). bridge(a,b). bridge(b,a).
-        __apply_template__("@dumbo/symmetric closure", (relation, bridge), (closure, adjacent)).
-        __expect_model__(adjacent(a,a), adjacent(a,b), adjacent(b,a)).
+        friend(a,a). friend(a,b). friend(b,a).
+        __apply_template__("@dumbo/symmetric closure", (relation, friend), (closure, friends)).
+        __expect_model__(friends(a,a), friends(a,b), friends(b,a)).
     __end_test__.
 
     closure(X,Y) :- relation(X,Y).
@@ -85,15 +85,15 @@ __template__("@dumbo/symmetric closure guaranteed").
     __output__(closure, 2, "relation in both directions").
 
     __example__.
-        bridge(a,b).
-        __apply_template__("@dumbo/symmetric closure guaranteed", (relation, bridge), (closure, adjacent)).
-        __expect_model__(adjacent(a,b), adjacent(b,a)).
+        friend(a,b).
+        __apply_template__("@dumbo/symmetric closure guaranteed", (relation, friend), (closure, friends)).
+        __expect_model__(friends(a,b), friends(b,a)).
     __end_example__.
 
     __test__("closure altered outside the template").
-        bridge(a,b).
-        adjacent(a,c).
-        __apply_template__("@dumbo/symmetric closure guaranteed", (relation, bridge), (closure, adjacent)).
+        friend(a,b).
+        friends(a,c).
+        __apply_template__("@dumbo/symmetric closure guaranteed", (relation, friend), (closure, friends)).
         __apply_template__("@dumbo/fail if debug messages").
         __expect__(unsat).
     __end_test__.
@@ -580,15 +580,15 @@ __template__("@dumbo/undirected edges").
     __output__(edge, 2, "(X,Y) with X < Y for each edge").
 
     __example__.
-        road(a,b). road(b,a). road(c,b). road(c,c).
-        __apply_template__("@dumbo/undirected edges", (link, road), (edge, road_once)).
-        __expect_model__(road_once(a,b), road_once(b,c)).
+        call(a,b). call(b,a). call(c,b). call(c,c).
+        __apply_template__("@dumbo/undirected edges", (link, call), (edge, call_once)).
+        __expect_model__(call_once(a,b), call_once(b,c)).
     __end_example__.
 
     __test__("numbers").
-        road(2,1). road(1,3). road(3,1).
-        __apply_template__("@dumbo/undirected edges", (link, road), (edge, road_once)).
-        __expect_model__(road_once(1,2), road_once(1,3)).
+        call(2,1). call(1,3). call(3,1).
+        __apply_template__("@dumbo/undirected edges", (link, call), (edge, call_once)).
+        __expect_model__(call_once(1,2), call_once(1,3)).
     __end_test__.
 
     edge(X,Y) :- link(X,Y), X < Y.

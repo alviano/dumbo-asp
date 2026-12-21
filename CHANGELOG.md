@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.20.1 (2026-12-21)
+
+### Changed
+- Neutral domains in the texts of core templates (docs, examples, tests and predicate descriptions): no puzzle or
+  problem used in benchmarks of agents reading the catalogue is named as a typical use, and examples no longer use
+  their predicates (e.g. `@dumbo/connected undirected graph` connects towers by cables, `@dumbo/cells between in
+  line` checks segments, graph examples use tracks, corridors, flights, trails and links instead of roads between
+  towns). The README example of tuple packing changes accordingly. The templates behave as before.
+
 ## 0.20.0 (2026-12-21)
 
 ### Added

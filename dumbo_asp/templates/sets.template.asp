@@ -600,15 +600,15 @@ __template__("@dumbo/min and max per group").
 
     __example__.
         in_class(ann,a). in_class(bob,a). in_class(cid,b).
-        height(ann,160). height(bob,180). height(cid,170).
-        __apply_template__("@dumbo/min and max per group", (in_group, in_class), (value, height), (min, shortest), (max, tallest)).
+        stature(ann,160). stature(bob,180). stature(cid,170).
+        __apply_template__("@dumbo/min and max per group", (in_group, in_class), (value, stature), (min, shortest), (max, tallest)).
         __expect_model__(shortest(a,160), tallest(a,180), shortest(b,170), tallest(b,170)).
     __end_example__.
 
     __test__("one value, and no value").
         in_class(ann,a). in_class(bob,a). in_class(cid,b).
-        height(ann,160).
-        __apply_template__("@dumbo/min and max per group", (in_group, in_class), (value, height), (min, shortest), (max, tallest)).
+        stature(ann,160).
+        __apply_template__("@dumbo/min and max per group", (in_group, in_class), (value, stature), (min, shortest), (max, tallest)).
         __expect_model__(shortest(a,160), tallest(a,160)).
     __end_test__.
 
@@ -685,31 +685,31 @@ __template__("@dumbo/guess subset").
     __output__(selected, 1, "the guessed subset").
 
     __example__.
-        candidate(a). candidate(b).
+        nominee(a). nominee(b).
         seats(1).
         elected(a).
-        __apply_template__("@dumbo/guess subset", (element, candidate), (max_size, seats), (selected, elected)).
+        __apply_template__("@dumbo/guess subset", (element, nominee), (max_size, seats), (selected, elected)).
         __expect_model__(elected(a)).
     __end_example__.
 
     __test__.
-        candidate(a). candidate(b).
+        nominee(a). nominee(b).
         seats(1).
         elected(a). elected(b).
-        __apply_template__("@dumbo/guess subset", (element, candidate), (max_size, seats), (selected, elected)).
+        __apply_template__("@dumbo/guess subset", (element, nominee), (max_size, seats), (selected, elected)).
         __expect__(unsat).
     __end_test__.
 
     __test__("lower bound").
-        candidate(a). candidate(b).
+        nominee(a). nominee(b).
         quorum(2).
-        __apply_template__("@dumbo/guess subset", (element, candidate), (min_size, quorum), (selected, elected)).
+        __apply_template__("@dumbo/guess subset", (element, nominee), (min_size, quorum), (selected, elected)).
         __expect_model__(elected(a), elected(b)).
     __end_test__.
 
     __test__("no bounds").
-        candidate(a). candidate(b).
-        __apply_template__("@dumbo/guess subset", (element, candidate), (selected, elected)).
+        nominee(a). nominee(b).
+        __apply_template__("@dumbo/guess subset", (element, nominee), (selected, elected)).
         __project__(elected).
         __expect_models__(4).
     __end_test__.
@@ -750,7 +750,7 @@ __end__.
 __template__("@dumbo/all different per group").
     __doc__(
         "Require the elements of each group (`in_group/2`) to have pairwise different values (`assign(Element,Value)`).",
-        "Typical uses: Kakuro and Killer Sudoku cages, irregular Sudoku regions. Unlike `@dumbo/at most one per group`, it compares values, not selections."
+        "Typical uses: Kakuro runs and KenKen cages, irregular regions of a puzzle grid. Unlike `@dumbo/at most one per group`, it compares values, not selections."
     ).
     __topic__("sets and counting").
     __input__(in_group, 2, "Element belongs to Group").
@@ -776,7 +776,7 @@ __end__.
 __template__("@dumbo/sum per group equals target").
     __doc__(
         "Require the values (`assign(Element,Value)`) of the elements of each group with a target (`target(Group,Sum)`) to sum to Sum, where `in_group/2` gives the elements of each group.",
-        "Values must be integers. Typical uses: Kakuro runs and Killer Sudoku cages (with `@dumbo/all different per group`)."
+        "Values must be integers. Typical uses: Kakuro runs and KenKen-like sum cages (with `@dumbo/all different per group`)."
     ).
     __topic__("sets and counting").
     __input__(target, 2, "(Group,Sum)").
@@ -832,14 +832,14 @@ __end__.
 __template__("@dumbo/hitting set").
     __doc__(
         "Require the elements in `selected/1` to hit every set of `in_set(Element,Set)`: each set has at least one selected element. `selected/1` is usually guessed, possibly minimized (see `@dumbo/minimize selected`).",
-        "It is the dual of `@dumbo/set cover`. Typical uses: a minimal set of tests covering all faults, of guards watching all doors."
+        "It is the dual of `@dumbo/set cover`. Typical uses: a minimal set of tests covering all faults, of guards watching all gates."
     ).
     __topic__("sets and counting").
     __input__(in_set, 2, "(Element,Set)").
     __input__(selected, 1, "the selected elements").
 
     __example__.
-        watches(g1,door_a). watches(g1,door_b). watches(g2,door_b). watches(g2,door_c). watches(g3,door_c).
+        watches(g1,gate_a). watches(g1,gate_b). watches(g2,gate_b). watches(g2,gate_c). watches(g3,gate_c).
         {on_duty(G) : watches(G,_)}.
         __apply_template__("@dumbo/hitting set", (in_set, watches), (selected, on_duty)).
         __apply_template__("@dumbo/minimize selected", (selected, on_duty)).

@@ -372,17 +372,17 @@ suggest options that were measured to help on typical instances, as `--opt-strat
 
 Graph templates take nodes as single terms (`node/1`, `link/2`). Cells of a grid, or any other object identified by
 several values, are passed as tuples: `node((R,C))` and `link((R1,C1),(R2,C2))`. Define the packed predicates
-with a rule each, and map them in `__apply_template__`. For example, the islands of Hashi must be connected
-by the bridges:
+with a rule each, and map them in `__apply_template__`. For example, radio towers on a map must be connected by
+the cables laid between them:
 
 <!-- tuple-packing-example:begin -->
 ```
-island(1,1,2). island(1,3,3). island(3,3,1). island(3,1,2).
-bridge(1,1,1,3,1). bridge(1,1,3,1,1). bridge(1,3,3,3,1).
+tower(1,1,north). tower(1,3,east). tower(3,3,south). tower(3,1,west).
+cable(1,1,1,3). cable(1,1,3,1). cable(1,3,3,3).
 
-isl((R,C)) :- island(R,C,_).
-adj((R1,C1),(R2,C2)) :- bridge(R1,C1,R2,C2,_).
-__apply_template__("@dumbo/connected undirected graph", (node, isl), (link, adj)).
+site((R,C)) :- tower(R,C,_).
+wired((R1,C1),(R2,C2)) :- cable(R1,C1,R2,C2).
+__apply_template__("@dumbo/connected undirected graph", (node, site), (link, wired)).
 ```
 <!-- tuple-packing-example:end -->
 
