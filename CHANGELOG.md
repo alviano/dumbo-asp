@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.25.0 (2026-12-22)
+
+### Changed
+- Faster grounding of core templates, with the same answer sets (checked against the previous encodings on random
+  and guessed inputs):
+  - `@dumbo/successor in natural order` (and its per-group variant), `@dumbo/value changes along sequence`, `@dumbo/tree
+    centroids`, `@dumbo/goal at horizon`, `@dumbo/tasks end by the horizon`: a literal on the result of a `#min`/`#max`
+    made grounding cubic (successor of 1000 elements: over 60 s, now 0.1 s). Every template ordering its input
+    through `@dumbo/successor in natural order` benefits.
+  - `@dumbo/equivalence closure` was cubic (transitivity joined the closure with itself); so was `@dumbo/regions of
+    grid cells`, which now searches only from the cells with no smaller neighbour (a full 60x60 region: 1.8 s, it was
+    over 60 s for 30x30).
+  - `@dumbo/shortest distance` counted the reachable nodes inside its recursive rule (30x30 grid: 46 s, now 1.2 s).
+  - `@dumbo/sliding moves in grid` passes the end of a slide back from where it stops instead of computing every line
+    of sight (80x80 grid: 8.3 s, now 0.05 s).
+  - `@dumbo/weighted shortest distance` bounds path lengths by the sum of the heaviest link into each node, not the
+    sum of all weights.
+  - Counts instead of a constraint per pair: `@dumbo/Latin Square`, `@dumbo/Sudoku`, `@dumbo/Diagonal Latin Square`,
+    the Graeco-Latin squares (which also require each pair of values once when there are as many values as the
+    size, so that the search is faster), `@dumbo/all different per group`, `@dumbo/relation is injective`, and
+    `@dumbo/no overlapping tasks` (one count per resource and time point).
+
 ## 0.24.0 (2026-12-22)
 
 ### Changed

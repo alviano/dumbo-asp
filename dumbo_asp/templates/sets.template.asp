@@ -770,7 +770,9 @@ __template__("@dumbo/all different per group").
         __expect__(unsat).
     __end_test__.
 
-    :- in_group(E1,G), in_group(E2,G), E1 < E2, assign(E1,V), assign(E2,V).
+    % one count per group and value, rather than a constraint per pair of elements
+    __assigned(G,V) :- in_group(E,G), assign(E,V).
+    :- __assigned(G,V), #count{E : in_group(E,G), assign(E,V)} > 1.
 __end__.
 
 __template__("@dumbo/sum per group equals target").

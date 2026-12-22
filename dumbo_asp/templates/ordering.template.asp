@@ -22,9 +22,10 @@ __template__("@dumbo/successor in natural order").
         __expect_model__(monday(5), sunday(5)).
     __end_test__.
 
-    next(X,Y) :- element(X), Y = #min{Z : element(Z), Z > X}, element(Y).
-    first(X) :- X = #min{Y : element(Y)}, element(X).
-    last(X) :- X = #max{Y : element(Y)}, element(X).
+    % `!= #sup` rather than `element(Y)`: a literal on the result of the aggregate makes grounding cubic
+    next(X,Y) :- element(X), Y = #min{Z : element(Z), Z > X}, Y != #sup.
+    first(X) :- X = #min{Y : element(Y)}, X != #sup.
+    last(X) :- X = #max{Y : element(Y)}, X != #inf.
 __end__.
 
 __template__("@dumbo/rank in natural order").
@@ -132,7 +133,7 @@ __template__("@dumbo/value changes along sequence").
     __end_test__.
 
     __pos(L,P) :- value(L,P,_).
-    __previous(L,P',P) :- __pos(L,P), P' = #max{Q : __pos(L,Q), Q < P}, __pos(L,P').
+    __previous(L,P',P) :- __pos(L,P), P' = #max{Q : __pos(L,Q), Q < P}, P' != #inf.
     change(L,P) :- __previous(L,P',P), value(L,P,V), value(L,P',V'), V != V'.
     changes(L,N) :- value(L,_,_), N = #count{P : change(L,P)}.
 __end__.
@@ -190,7 +191,7 @@ __template__("@dumbo/successor in natural order per group").
     __end_test__.
 
     __group(G) :- in_group(_,G).
-    next(G,X,Y) :- in_group(X,G), Y = #min{Z : in_group(Z,G), Z > X}, in_group(Y,G).
+    next(G,X,Y) :- in_group(X,G), Y = #min{Z : in_group(Z,G), Z > X}, Y != #sup.
     first(G,X) :- __group(G), X = #min{Y : in_group(Y,G)}.
     last(G,X) :- __group(G), X = #max{Y : in_group(Y,G)}.
 __end__.

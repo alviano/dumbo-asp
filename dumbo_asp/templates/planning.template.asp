@@ -122,7 +122,7 @@ __template__("@dumbo/goal at horizon").
         __expect__(unsat).
     __end_test__.
 
-    __horizon(H) :- H = #max{T : time(T)}, time(H).
+    __horizon(H) :- H = #max{T : time(T)}, H != #inf.
     :- goal(F), __horizon(H), not holds(F,H).
 __end__.
 

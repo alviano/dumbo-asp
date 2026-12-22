@@ -206,10 +206,10 @@ __template__("@dumbo/equivalence closure").
             equivalent(b,c), equivalent(c,a), equivalent(c,b), equivalent(c,c), equivalent(d,d)).
     __end_test__.
 
-    % each closure extends the previous one, so that transitivity also applies to the links added by symmetry
-    __apply_template__("@dumbo/reflexive closure").
-    __apply_template__("@dumbo/symmetric closure", (relation, closure)).
-    __apply_template__("@dumbo/transitive closure", (relation, closure)).
+    % transitivity follows the symmetric links, not the closure itself: linear in the links for each element, not cubic
+    __apply_template__("@dumbo/symmetric closure", (closure, __link)).
+    __apply_template__("@dumbo/transitive closure", (relation, __link), (closure, __reach)).
+    __apply_template__("@dumbo/reflexive closure", (relation, __reach)).
 __end__.
 
 __template__("@dumbo/equivalence closure guaranteed").
@@ -387,7 +387,7 @@ __template__("@dumbo/relation is injective").
         __expect__(unsat).
     __end_test__.
 
-    :- relation(X1,Y), relation(X2,Y), X1 != X2.
+    :- relation(_,Y), #count{X : relation(X,Y)} > 1.
 __end__.
 
 __template__("@dumbo/relation is surjective").

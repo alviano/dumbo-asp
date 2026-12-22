@@ -122,8 +122,9 @@ __template__("@dumbo/Latin Square").
     __apply_template__("@dumbo/generate grid", (rows, size), (cols, size), (row, __row), (col, __col), (grid, __grid)).
     __apply_template__("@dumbo/guess grid values", (grid, __grid)).
     __apply_template__("@dumbo/enforce clues in assign").
-    :- assign((Row,Col),Value), assign((Row',Col),Value), Row < Row'.
-    :- assign((Row,Col),Value), assign((Row,Col'),Value), Col < Col'.
+    % one count per line and value, rather than a constraint per pair of cells
+    :- __col(Col), value(Value), #count{Row : assign((Row,Col),Value)} > 1.
+    :- __row(Row), value(Value), #count{Col : assign((Row,Col),Value)} > 1.
 __end__.
 
 __template__("@dumbo/Sudoku").
@@ -178,8 +179,8 @@ __template__("@dumbo/Sudoku").
     __apply_template__("@dumbo/Latin Square").
 
     __block((Row', Col'), (Row, Col)) :- Row = 1..Size; Col = 1..Size; Row' = (Row-1) / S; Col' = (Col-1) / S, size(Size), __square(S).
-    :- __block(Block, Cell), __block(Block, Cell'), Cell < Cell';
-        assign(Cell,Value), assign(Cell',Value).
+    __in_block(Block) :- __block(Block, _).
+    :- __in_block(Block), value(Value), #count{Cell : __block(Block, Cell), assign(Cell,Value)} > 1.
 __end__.
 
 __template__("@dumbo/Diagonal Latin Square").
@@ -214,10 +215,10 @@ __template__("@dumbo/Diagonal Latin Square").
     __apply_template__("@dumbo/Latin Square").
 
     % main diagonal
-    :- assign((X,X),V), assign((Y,Y),V), X < Y.
+    :- value(V), #count{X : assign((X,X),V)} > 1.
 
     % anti-diagonal
-    :- size(N), assign((X,Y),V), assign((X2,Y2),V), X + Y = N + 1, X2 + Y2 = N + 1, (X,Y) != (X2,Y2).
+    :- size(N), value(V), #count{X : assign((X,Y),V), X + Y = N + 1} > 1.
 __end__.
 
 __template__("@dumbo/Graeco-Latin squares").
@@ -252,7 +253,10 @@ __template__("@dumbo/Graeco-Latin squares").
 
     __apply_template__("@dumbo/Latin Square").
     __apply_template__("@dumbo/Latin Square", (value, value'), (clue, clue'), (assign, assign')).
-    :- assign(C1, Value), assign'(C1, Value'), assign(C2, Value), assign'(C2, Value'), C1 < C2.
+    :- value(Value), value'(Value'), #count{C : assign(C, Value), assign'(C, Value')} > 1.
+    % with as many values as the size, each pair occurs exactly once: requiring it too helps the search
+    __pairs_fit :- size(N), #count{V : value(V)} = N, #count{V : value'(V)} = N.
+    :- __pairs_fit, value(Value), value'(Value'), #count{C : assign(C, Value), assign'(C, Value')} = 0.
 __end__.
 
 __template__("@dumbo/Diagonal Graeco-Latin squares").
@@ -287,7 +291,10 @@ __template__("@dumbo/Diagonal Graeco-Latin squares").
 
     __apply_template__("@dumbo/Diagonal Latin Square").
     __apply_template__("@dumbo/Diagonal Latin Square", (value, value'), (clue, clue'), (assign, assign')).
-    :- assign(C1, Value), assign'(C1, Value'), assign(C2, Value), assign'(C2, Value'), C1 < C2.
+    :- value(Value), value'(Value'), #count{C : assign(C, Value), assign'(C, Value')} > 1.
+    % with as many values as the size, each pair occurs exactly once: requiring it too helps the search
+    __pairs_fit :- size(N), #count{V : value(V)} = N, #count{V : value'(V)} = N.
+    :- __pairs_fit, value(Value), value'(Value'), #count{C : assign(C, Value), assign'(C, Value')} = 0.
 __end__.
 
 __template__("@dumbo/transpose grid").
@@ -737,8 +744,12 @@ __template__("@dumbo/regions of grid cells").
     __node((R,C)) :- cell(R,C).
     __apply_template__("@dumbo/adjacent grid cells", (grid, cell), (adjacent, __adjacent)).
     __link((R,C),(R',C')) :- __adjacent(R,C,R',C').
-    __apply_template__("@dumbo/equivalence closure", (element, __node), (relation, __link), (closure, __same)).
-    region(R,C,Id) :- cell(R,C), Id = #min{X : __same((R,C),X)}.
+    % the smallest cell of a region has no smaller neighbour in it: searches start only from such cells
+    __has_smaller(X) :- __link(X,Y), Y < X.
+    __seed(X) :- __node(X), not __has_smaller(X).
+    __reach(S,S) :- __seed(S).
+    __reach(S,Y) :- __reach(S,X), __link(X,Y).
+    region(R,C,Id) :- cell(R,C), Id = #min{S : __reach(S,(R,C))}.
     region_size(Id,N) :- region(_,_,Id), N = #count{R,C : region(R,C,Id)}.
 __end__.
 
@@ -964,9 +975,10 @@ __template__("@dumbo/sliding moves in grid").
         __expect_model__(slides_to(2,1,1,0,3,1), slides_to(3,1,-1,0,2,1)).
     __end_test__.
 
-    __apply_template__("@dumbo/line of sight in grid", (visible, __visible)).
+    % the end of a slide is passed back from the cell where it stops: linear in the cells (with given blockers)
     __direction(0,1). __direction(0,-1). __direction(1,0). __direction(-1,0).
-    __towards(R,C,0,DC,R,C') :- __visible(R,C,R,C'), __direction(0,DC), (C'-C)*DC > 0.
-    __towards(R,C,DR,0,R',C) :- __visible(R,C,R',C), __direction(DR,0), (R'-R)*DR > 0.
-    slide(R,C,DR,DC,R',C') :- __towards(R,C,DR,DC,R',C'), not __towards(R,C,DR,DC,R'+DR,C'+DC).
+    __free(R,C) :- grid(R,C), not blocker(R,C).
+    __end(R,C,DR,DC,R,C) :- __free(R,C), __direction(DR,DC), not __free(R+DR,C+DC).
+    __end(R-DR,C-DC,DR,DC,R',C') :- __end(R,C,DR,DC,R',C'), __free(R-DR,C-DC).
+    slide(R,C,DR,DC,R',C') :- __end(R,C,DR,DC,R',C'), (R',C') != (R,C).
 __end__.

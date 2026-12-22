@@ -772,15 +772,16 @@ __template__("@dumbo/shortest distance").
     __end_test__.
 
     __apply_template__("@dumbo/reachable nodes", (reach, __reach)).
+    __bound(N) :- N = #count{Z : __reach(Z)}.
     __dist(X,0) :- start(X).
-    __dist(Y,D+1) :- __dist(X,D), link(X,Y), D < #count{Z : __reach(Z)}, not start(Y).
+    __dist(Y,D+1) :- __dist(X,D), link(X,Y), __bound(N), D < N, not start(Y).
     distance(X,D) :- __reach(X), D = #min{D' : __dist(X,D')}.
 __end__.
 
 __template__("@dumbo/weighted shortest distance").
     __doc__(
         "Compute the length (`distance/2`) of the shortest directed path from the node(s) in `start/1` to every reachable node, following weighted links `link/3`.",
-        "Weights must be positive integers. Path lengths up to the sum of all weights are considered, so grounding grows with the weights: prefer `@dumbo/shortest distance` for unit weights."
+        "Weights must be positive integers. Path lengths up to the sum of the heaviest link into each node are considered, so grounding grows with the weights: prefer `@dumbo/shortest distance` for unit weights."
     ).
     __topic__("graphs").
     __input__(start, 1, "the source nodes").
@@ -801,7 +802,9 @@ __template__("@dumbo/weighted shortest distance").
         __expect_model__(minutes(a,0), minutes(b,2), minutes(c,4)).
     __end_test__.
 
-    __bound(B) :- B = #sum{W,X,Y : link(X,Y,W)}.
+    % a shortest path enters each node at most once: its length is at most the sum of the heaviest link into each node
+    __heaviest_in(Y,M) :- link(_,Y,_), M = #max{W : link(X,Y,W)}.
+    __bound(B) :- B = #sum{M,Y : __heaviest_in(Y,M)}.
     __dist(X,0) :- start(X).
     __dist(Y,D+W) :- __dist(X,D), link(X,Y,W), __bound(B), D+W <= B, not start(Y).
     distance(X,D) :- __dist(X,_), D = #min{D' : __dist(X,D')}.
@@ -930,7 +933,7 @@ __template__("@dumbo/tree centroids").
     __edge(X,Y) :- link(X,Y).
     __edge(Y,X) :- link(X,Y).
     __n(N) :- N = #count{X : node(X)}.
-    __root(R) :- R = #min{X : node(X)}, node(R).
+    __root(R) :- R = #min{X : node(X)}, R != #sup.
     __parent(Y,X) :- __root(X), __edge(X,Y).
     __parent(Z,Y) :- __parent(Y,X), __edge(Y,Z), Z != X.
     __below(X,X) :- node(X).

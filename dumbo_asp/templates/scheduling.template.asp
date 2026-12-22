@@ -66,8 +66,9 @@ __template__("@dumbo/no overlapping tasks").
         __expect__(sat).
     __end_test__.
 
-    :- uses(T1,R), uses(T2,R), T1 < T2, start(T1,S1), start(T2,S2), duration(T1,D1), duration(T2,D2),
-       D1 > 0, D2 > 0, S1 < S2 + D2, S2 < S1 + D1.
+    % one count per resource and time point, rather than a constraint per pair of tasks and pair of start times
+    __busy(R,X,T) :- uses(T,R), start(T,S), duration(T,D), X = S..S+D-1.
+    :- __busy(R,X,_), #count{T : __busy(R,X,T)} > 1.
 __end__.
 
 __template__("@dumbo/task precedences").
@@ -268,6 +269,6 @@ __template__("@dumbo/tasks end by the horizon").
         __expect__(unsat).
     __end_test__.
 
-    __horizon(H) :- H = #max{T : time(T)}, time(H).
+    __horizon(H) :- H = #max{T : time(T)}, H != #inf.
     :- start(T,S), duration(T,D), __horizon(H), S + D - 1 > H.
 __end__.
