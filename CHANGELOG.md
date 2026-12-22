@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0 (2026-12-22)
+
+### Changed
+- Requires dumbo-utils 0.7 (it was 0.5), which no longer depends on valid8 (nor on decopatch, makefun and six).
+  Validation errors are always `ValueError`: `Model.of_atoms` given something that is not made of atoms (e.g. a
+  program) raised `TypeError` and now raises `ValueError`, as for the other invalid atoms.
+
 ## 0.23.0 (2026-12-22)
 
 ### Added

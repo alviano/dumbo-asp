@@ -31,7 +31,7 @@ def test_invalid_model_of_atoms(atoms):
 
 
 def test_model_of_atoms_cannot_receive_a_program():
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError):
         Model.of_atoms(SymbolicProgram.parse("a."))
 
 

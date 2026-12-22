@@ -1,6 +1,6 @@
 [project]
 name = "dumbo-asp"
-version = "0.23.0"
+version = "0.24.0"
 description = "Utilities for Answer Set Programming"
 authors = [{ name = "Mario Alviano", email = "mario.alviano@gmail.com" }]
 readme = "README.md"
@@ -9,7 +9,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.13,<4.0"
 dependencies = [
     "igraph>=1.0.0,<2.0.0",
-    "dumbo-utils>=0.5.1,<0.6.0",
+    "dumbo-utils>=0.7.0,<0.8.0",
     "clingo>=5.8.3,<6.0.0",
     "clingox>=1.2.1,<2.0.0",
     "typeguard>=4.5.1,<5.0.0",
@@ -65,8 +65,8 @@ check_untyped_defs = true
 warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
-# dumbo-utils and python-igraph ship without type information
-module = ["dumbo_utils.*", "igraph"]
+# python-igraph ships without type information
+module = ["igraph"]
 ignore_missing_imports = true
 
 [tool.coverage.run]
