@@ -547,15 +547,15 @@ __template__("@dumbo/cells enclosed in grid").
     __end_example__.
 
     __test__("a gap in the barriers").
-        g(1..3,1..3). w(1,2). w(2,1). w(2,3).
-        __apply_template__("@dumbo/cells enclosed in grid", (grid, g), (barrier, w)).
+        g(1..3,1..3). b(1,2). b(2,1). b(2,3).
+        __apply_template__("@dumbo/cells enclosed in grid", (grid, g), (barrier, b)).
         __project__(enclosed).
         __expect_model__.
     __end_test__.
 
     __test__("every cell of a grid with no barriers is outside").
         g(1..2,1..2).
-        __apply_template__("@dumbo/cells enclosed in grid", (grid, g), (barrier, w)).
+        __apply_template__("@dumbo/cells enclosed in grid", (grid, g), (barrier, b)).
         __expect_model__(g(1,1), g(1,2), g(2,1), g(2,2), outside(1,1), outside(1,2), outside(2,1), outside(2,2)).
     __end_test__.
 

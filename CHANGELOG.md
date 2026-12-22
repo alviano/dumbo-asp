@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.1 (2026-12-22)
+
+### Changed
+- The tests of `@dumbo/cells enclosed in grid` name their barrier predicate `b` (it was `w`).
+
 ## 0.26.0 (2026-12-22)
 
 ### Added
