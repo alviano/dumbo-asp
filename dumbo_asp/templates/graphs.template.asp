@@ -781,7 +781,7 @@ __end__.
 __template__("@dumbo/weighted shortest distance").
     __doc__(
         "Compute the length (`distance/2`) of the shortest directed path from the node(s) in `start/1` to every reachable node, following weighted links `link/3`.",
-        "Weights must be positive integers. Path lengths up to the sum of the heaviest link into each node are considered, so grounding grows with the weights: prefer `@dumbo/shortest distance` for unit weights."
+        "Weights must be positive integers. For each node, path lengths up to its number of links from a start times the heaviest weight are considered, so grounding grows with the weights: prefer `@dumbo/shortest distance` for unit weights."
     ).
     __topic__("graphs").
     __input__(start, 1, "the source nodes").
@@ -806,7 +806,11 @@ __template__("@dumbo/weighted shortest distance").
     __heaviest_in(Y,M) :- link(_,Y,_), M = #max{W : link(X,Y,W)}.
     __bound(B) :- B = #sum{M,Y : __heaviest_in(Y,M)}.
     __dist(X,0) :- start(X).
-    __dist(Y,D+W) :- __dist(X,D), link(X,Y,W), __bound(B), D+W <= B, not start(Y).
+    % and a node H links away from a start is at most H times the heaviest weight away
+    __link(X,Y) :- link(X,Y,_).
+    __apply_template__("@dumbo/shortest distance", (link, __link), (distance, __hops)).
+    __heaviest(M) :- M = #max{W : link(_,_,W)}.
+    __dist(Y,D+W) :- __dist(X,D), link(X,Y,W), __bound(B), __hops(Y,H), __heaviest(M), D+W <= B, D+W <= H*M, not start(Y).
     distance(X,D) :- __dist(X,_), D = #min{D' : __dist(X,D')}.
 __end__.
 

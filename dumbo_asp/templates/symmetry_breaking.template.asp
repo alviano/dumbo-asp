@@ -1,11 +1,13 @@
 __template__("@dumbo/value precedence").
     __doc__(
         "Break the symmetry of interchangeable values: the elements (in natural order) take values (`assign(Element,Value)`) from `value/1` so that each value other than the smallest is used only after the previous value (in natural order) has been used by an earlier element.",
-        "Each solution up to renaming of the values is kept once. Typical uses: colors in graph coloring, bins or teams with no identity."
+        "Each solution up to renaming of the values is kept once. Typical uses: colors in graph coloring, bins or teams with no identity.",
+        "Give the elements in `element/1` (all those of `assign/2`) when there are many: grounding is then linear in elements x values instead of quadratic in the elements."
     ).
     __topic__("symmetry breaking").
     __input__(value, 1, "the interchangeable values").
     __input__(assign, 2, "(Element,Value), one value per element").
+    __input__(element, 1, "optional, all the elements of `assign/2`: makes grounding linear in elements x values (otherwise quadratic in the elements)").
 
     __example__.
         color(r). color(g).
@@ -41,8 +43,40 @@ __template__("@dumbo/value precedence").
         __expect__(unsat).
     __end_test__.
 
+    __test__("with the elements, gaps in their order").
+        color(r). color(g). color(b).
+        room(2). room(5). room(9).
+        painted(2,b). painted(5,g). painted(9,r).
+        __apply_template__("@dumbo/value precedence", (value, color), (assign, painted), (element, room)).
+        __expect__(sat).
+    __end_test__.
+
+    __test__("with the elements, a value used too early").
+        color(r). color(g). color(b).
+        room(2). room(5). room(9).
+        painted(2,b). painted(5,r). painted(9,g).
+        __apply_template__("@dumbo/value precedence", (value, color), (assign, painted), (element, room)).
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("with the elements, guessed values").
+        color(1..3).
+        room(a;b;c;d).
+        {painted(E,C) : color(C)} = 1 :- room(E).
+        __apply_template__("@dumbo/value precedence", (value, color), (assign, painted), (element, room)).
+        __project__(painted).
+        __expect_models__(14).
+    __end_test__.
+
     __apply_template__("@dumbo/successor in natural order", (element, value), (next, __next), (first, __first), (last, __last)).
-    __used_before(E,V) :- assign(E,_), assign(E',V), E' < E.
+    % with element/1, whether a value was used before an element is passed along the elements in order
+    __apply_template__("@dumbo/successor in natural order", (element, element), (next, __next_element), (first, __first_element), (last, __last_element)).
+    __used_up_to(E,V) :- assign(E,V).
+    __used_up_to(E',V) :- __used_up_to(E,V), __next_element(E,E').
+    __used_before(E,V) :- __next_element(E',E), __used_up_to(E',V).
+    % without element/1, every pair of elements is compared
+    __ordered :- element(_).
+    __used_before(E,V) :- not __ordered, assign(E,_), assign(E',V), E' < E.
     :- assign(E,V), __next(V',V), not __used_before(E,V').
 __end__.
 
@@ -142,7 +176,7 @@ __template__("@dumbo/guess partition").
 
     __apply_template__("@dumbo/range from bound", (bound, max_groups), (value, __group)).
     __apply_template__("@dumbo/guess total function", (domain, element), (codomain, __group), (function, in_group)).
-    __apply_template__("@dumbo/value precedence", (value, __group), (assign, in_group)).
+    __apply_template__("@dumbo/value precedence", (value, __group), (assign, in_group), (element, element)).
 __end__.
 
 __template__("@dumbo/lexicographically ordered rows").

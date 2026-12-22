@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.26.0 (2026-12-22)
+
+### Added
+- `@dumbo/value precedence` takes an optional `element/1` (all the elements of `assign/2`): grounding is then linear
+  in elements x values instead of quadratic in the elements. `@dumbo/guess partition` passes its elements, so it
+  grounds much smaller (1000 elements in 30 groups: 153k lines, it was 15M) and solves faster.
+- `@dumbo/task precedences` takes an optional `time/1` (all the possible start times, as for `@dumbo/guess start
+  times`): grounding is then linear in the time points for each precedence instead of quadratic.
+
+### Changed
+- `@dumbo/weighted shortest distance` bounds the path lengths to each node by its number of links from a start times
+  the heaviest weight (a 40x40 grid: 3 s, it was 28 s).
+
+Without the new inputs the templates behave and ground as before; with them the answer sets are the same.
+
 ## 0.25.0 (2026-12-22)
 
 ### Changed

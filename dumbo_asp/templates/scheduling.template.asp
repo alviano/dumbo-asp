@@ -72,11 +72,15 @@ __template__("@dumbo/no overlapping tasks").
 __end__.
 
 __template__("@dumbo/task precedences").
-    __doc__("Require every task T2 with `before(T1,T2)` to start after T1 ends: `start(T2,S2)` with S2 >= S1 + `duration(T1,D1)`.").
+    __doc__(
+        "Require every task T2 with `before(T1,T2)` to start after T1 ends: `start(T2,S2)` with S2 >= S1 + `duration(T1,D1)`.",
+        "Give the possible start times in `time/1` (all of them, as for `@dumbo/guess start times`) when start times are guessed over a long horizon: grounding is then linear in the time points for each precedence instead of quadratic."
+    ).
     __topic__("scheduling").
     __input__(start, 2, "(Task,Start time)").
     __input__(duration, 2, "(Task,Duration)").
     __input__(before, 2, "(T1,T2): T1 must end before T2 starts").
+    __input__(time, 1, "optional, all the possible start times (as for `@dumbo/guess start times`): makes grounding linear in the time points for each precedence (otherwise quadratic)").
 
     __example__.
         begins(a,0). begins(b,2).
@@ -94,7 +98,51 @@ __template__("@dumbo/task precedences").
         __expect__(unsat).
     __end_test__.
 
-    :- before(T1,T2), start(T1,S1), duration(T1,D1), start(T2,S2), S2 < S1 + D1.
+    __test__("with the time points, gaps among them").
+        slot(0;1;3;4;7;9).
+        job(a;b;c). lasts(a,2). lasts(b,1). lasts(c,3).
+        requires_done(a,b). requires_done(b,c).
+        __apply_template__("@dumbo/guess start times", (task, job), (time, slot), (start, begins)).
+        __apply_template__("@dumbo/task precedences", (start, begins), (duration, lasts), (before, requires_done), (time, slot)).
+        __project__(begins).
+        __expect_models__(14).
+    __end_test__.
+
+    __test__("with the time points, an end after the last one").
+        slot(0..5).
+        begins(a,4). begins(b,5). lasts(a,3).
+        requires_done(a,b).
+        __apply_template__("@dumbo/task precedences", (start, begins), (duration, lasts), (before, requires_done), (time, slot)).
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("with the time points, every duration counts").
+        slot(0..5).
+        begins(a,0). begins(b,2). lasts(a,2). lasts(a,3).
+        requires_done(a,b).
+        __apply_template__("@dumbo/task precedences", (start, begins), (duration, lasts), (before, requires_done), (time, slot)).
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("with the time points, zero duration").
+        slot(0..5).
+        begins(a,2). begins(b,2). lasts(a,0).
+        requires_done(a,b).
+        __apply_template__("@dumbo/task precedences", (start, begins), (duration, lasts), (before, requires_done), (time, slot)).
+        __expect__(sat).
+    __end_test__.
+
+    % with time/1, a task is still running at every time point before one of its ends: passed back along the time points
+    __apply_template__("@dumbo/successor in natural order", (element, time), (next, __next_time), (first, __first_time), (last, __last_time)).
+    __end(T,S+D) :- start(T,S), duration(T,D).
+    __end_value(E) :- __end(_,E).
+    __last_before(E,X) :- __end_value(E), X = #max{Y : time(Y), Y < E}, X != #inf.
+    __running(T,X) :- __end(T,E), __last_before(E,X).
+    __running(T,X) :- __running(T,Y), __next_time(X,Y).
+    __timed :- time(_).
+    :- __timed, before(T1,T2), start(T2,S2), __running(T1,S2).
+    % without time/1, every pair of start times is compared
+    :- not __timed, before(T1,T2), start(T1,S1), duration(T1,D1), start(T2,S2), S2 < S1 + D1.
 __end__.
 
 __template__("@dumbo/resource usage over time").
