@@ -839,6 +839,109 @@ __template__("@dumbo/acyclic graph").
     :- __node(X), not __ordered(X).
 __end__.
 
+__template__("@dumbo/undirected forest").
+    __doc__(
+        "Require the undirected graph `edge/2` to have no cycle (a forest); `edge/2` can be guessed.",
+        "Each edge is given once (in either direction); a self-loop is a cycle, and the same edge in both directions counts once. The check orients each edge with at most one parent per node and no directed cycle: the orientation is a local guess, so one forest has an answer set for each choice of roots (project on the edges to count forests). For directed graphs see `@dumbo/acyclic graph`."
+    ).
+    __topic__("graphs").
+    __input__(edge, 2, "the edges, (A,B) for an edge between A and B").
+
+    __example__.
+        shelf(1..4).
+        { bracket(A,B) : shelf(A), shelf(B), A < B }.
+        :- #count{A,B : bracket(A,B)} != 3.
+        :- bracket(1,2), bracket(2,3), bracket(1,3).
+        __apply_template__("@dumbo/undirected forest", (edge, bracket)).
+        __expect__(sat).
+    __end_example__.
+
+    __test__("a triangle is a cycle").
+        e(a,b). e(b,c). e(c,a).
+        __apply_template__("@dumbo/undirected forest", (edge, e)).
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("a square with a tail is a cycle").
+        e(1,2). e(2,3). e(3,4). e(4,1). e(4,5).
+        __apply_template__("@dumbo/undirected forest", (edge, e)).
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("two trees, one edge given both ways").
+        e(1,2). e(2,1). e(2,3). e(4,5).
+        __apply_template__("@dumbo/undirected forest", (edge, e)).
+        __expect__(sat).
+    __end_test__.
+
+    __test__("a self-loop").
+        e(1,1).
+        __apply_template__("@dumbo/undirected forest", (edge, e)).
+        __expect__(unsat).
+    __end_test__.
+
+    :- edge(X,X).
+    __e(X,Y) :- edge(X,Y), X < Y.
+    __e(X,Y) :- edge(Y,X), X < Y.
+    { __link(X,Y); __link(Y,X) } = 1 :- __e(X,Y).
+    :- __link(_,Y), #count{X : __link(X,Y)} > 1.
+    __apply_template__("@dumbo/acyclic graph", (link, __link)).
+__end__.
+
+__template__("@dumbo/tree centroids").
+    __doc__(
+        "Compute, for each node of the tree `node/1`, `link/2`, the size of the largest piece left when the node is removed (`largest_piece(Node,Size)`), and the centroids (`centroid/1`): the nodes whose largest piece has at most half of the nodes (2*Size <= N).",
+        "`link/2` gives each edge in one direction or both; the tree must be connected, with N-1 edges. The tree is rooted at its smallest node and each subtree is counted through the descendants, so grounding grows with N times the depth (fine for thousands of nodes, not for a long path of 10^5). For another bound on the pieces use `largest_piece/2` directly."
+    ).
+    __topic__("graphs").
+    __input__(node, 1, "the nodes of the tree").
+    __input__(link, 2, "the edges of the tree, in one direction or both").
+    __output__(largest_piece, 2, "(Node,Size): the largest piece left when Node is removed has Size nodes").
+    __output__(centroid, 1, "the nodes whose largest piece has at most half of the nodes").
+
+    __example__.
+        hut(a;b;c;d;e). trail(a,b). trail(b,c). trail(c,d). trail(d,e).
+        __apply_template__("@dumbo/tree centroids", (node, hut), (link, trail), (centroid, hub)).
+        __project__(hub).
+        __expect_model__(hub(c)).
+    __end_example__.
+
+    __test__("two centroids").
+        n(1..4). e(1,2). e(2,3). e(3,4).
+        __apply_template__("@dumbo/tree centroids", (node, n), (link, e)).
+        __project__(centroid, largest_piece).
+        __expect_model__(centroid(2), centroid(3), largest_piece(1,3), largest_piece(2,2), largest_piece(3,2), largest_piece(4,3)).
+    __end_test__.
+
+    __test__("a star, edges in both directions").
+        n(0..4). e(0,1..4). e(1..4,0).
+        __apply_template__("@dumbo/tree centroids", (node, n), (link, e)).
+        __project__(centroid).
+        __expect_model__(centroid(0)).
+    __end_test__.
+
+    __test__("a single node").
+        n(7).
+        __apply_template__("@dumbo/tree centroids", (node, n), (link, e)).
+        __project__(centroid, largest_piece).
+        __expect_model__(centroid(7), largest_piece(7,0)).
+    __end_test__.
+
+    __edge(X,Y) :- link(X,Y).
+    __edge(Y,X) :- link(X,Y).
+    __n(N) :- N = #count{X : node(X)}.
+    __root(R) :- R = #min{X : node(X)}, node(R).
+    __parent(Y,X) :- __root(X), __edge(X,Y).
+    __parent(Z,Y) :- __parent(Y,X), __edge(Y,Z), Z != X.
+    __below(X,X) :- node(X).
+    __below(X,Z) :- __below(X,Y), __parent(Z,Y).
+    __size(X,S) :- node(X), S = #count{Y : __below(X,Y)}.
+    __piece(X,Y,S) :- __parent(Y,X), __size(Y,S).
+    __piece(X,up,N-S) :- __parent(X,_), __size(X,S), __n(N).
+    largest_piece(X,M) :- node(X), M = #max{0; S,Y : __piece(X,Y,S)}.
+    centroid(X) :- largest_piece(X,M), __n(N), 2*M <= N.
+__end__.
+
 __template__("@dumbo/topological levels").
     __doc__(
         "Compute the level (`level/2`) of every node of the directed acyclic graph `node/1`, `link/2`: the number of links of the longest path reaching the node.",

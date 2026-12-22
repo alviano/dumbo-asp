@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.23.0 (2026-12-22)
+
+### Added
+- Graphs: `@dumbo/undirected forest` (no cycle in an undirected graph, which can be guessed) and `@dumbo/tree
+  centroids` (`largest_piece/2` and `centroid/1` of a tree).
+- Grids: `@dumbo/cells enclosed in grid` (open cells connected to the border, `outside/2`, or enclosed by barriers,
+  `enclosed/2`) and `@dumbo/rectangular regions of grid cells` (every region of the cells is a filled rectangle).
+- Planning: `@dumbo/no repeated state` (no two time steps with the same `value(Fluent,Value,T)`).
+- Ordering: `@dumbo/running total along sequence` (`total(Sequence,Stage,Sum)`).
+
 ## 0.22.1 (2026-12-22)
 
 ### Changed

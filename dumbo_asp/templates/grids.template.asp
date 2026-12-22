@@ -520,6 +520,45 @@ __template__("@dumbo/king adjacent grid cells").
     __apply_template__("@dumbo/grid moves by offsets", (offset, __offset), (move, adjacent)).
 __end__.
 
+__template__("@dumbo/cells enclosed in grid").
+    __doc__(
+        "Split the open cells of the grid `grid/2` (those not in `barrier/2`) into the cells connected to the border of the grid through orthogonally adjacent open cells (`outside/2`) and the others, enclosed by barriers (`enclosed/2`).",
+        "`barrier/2` comes from the input or from other rules. A border cell is a cell of `grid/2` with fewer than 4 orthogonal neighbours in it, so the grid need not be a rectangle; barriers outside the grid are ignored."
+    ).
+    __topic__("grids").
+    __input__(grid, 2, "(Row,Col) of the cells of the grid").
+    __input__(barrier, 2, "(Row,Col) of the cells that block").
+    __output__(outside, 2, "(Row,Col) of the open cells connected to the border").
+    __output__(enclosed, 2, "(Row,Col) of the open cells enclosed by barriers").
+
+    __example__.
+        field(1..4,1..4).
+        fence(1,2). fence(2,1). fence(2,3). fence(3,2).
+        __apply_template__("@dumbo/cells enclosed in grid", (grid, field), (barrier, fence), (enclosed, pen)).
+        __project__(pen).
+        __expect_model__(pen(2,2)).
+    __end_example__.
+
+    __test__("a gap in the barriers").
+        g(1..3,1..3). w(1,2). w(2,1). w(2,3).
+        __apply_template__("@dumbo/cells enclosed in grid", (grid, g), (barrier, w)).
+        __project__(enclosed).
+        __expect_model__.
+    __end_test__.
+
+    __test__("every cell of a grid with no barriers is outside").
+        g(1..2,1..2).
+        __apply_template__("@dumbo/cells enclosed in grid", (grid, g), (barrier, w)).
+        __expect_model__(g(1,1), g(1,2), g(2,1), g(2,2), outside(1,1), outside(1,2), outside(2,1), outside(2,2)).
+    __end_test__.
+
+    __apply_template__("@dumbo/adjacent grid cells", (adjacent, __adjacent)).
+    __border(R,C) :- grid(R,C), #count{R',C' : __adjacent(R,C,R',C')} < 4.
+    outside(R,C) :- __border(R,C), not barrier(R,C).
+    outside(R',C') :- outside(R,C), __adjacent(R,C,R',C'), not barrier(R',C').
+    enclosed(R,C) :- grid(R,C), not barrier(R,C), not outside(R,C).
+__end__.
+
 __template__("@dumbo/no adjacent grid cells").
     __doc__(
         "Forbid two orthogonally adjacent cells both in `cell/2`.",
@@ -571,6 +610,46 @@ __template__("@dumbo/no 2x2 block").
     __end_test__.
 
     :- cell(R,C), cell(R,C+1), cell(R+1,C), cell(R+1,C+1).
+__end__.
+
+__template__("@dumbo/rectangular regions of grid cells").
+    __doc__(
+        "Require every region of the cells in `cell/2` (a maximal set of orthogonally adjacent cells) to be a filled rectangle.",
+        "`cell/2` can be guessed. The check is local: a region is a rectangle exactly when no 2x2 window of the plane holds 3 of its cells, so it grounds a constraint per window. Apply it once for each set of cells that must form rectangles."
+    ).
+    __topic__("grids").
+    __input__(cell, 2, "(Row,Col) of the cells whose regions must be rectangles").
+
+    __example__.
+        cell(1..2,1..3).
+        { tile(R,C) : cell(R,C) }.
+        tile(1,1). tile(2,3).
+        :- #count{R,C : tile(R,C)} != 4.
+        __apply_template__("@dumbo/rectangular regions of grid cells", (cell, tile)).
+        __expect__(sat).
+    __end_example__.
+
+    __test__("an L shape").
+        c(1,1). c(2,1). c(2,2).
+        __apply_template__("@dumbo/rectangular regions of grid cells", (cell, c)).
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("two rectangles touching at a corner").
+        c(1,1). c(1,2). c(2,3). c(3,3).
+        __apply_template__("@dumbo/rectangular regions of grid cells", (cell, c)).
+        __expect__(sat).
+    __end_test__.
+
+    __test__("a ring is not a rectangle").
+        c(1,1..3). c(3,1..3). c(2,1). c(2,3).
+        __apply_template__("@dumbo/rectangular regions of grid cells", (cell, c)).
+        __expect__(unsat).
+    __end_test__.
+
+    __d(0..1).
+    __window(R-DR,C-DC) :- cell(R,C), __d(DR), __d(DC).
+    :- __window(R,C), #count{DR,DC : cell(R+DR,C+DC), __d(DR), __d(DC)} = 3.
 __end__.
 
 __template__("@dumbo/neighbor count in grid").

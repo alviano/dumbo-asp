@@ -616,6 +616,45 @@ __template__("@dumbo/multi-valued action effects").
     assigned(F,V,T) :- occurs(A,T), sets(A,F,V).
 __end__.
 
+__template__("@dumbo/no repeated state").
+    __doc__(
+        "Require the states at different time steps to differ: no two time steps of `time/1` have the same values of the fluents (`value(Fluent,Value,T)`).",
+        "Use it to forbid loops in a plan (a shortest plan never repeats a state). `value/3` is the output of `@dumbo/inertia of multi-valued fluents`; for fluents that are true or false give `value(F,true,T)` for each `holds(F,T)` (absent means false). Grounding grows with the square of the number of time steps."
+    ).
+    __topic__("planning").
+    __input__(time, 1, "the time steps").
+    __input__(value, 3, "(Fluent,Value,T): the value of Fluent at T").
+
+    __example__.
+        time(0..2).
+        { at(ferry,B,T) : bank(B) } = 1 :- time(T). bank(north;south).
+        value(F,V,T) :- at(F,V,T).
+        __apply_template__("@dumbo/no repeated state").
+        __expect__(unsat).
+    __end_example__.
+
+    __test__("all states differ").
+        time(0..2). value(x,0,0). value(x,1,1). value(x,2,2). value(y,0,0..2).
+        __apply_template__("@dumbo/no repeated state").
+        __expect__(sat).
+    __end_test__.
+
+    __test__("a fluent missing at one step makes the states differ").
+        time(0..1). value(x,0,0). value(x,0,1). value(y,true,0).
+        __apply_template__("@dumbo/no repeated state").
+        __expect__(sat).
+    __end_test__.
+
+    __test__("a state repeated after a different one").
+        time(0..2). value(x,0,0). value(x,1,1). value(x,0,2).
+        __apply_template__("@dumbo/no repeated state").
+        __expect__(unsat).
+    __end_test__.
+
+    __differ(T1,T2) :- value(F,V,T1), time(T2), T1 != T2, not value(F,V,T2).
+    :- time(T1), time(T2), T1 < T2, not __differ(T1,T2), not __differ(T2,T1).
+__end__.
+
 __template__("@dumbo/incremental inertia").
     __doc__(
         "Frame axiom for incremental planning (clingo's incmode): `holds(Fluent,0)` for the fluents in `init/1`, and at each step t a fluent holds if it is initiated at t (`initiated(Fluent,t)`), or held at t-1 and is not terminated at t (`terminated(Fluent,t)`).",

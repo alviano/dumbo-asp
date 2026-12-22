@@ -137,6 +137,35 @@ __template__("@dumbo/value changes along sequence").
     changes(L,N) :- value(L,_,_), N = #count{P : change(L,P)}.
 __end__.
 
+__template__("@dumbo/running total along sequence").
+    __doc__(
+        "Compute the running total of each sequence: `total(Sequence,Stage,Sum)` is the sum of the values (`value(Sequence,Stage,V)`) at the stages up to Stage.",
+        "There is a total at every stage of `stage/1` (0 before the first value). Grounding grows with the square of the number of stages."
+    ).
+    __topic__("ordering").
+    __input__(stage, 1, "the stages, integers in order").
+    __input__(value, 3, "(Sequence,Stage,Value), integer values").
+    __output__(total, 3, "(Sequence,Stage,Sum of the values at stages up to Stage)").
+
+    __example__.
+        month(1..3).
+        rain(north,1,5). rain(north,3,2). rain(south,2,4).
+        __apply_template__("@dumbo/running total along sequence", (stage, month), (value, rain), (total, so_far)).
+        __project__(so_far).
+        __expect_model__(so_far(north,1,5), so_far(north,2,5), so_far(north,3,7), so_far(south,1,0), so_far(south,2,4), so_far(south,3,4)).
+    __end_example__.
+
+    __test__("negative values").
+        p(1..2). v(s,1,3). v(s,2,-5).
+        __apply_template__("@dumbo/running total along sequence", (stage, p), (value, v)).
+        __project__(total).
+        __expect_model__(total(s,1,3), total(s,2,-2)).
+    __end_test__.
+
+    __sequence(S) :- value(S,_,_).
+    total(S,P,T) :- __sequence(S), stage(P), T = #sum{V,Q : value(S,Q,V), Q <= P}.
+__end__.
+
 __template__("@dumbo/successor in natural order per group").
     __doc__(
         "Compute, within each group, the successor relation (`next(Group,X,Y)`) of its elements (`in_group(Element,Group)`) according to natural order, together with `first(Group,X)` and `last(Group,X)`.",
