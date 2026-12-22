@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.1 (2026-12-22)
+
+### Changed
+- Requires dumbo-utils 0.5.1 (it was 0.4.x), which no longer pulls in typer, click, dataclass-type-validator,
+  distlib and shellingham: installing dumbo-asp brings in fewer packages.
+
 ## 0.22.0 (2026-12-21)
 
 ### Added
