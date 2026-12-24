@@ -37,3 +37,35 @@ def test_cache_file(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     path = template_cache.cache_file([])
     assert path is not None and path.parent == tmp_path / "dumbo-asp" and path.name.startswith("core-templates-")
+
+
+PARALLEL_LOAD = """
+import threading
+from dumbo_asp.primitives.templates import Template
+barrier, found, failed = threading.Barrier(8), [], []
+def load():
+    barrier.wait()
+    try:
+        found.append(len(Template.core_template_names()))
+    except Exception as e:
+        failed.append(repr(e))
+threads = [threading.Thread(target=load) for _ in range(8)]
+[t.start() for t in threads]
+[t.join() for t in threads]
+print(sorted(set(found)), failed)
+"""
+
+
+def test_core_templates_loaded_from_threads(tmp_path):
+    """Eight threads asking for the core templates at once, with nothing cached: one builds them, the others wait for
+    the whole table (they used to build it twice, or read it half built, and fail)."""
+    import os
+    import subprocess
+    import sys
+    for env in ({"DUMBO_ASP_NO_CACHE": "1"}, {"DUMBO_ASP_CACHE_DIR": str(tmp_path)}):
+        result = subprocess.run([sys.executable, "-c", PARALLEL_LOAD], capture_output=True, text=True,
+                                env={k: v for k, v in os.environ.items() if not k.startswith("DUMBO_ASP_")} | env)
+        assert result.returncode == 0, result.stderr
+        counts, failed = result.stdout.strip().split("] ")
+        assert failed == "[]" and len(counts.strip("[").split(",")) == 1 and int(counts.strip("[")) > 200, \
+            result.stdout  # every thread saw the same whole table (not this process's: other tests add templates)

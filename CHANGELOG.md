@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.2 (2026-12-24)
+
+### Fixed
+- The core templates load safely from several threads at once: while one thread builds them (nothing cached), the
+  others wait for the whole table. Two threads used to build it together, the second replacing the table under the
+  first, which failed with `not a core template` and left the table broken for the process (an MCP server answering
+  parallel template calls in a fresh cache). A build that fails now leaves no table, and the next call builds again.
+
 ## 0.26.1 (2026-12-22)
 
 ### Changed

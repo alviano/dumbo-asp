@@ -1,6 +1,7 @@
 import dataclasses
 import hashlib
 import re
+import threading
 from dataclasses import InitVar
 from pathlib import Path
 from typing import Any, ClassVar, Literal, overload
@@ -157,6 +158,8 @@ class Template(TemplateTesting, TemplateCatalogue):
             return '\n'.join(lines)
 
     __core_templates: ClassVar[dict[str, "Template"] | None] = None
+    __core_ready: ClassVar[bool] = False  # the table is complete
+    __core_lock: ClassVar[threading.RLock] = threading.RLock()  # held while it is loaded or built
     __core_templates_directory = Path(__file__).parent.parent / "templates"
     __core_templates_files = [f"{name}.template.asp" for name in [
         "dumbo",
@@ -181,8 +184,23 @@ class Template(TemplateTesting, TemplateCatalogue):
 
     @staticmethod
     def __init_core_templates():
-        if Template.__core_templates is not None:
+        """Load the core templates once: from the cache, else built. Safe from threads: while one thread builds them,
+        the others wait for the whole table (the building thread itself sees the part already built: the templates of
+        the files apply the earlier ones); a build that fails leaves no table, and the next call builds again."""
+        if Template.__core_ready:
             return
+        with Template.__core_lock:
+            if Template.__core_ready or Template.__core_templates is not None:  # loaded, or being built by this thread
+                return
+            try:
+                Template.__build_core_templates()
+            except BaseException:
+                Template.__core_templates = None
+                raise
+            Template.__core_ready = True
+
+    @staticmethod
+    def __build_core_templates():
         cached = template_cache.load(Template.core_templates_cache_file())
         if cached is not None:
             Template.__core_templates = cached
