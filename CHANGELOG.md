@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Documentation in `docs`: three guides from a problem in words to a tested program (a timetable, a delivery route, a
+  shortest plan), and the reference of the core templates, written from their metadata by `docs/build_reference.py`.
+  The tests run the programs of the guides, and check that the reference is up to date.
+
 ## 0.27.0 (2026-12-25)
 
 ### Added

@@ -68,6 +68,8 @@ A template is defined by `__template__("name"). ... __end__.` and applied by
 the template; predicates of the template starting with `__` are local to each application (except dunder predicates such as `__x__`, which are kept as they are).
 `Template.expand_program(program)` expands all applications. The core templates are named `@dumbo/...`.
 
+[docs](docs/README.md) has guides, from a problem to a program, and the reference of the core templates.
+
 ### Expansion
 
 - Programs and templates can contain any clingo 5.8 statement: weak constraints, `#minimize`/`#maximize`,
