@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.28.0 (2026-12-25)
 
 ### Added
 - Documentation in `docs`: three guides from a problem in words to a tested program (a timetable, a delivery route, a
