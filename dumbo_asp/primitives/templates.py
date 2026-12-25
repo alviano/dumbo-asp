@@ -792,7 +792,7 @@ class Template(TemplateTesting, TemplateCatalogue):
                 mapped = predicate.name in mapping or str(predicate) in mapping
                 if (name, predicate.arity) in known or (not mapped and predicate.optional):
                     continue
-                others = sorted(a for n, a in known if n == name)
+                others = sorted(a for n, a in known if n == name and a is not None)
                 if others:
                     raise ValueError(
                         f"{template_name}: the input {predicate.signature} is read from {name}/{predicate.arity}, but the program "

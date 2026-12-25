@@ -49,8 +49,8 @@ def load(path: Path | None) -> dict | None:
                 entry["documentation"],
                 Template.Metadata(
                     topic=metadata["topic"],
-                    interface=tuple(Template.PredicateInfo(*predicate[:4], tuple(predicate[4]), predicate[5])
-                                    for predicate in metadata["interface"]),
+                    interface=tuple(Template.PredicateInfo(name, arity, role, description, tuple(arguments), optional)
+                                    for name, arity, role, description, arguments, optional in metadata["interface"]),
                     example=metadata["example"],
                     tests=tuple(Template.TestCase(*test) for test in metadata["tests"]),
                     theories=tuple(metadata["theories"]),

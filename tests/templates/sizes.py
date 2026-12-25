@@ -248,7 +248,9 @@ OWN = {
 
 
 def names() -> list[str]:
-    return [name for name in Template.core_template_names() if not SKIPPED.search(name)]
+    # only those of the package: programs can register other templates
+    return [name for name in Template.core_template_names()
+            if name.startswith("@dumbo/") and not SKIPPED.search(name)]
 
 
 def program(name: str, n: int) -> tuple[str, tuple[str, ...]]:
@@ -321,7 +323,7 @@ def main() -> None:
     chosen = [f"@dumbo/{name}" for name in args.names] or names()
     measures = {}
     with ProcessPoolExecutor(args.jobs) as pool:
-        for name, entries in zip(chosen, pool.map(measure, chosen)):
+        for name, entries in zip(chosen, pool.map(measure, chosen), strict=True):
             measures[name] = entries
             solved = [e for e in entries if "total" in e and not e["result"].startswith("solving")]
             last = entries[-1]
