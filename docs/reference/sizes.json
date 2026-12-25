@@ -1,0 +1,686 @@
+{
+ "cartesian product": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "range from bound": {
+  "up_to": 4000,
+  "then": null
+ },
+ "default value": {
+  "up_to": 4000,
+  "then": null
+ },
+ "order-encoded integer guess": {
+  "up_to": 4000,
+  "then": null
+ },
+ "reflexive closure": {
+  "up_to": 4000,
+  "then": null
+ },
+ "symmetric closure": {
+  "up_to": 4000,
+  "then": null
+ },
+ "transitive closure": {
+  "up_to": 1000,
+  "then": "grounding"
+ },
+ "antisymmetric part": {
+  "up_to": 4000,
+  "then": null
+ },
+ "equivalence closure": {
+  "up_to": 1000,
+  "then": "grounding"
+ },
+ "inverse relation": {
+  "up_to": 4000,
+  "then": null
+ },
+ "relation composition": {
+  "up_to": 4000,
+  "then": null
+ },
+ "relation is a function": {
+  "up_to": 4000,
+  "then": null
+ },
+ "relation is injective": {
+  "up_to": 200,
+  "then": "solving"
+ },
+ "relation is surjective": {
+  "up_to": 4000,
+  "then": null
+ },
+ "relation is a partial order": {
+  "up_to": 400,
+  "then": "grounding"
+ },
+ "relation is a total order": {
+  "up_to": 400,
+  "then": "grounding"
+ },
+ "transitive reduction": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "guess total function": {
+  "up_to": 4000,
+  "then": null
+ },
+ "guess one-to-one assignment": {
+  "up_to": 4000,
+  "then": null
+ },
+ "undirected edges": {
+  "up_to": 4000,
+  "then": null
+ },
+ "subsets": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "supersets": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "strict subsets": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "strict supersets": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "equal sets": {
+  "up_to": 4000,
+  "then": null
+ },
+ "discard duplicate sets": {
+  "up_to": 4000,
+  "then": null
+ },
+ "exactly one per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "at most one per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "set union": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "set intersection": {
+  "up_to": 4000,
+  "then": null
+ },
+ "set difference": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "set cardinality": {
+  "up_to": 4000,
+  "then": null
+ },
+ "disjoint sets": {
+  "up_to": 4000,
+  "then": null
+ },
+ "exact cover": {
+  "up_to": 4000,
+  "then": null
+ },
+ "set cover": {
+  "up_to": 4000,
+  "then": null
+ },
+ "exactly k per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "at least k per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "at most k per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "count per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "sum per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "min and max per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "argmax per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "capacity per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "guess subset": {
+  "up_to": 4000,
+  "then": null
+ },
+ "subset sum": {
+  "up_to": 4000,
+  "then": null
+ },
+ "all different per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "sum per group equals target": {
+  "up_to": 4000,
+  "then": null
+ },
+ "all equal per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "hitting set": {
+  "up_to": 4000,
+  "then": null
+ },
+ "set packing": {
+  "up_to": 4000,
+  "then": null
+ },
+ "successor in natural order": {
+  "up_to": 4000,
+  "then": null
+ },
+ "rank in natural order": {
+  "up_to": 4000,
+  "then": null
+ },
+ "guess permutation": {
+  "up_to": 1000,
+  "then": "grounding"
+ },
+ "at most k in sliding window": {
+  "up_to": 4000,
+  "then": null
+ },
+ "value changes along sequence": {
+  "up_to": 200,
+  "then": "grounding"
+ },
+ "running total along sequence": {
+  "up_to": 100,
+  "then": "grounding"
+ },
+ "successor in natural order per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "guess increasing mapping": {
+  "up_to": 400,
+  "then": "grounding"
+ },
+ "guess permutation per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "precedences in positions": {
+  "up_to": 100,
+  "then": "solving"
+ },
+ "guess permutation respecting precedences": {
+  "up_to": 50,
+  "then": "solving"
+ },
+ "reachable nodes": {
+  "up_to": 4000,
+  "then": null
+ },
+ "unique start node": {
+  "up_to": 4000,
+  "then": null
+ },
+ "connected graph": {
+  "up_to": 4000,
+  "then": null
+ },
+ "connected undirected graph": {
+  "up_to": 4000,
+  "then": null
+ },
+ "spanning tree of undirected graph": {
+  "up_to": 200,
+  "then": "solving"
+ },
+ "all simple directed paths and their length": {
+  "up_to": 10,
+  "then": "grounding"
+ },
+ "all simple directed paths": {
+  "up_to": 10,
+  "then": "grounding"
+ },
+ "all simple directed paths of given length": {
+  "up_to": 200,
+  "then": "solving"
+ },
+ "cycle detection": {
+  "up_to": 1000,
+  "then": "grounding"
+ },
+ "strongly connected components": {
+  "up_to": 1000,
+  "then": "grounding"
+ },
+ "condensation graph": {
+  "up_to": 1000,
+  "then": "grounding"
+ },
+ "hamiltonian cycle": {
+  "up_to": 1000,
+  "then": "solving"
+ },
+ "hamiltonian path": {
+  "up_to": 400,
+  "then": "solving"
+ },
+ "graph coloring": {
+  "up_to": 4000,
+  "then": null
+ },
+ "independent set": {
+  "up_to": 4000,
+  "then": null
+ },
+ "clique": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "vertex cover": {
+  "up_to": 4000,
+  "then": null
+ },
+ "dominating set": {
+  "up_to": 4000,
+  "then": null
+ },
+ "perfect matching": {
+  "up_to": 4000,
+  "then": null
+ },
+ "bipartite graph": {
+  "up_to": 4000,
+  "then": null
+ },
+ "node degrees": {
+  "up_to": 4000,
+  "then": null
+ },
+ "shortest distance": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "weighted shortest distance": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "acyclic graph": {
+  "up_to": 4000,
+  "then": null
+ },
+ "undirected forest": {
+  "up_to": 4000,
+  "then": null
+ },
+ "tree centroids": {
+  "up_to": 4000,
+  "then": null
+ },
+ "topological levels": {
+  "up_to": 4000,
+  "then": null
+ },
+ "rooted spanning tree": {
+  "up_to": 4000,
+  "then": null
+ },
+ "guess path between two nodes": {
+  "up_to": 4000,
+  "then": null
+ },
+ "eulerian path": {
+  "up_to": 4000,
+  "then": null
+ },
+ "articulation points": {
+  "up_to": 1000,
+  "then": "grounding"
+ },
+ "bridges": {
+  "up_to": 1000,
+  "then": "grounding"
+ },
+ "path positions": {
+  "up_to": 4000,
+  "then": null
+ },
+ "guess connected subset": {
+  "up_to": 4000,
+  "then": null
+ },
+ "subgraph isomorphism": {
+  "up_to": 1000,
+  "then": "grounding"
+ },
+ "degree-constrained subgraph": {
+  "up_to": 4000,
+  "then": null
+ },
+ "connected per group": {
+  "up_to": 1000,
+  "then": "solving"
+ },
+ "routing tree to targets": {
+  "up_to": 200,
+  "then": "solving"
+ },
+ "reachable nodes per scenario": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "edge crossings between layers": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "stable matching": {
+  "up_to": 100,
+  "then": "solving"
+ },
+ "guess non-branching links": {
+  "up_to": 4000,
+  "then": null
+ },
+ "generate grid": {
+  "up_to": 4000,
+  "then": null
+ },
+ "guess grid values": {
+  "up_to": 4000,
+  "then": null
+ },
+ "enforce clues in assign": {
+  "up_to": 4000,
+  "then": null
+ },
+ "Latin Square": {
+  "up_to": 2000,
+  "then": "solving"
+ },
+ "Sudoku": {
+  "up_to": 1000,
+  "then": "solving"
+ },
+ "Diagonal Latin Square": {
+  "up_to": 2000,
+  "then": "solving"
+ },
+ "Graeco-Latin squares": {
+  "up_to": 50,
+  "then": "solving"
+ },
+ "Diagonal Graeco-Latin squares": {
+  "up_to": 50,
+  "then": "solving"
+ },
+ "transpose grid": {
+  "up_to": 4000,
+  "then": null
+ },
+ "cells between in line": {
+  "up_to": 4000,
+  "then": null
+ },
+ "runs in line": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "connected grid cells": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "grid moves by offsets": {
+  "up_to": 4000,
+  "then": null
+ },
+ "adjacent grid cells": {
+  "up_to": 4000,
+  "then": null
+ },
+ "king adjacent grid cells": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "cells enclosed in grid": {
+  "up_to": 4000,
+  "then": null
+ },
+ "no adjacent grid cells": {
+  "up_to": 4000,
+  "then": null
+ },
+ "no 2x2 block": {
+  "up_to": 4000,
+  "then": null
+ },
+ "rectangular regions of grid cells": {
+  "up_to": 4000,
+  "then": null
+ },
+ "neighbor count in grid": {
+  "up_to": 4000,
+  "then": null
+ },
+ "line of sight in grid": {
+  "up_to": 2000,
+  "then": "solving"
+ },
+ "regions of grid cells": {
+  "up_to": 400,
+  "then": "grounding"
+ },
+ "lines of grid": {
+  "up_to": 4000,
+  "then": null
+ },
+ "single loop in grid": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "visible count along line": {
+  "up_to": 400,
+  "then": "grounding"
+ },
+ "polyomino placement": {
+  "up_to": 4000,
+  "then": null
+ },
+ "toroidal adjacent grid cells": {
+  "up_to": 4000,
+  "then": null
+ },
+ "sliding moves in grid": {
+  "up_to": 4000,
+  "then": null
+ },
+ "guess start times": {
+  "up_to": 1000,
+  "then": "grounding"
+ },
+ "no overlapping tasks": {
+  "up_to": 200,
+  "then": "solving"
+ },
+ "task precedences": {
+  "up_to": 50,
+  "then": "solving"
+ },
+ "resource usage over time": {
+  "up_to": 100,
+  "then": "grounding"
+ },
+ "task end times": {
+  "up_to": 400,
+  "then": "grounding"
+ },
+ "time windows": {
+  "up_to": 400,
+  "then": "grounding"
+ },
+ "task lateness": {
+  "up_to": 400,
+  "then": "grounding"
+ },
+ "tasks end by the horizon": {
+  "up_to": 400,
+  "then": "grounding"
+ },
+ "inertia": {
+  "up_to": 4000,
+  "then": null
+ },
+ "one action per step": {
+  "up_to": 4000,
+  "then": null
+ },
+ "action preconditions": {
+  "up_to": 4000,
+  "then": null
+ },
+ "goal at horizon": {
+  "up_to": 4000,
+  "then": null
+ },
+ "fluent always holds": {
+  "up_to": 4000,
+  "then": null
+ },
+ "fluent eventually holds": {
+  "up_to": 4000,
+  "then": null
+ },
+ "fluent never holds": {
+  "up_to": 4000,
+  "then": null
+ },
+ "actions without gaps": {
+  "up_to": 4000,
+  "then": null
+ },
+ "action effects": {
+  "up_to": 4000,
+  "then": null
+ },
+ "parallel actions": {
+  "up_to": 4000,
+  "then": null
+ },
+ "minimize plan length": {
+  "up_to": 4000,
+  "then": null
+ },
+ "earliest goal time": {
+  "up_to": 4000,
+  "then": null
+ },
+ "STRIPS state transition": {
+  "up_to": 4000,
+  "then": null
+ },
+ "inertia of multi-valued fluents": {
+  "up_to": 4000,
+  "then": null
+ },
+ "multi-valued action effects": {
+  "up_to": 4000,
+  "then": null
+ },
+ "no repeated state": {
+  "up_to": 1000,
+  "then": "solving"
+ },
+ "value precedence": {
+  "up_to": 4000,
+  "then": null
+ },
+ "ordered interchangeable groups": {
+  "up_to": 1000,
+  "then": "grounding"
+ },
+ "guess partition": {
+  "up_to": 4000,
+  "then": null
+ },
+ "lexicographically ordered rows": {
+  "up_to": 4000,
+  "then": null
+ },
+ "minimize selected": {
+  "up_to": 50,
+  "then": "solving"
+ },
+ "maximize selected": {
+  "up_to": 50,
+  "then": "solving"
+ },
+ "minimize the maximum": {
+  "up_to": 4000,
+  "then": null
+ },
+ "minimum spanning tree": {
+  "up_to": 25,
+  "then": "solving"
+ },
+ "computed minimum spanning tree": {
+  "up_to": 2000,
+  "then": "grounding"
+ },
+ "soft exactly k per group": {
+  "up_to": 4000,
+  "then": null
+ },
+ "minimize chosen option cost": {
+  "up_to": 4000,
+  "then": null
+ },
+ "knapsack": {
+  "up_to": 25,
+  "then": "solving"
+ },
+ "bin packing": {
+  "up_to": 10,
+  "then": "solving"
+ },
+ "traveling salesperson": {
+  "up_to": 50,
+  "then": "solving"
+ },
+ "satisfy clauses": {
+  "up_to": 4000,
+  "then": null
+ },
+ "qualitative constraint network": {
+  "up_to": 100,
+  "then": "grounding"
+ }
+}

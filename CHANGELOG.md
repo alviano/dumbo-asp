@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+- Documentation in `docs`: three guides from a problem in words to a tested program (a timetable, a delivery route, a
+  shortest plan), and the reference of the core templates, written from their metadata by `docs/build_reference.py`.
+  The tests run the programs of the guides, and check that the reference is up to date.
+
 ### Changed
 - An application that maps a predicate the template does not have, as `(nodes, town)` for a template with `node/1`, is
   an error, which suggests the closest name: the pair used to be ignored, silently.
