@@ -294,7 +294,7 @@ def test_dunder_expectation_prefix_is_not_reserved():
 
 def test_mapping_does_not_rename_terms():
     program = Template.expand_program(SymbolicProgram.parse('''
-        __template__("t"). ok :- tag(X), X = node(1). __end__.
-        tag(node(1)). __apply_template__("t", (node, vertex)).
+        __template__("t"). ok :- tag(X), X = node(1), node(2). __end__.
+        tag(node(1)). vertex(2). __apply_template__("t", (node, vertex)).
     '''))
-    assert Model.of_program(program) == Model.of_atoms("ok", "tag(node(1))")
+    assert Model.of_program(program) == Model.of_atoms("ok", "tag(node(1))", "vertex(2)")
