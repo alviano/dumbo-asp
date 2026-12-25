@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- An application that maps a predicate the template does not have, as `(nodes, town)` for a template with `node/1`, is
+  an error, which suggests the closest name: the pair used to be ignored, silently.
+
 ## 0.27.0 (2026-12-25)
 
 ### Added

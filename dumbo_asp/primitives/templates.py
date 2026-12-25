@@ -1,4 +1,5 @@
 import dataclasses
+import difflib
 import hashlib
 import re
 import threading
@@ -631,6 +632,7 @@ class Template(TemplateTesting, TemplateCatalogue):
                 if trace:
                     template_under_read[1].append(rule.disable())
                 metadata = template_under_read[3]
+                Template.__check_names(template_written[1], where=f" (in template {template_under_read[0]})")
                 Template.__check_arities(*template_written, interface=metadata["interface"],
                                          where=f" (in template {template_under_read[0]})")
                 the_template = Template(name=Template.Name.parse(template_under_read[0]),
@@ -742,6 +744,7 @@ class Template(TemplateTesting, TemplateCatalogue):
                  help_msg="{message}", message=f"Missing __end__ for template "
                                                f"{template_under_read[0] if template_under_read else ''}")
         check_limit()
+        Template.__check_names(program_written[1])
         Template.__check_arities(*program_written)
         res = Template.__without_repeated_constants(res)
         expanded_program = SymbolicProgram.of(res)
@@ -757,6 +760,29 @@ class Template(TemplateTesting, TemplateCatalogue):
     __APPLICATION_PART_NAME = "__application_part__"
     __APPLICATION_PART = SymbolicRule.parse(f"#program {__APPLICATION_PART_NAME}.")
     __BASE_PART = SymbolicRule.parse("#program base.")
+
+    @staticmethod
+    def __check_names(applications: list, *, where: str = "") -> None:
+        """Raise `ValueError` if an application maps a predicate that the template does not have, as `(nodes, town)` for
+        `node/1`: the pair would be ignored. The names a mapping can rename are those of the declared interface, and
+        the predicates and theory variables of the rules of the template."""
+        for template_name, template, mapping in applications:
+            declared = [f"{predicate.name}/{predicate.arity}" for predicate in template.metadata.interface]
+            names = {predicate.name for predicate in (*template.metadata.interface, *template.predicates())}
+            names.update(variable.name for rule in template.program for variable in rule.theory_variables)
+            for key, renamed in mapping.items():
+                name = key.partition("/")[0]
+                if name in names:
+                    continue
+                candidates = sorted(name for name in names if not name.startswith("__"))
+                if renamed.name in candidates:
+                    hint = f" In each pair the predicate of the template goes first: ({renamed.name}, {name})."
+                else:
+                    close = difflib.get_close_matches(name, candidates, n=1)
+                    hint = f" Did you mean {close[0]}?" if close else ""
+                has = ", ".join(declared or candidates) or "no predicate to rename"
+                raise ValueError(f"{template_name}: the mapping renames {key}, which the template does not have{where}."
+                                 f"{hint} It has: {has}.")
 
     @staticmethod
     def __check_arities(rules: list[SymbolicRule], applications: list, *, interface=(), where: str = "") -> None:

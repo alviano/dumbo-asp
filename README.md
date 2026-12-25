@@ -134,6 +134,7 @@ the program and more derived by the template, is declared by both; usually, it i
 input `start/1` and an output `reach/1`) and let the user map both to one predicate, as in the test above.
 An application whose input is read from a predicate that the program has only with other arities is an error; if the
 right one comes from another file, declare it (`#defined road/2.`).
+So is an application that maps a predicate the template does not have, as `(nodes, town)` for `node/1`.
 
 The arguments of a declared predicate are variables, whose names tell what they are, or tuples of variables:
 `__input__(link(From,To,Weight), "directed edges")`, `__output__(assign((Row,Col),Value), "one value per cell")`. An
