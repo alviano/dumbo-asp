@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.27.0 (2026-12-25)
 
 ### Added
 - `@dumbo/computed minimum spanning tree`: one minimum spanning tree, computed by the grounder without guess and
