@@ -101,7 +101,8 @@ def entry_text(entry: CatalogueEntry, places: dict[str, str], sizes: dict) -> st
 def pages() -> dict[str, str]:
     """The text of each file of the reference."""
     sizes = json.loads((FOLDER / "sizes.json").read_text())
-    entries = Template.catalogue_entries()
+    # a program can register templates of its own among the core ones
+    entries = [entry for entry in Template.catalogue_entries() if entry.name.startswith("@dumbo/")]
     topics = list(dict.fromkeys(entry.topic for entry in entries))
     places = {}
     for entry in entries:

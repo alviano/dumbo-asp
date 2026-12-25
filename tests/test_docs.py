@@ -39,7 +39,8 @@ def test_reference_is_up_to_date():
 def test_reference_has_every_template():
     text = "\n".join(build_reference.pages().values())
     for entry in Template.catalogue_entries():
-        assert f"### `{entry.name}`\n" in text
+        if entry.name.startswith("@dumbo/"):  # not those registered by other tests
+            assert f"### `{entry.name}`\n" in text
 
 
 @pytest.mark.parametrize("path", PROGRAMS, ids=ids)
