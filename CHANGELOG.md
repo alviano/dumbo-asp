@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `@dumbo/computed minimum spanning tree`: one minimum spanning tree, computed by the grounder without guess and
+  optimization. A graph of 200 nodes and 450 links takes 0.1 s, and one of 2000 nodes and 5000 links 12 s;
+  `@dumbo/minimum spanning tree` does not prove the optimum in 20 s with 40 nodes and 80 links.
+- `python -m tests.templates.sizes` measures how large an input each core template takes, and
+  `tests/templates/test_sizes.py` checks that their ground programs do not grow.
+
+### Changed
+- An application whose input is read from a predicate that the program has only with other arities is an error
+  (`link/2` read from `road`, in a program with `road/3` and no `road/2`): the template used to read nothing there,
+  silently. So is a mapping of `link(3)` for a template with `link/2`. If the predicate comes from another file,
+  declare it: `#defined road/2.`. Only templates declaring their interface are checked.
+
 ## 0.26.2 (2026-12-24)
 
 ### Fixed

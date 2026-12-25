@@ -115,7 +115,7 @@ __end__.
 __template__("@dumbo/minimum spanning tree").
     __doc__(
         "Guess a spanning tree (in `tree/2`) of the undirected weighted graph `node/1`, `link/3` with minimum total weight.",
-        "Links can be given in either or both directions (if both, the smaller weight is used); tree edges are reported as `tree(X,Y)` with X < Y. The cost is paid at priority `level/1` (default 0)."
+        "Links can be given in either or both directions (if both, the smaller weight is used); tree edges are reported as `tree(X,Y)` with X < Y. The cost is paid at priority `level/1` (default 0). If the graph is given and one tree is enough, `@dumbo/computed minimum spanning tree` is much faster."
     ).
     __topic__("optimization").
     __clingo_option__("--opt-strategy", "usc,oll,stratify").
@@ -148,6 +148,58 @@ __template__("@dumbo/minimum spanning tree").
     __weight(X,Y,W) :- __link(X,Y), W = #min{W' : link(X,Y,W'); W' : link(Y,X,W')}.
     __apply_template__("@dumbo/spanning tree of undirected graph", (link, __link)).
     :~ tree(X,Y), __weight(X,Y,W), __level(L). [W@L,X,Y]
+__end__.
+
+__template__("@dumbo/computed minimum spanning tree").
+    __doc__(
+        "Compute one spanning tree (in `tree/2`) of the undirected weighted graph `node/1`, `link/3` with minimum total weight: no guess and no optimization, so it is much faster than `@dumbo/minimum spanning tree` when the graph is given.",
+        "Links can be given in either or both directions (if both, the smaller weight is used); tree edges are reported as `tree(X,Y)` with X < Y. Among links of the same weight, those smaller in natural order are taken first: the total weight is the minimum, but other minimum trees are not reported (use `@dumbo/minimum spanning tree` to have them all). There is no answer set if the graph is not connected."
+    ).
+    __topic__("optimization").
+    __input__(node, 1, "the nodes").
+    __input__(link, 3, "(X,Y,Weight) undirected edges").
+    __output__(tree, 2, "edges X-Y (X < Y) of the minimum spanning tree").
+
+    __example__.
+        site(a). site(b). site(c).
+        trench(a,b,1). trench(b,c,2). trench(a,c,5).
+        __apply_template__("@dumbo/computed minimum spanning tree", (node, site), (link, trench), (tree, laid)).
+        __expect_model__(laid(a,b), laid(b,c)).
+    __end_example__.
+
+    __test__("ties and links in both directions").
+        site(a). site(b). site(c).
+        trench(a,b,1). trench(b,a,9). trench(b,c,2). trench(c,b,2). trench(a,c,2).
+        __apply_template__("@dumbo/computed minimum spanning tree", (node, site), (link, trench), (tree, laid)).
+        __project__(laid).
+        __expect_model__(laid(a,b), laid(a,c)).
+    __end_test__.
+
+    __test__("a graph that is not connected").
+        node(1..4). link(1,2,1). link(3,4,1).
+        __apply_template__("@dumbo/computed minimum spanning tree").
+        __expect__(unsat).
+    __end_test__.
+
+    __test__("a single node, and a loop").
+        node(1). link(1,1,3).
+        __apply_template__("@dumbo/computed minimum spanning tree").
+        __project__(tree).
+        __expect_model__.
+    __end_test__.
+
+    __pair(X,Y) :- link(X,Y,_).
+    __apply_template__("@dumbo/undirected edges", (link, __pair), (edge, __link)).
+    __weight(X,Y,W) :- __link(X,Y), W = #min{W' : link(X,Y,W'); W' : link(Y,X,W')}.
+    __side(X,Y,(W,X,Y)) :- __weight(X,Y,W).
+    __side(Y,X,(W,X,Y)) :- __weight(X,Y,W).
+    % an edge is in the tree unless the edges before it (by weight, then by nodes) already connect its ends
+    __joined(E,X) :- __weight(X,Y,W), E = (W,X,Y).
+    __joined(E,Z') :- __joined(E,Z), __side(Z,Z',E'), E' < E.
+    tree(X,Y) :- __weight(X,Y,W), not __joined((W,X,Y),Y).
+    __tree_side(X,Y) :- tree(X,Y).
+    __tree_side(Y,X) :- tree(X,Y).
+    __apply_template__("@dumbo/connected graph", (link, __tree_side)).
 __end__.
 
 __template__("@dumbo/soft exactly k per group").

@@ -535,6 +535,9 @@ class Template(TemplateTesting, TemplateCatalogue):
 
         program_tests = []  # test blocks outside templates: they test the rest of the program
         source = []  # the rules of the program, without its own test blocks
+        # what is written in the program, and in the template being read: rules, and applications (see __check_arities)
+        program_written: tuple[list, list] = ([], [])
+        template_written: tuple[list, list] = ([], [])
         for rule in program:
             in_program_test = block_under_read is not None and template_under_read is None
             starts_program_test = block_under_read is None and template_under_read is None and \
@@ -559,7 +562,10 @@ class Template(TemplateTesting, TemplateCatalogue):
                     block_lines.append(str(rule))
                 continue
             check_limit()
+            written = program_written if template_under_read is None else template_written
             if rule.disabled or not rule.is_normal_rule:
+                if not rule.disabled:
+                    written[0].append(rule)
                 if template_under_read is not None:
                     template_under_read[1].append(rule)
                     if Template.__is_program_part(rule):
@@ -579,6 +585,7 @@ class Template(TemplateTesting, TemplateCatalogue):
                                        {"topic": "", "interface": [], "example": "", "tests": [], "theories": [],
                                         "theory_options": [], "clingo_options": []}, [False], set(), set(), set())
                 template_part = None
+                template_written = ([], [])
             elif rule.head_atom.predicate_name == "__end__":
                 validate("empty body", rule.is_fact, equals=True)
                 validate("arity 0", rule.head_atom.predicate_arity, equals=0)
@@ -587,6 +594,8 @@ class Template(TemplateTesting, TemplateCatalogue):
                 if trace:
                     template_under_read[1].append(rule.disable())
                 metadata = template_under_read[3]
+                Template.__check_arities(*template_written, interface=metadata["interface"],
+                                         where=f" (in template {template_under_read[0]})")
                 the_template = Template(name=Template.Name.parse(template_under_read[0]),
                                         program=SymbolicProgram.of(template_under_read[1]),
                                         documentation='\n'.join(template_under_read[2]),
@@ -623,6 +632,7 @@ class Template(TemplateTesting, TemplateCatalogue):
                              help_msg="{message}", message=f"Unknown template: {template_name}")
                     template = templates[template_name]
                 mapping = Template.__mapping_of(rule.head_atom)
+                written[1].append((template_name, template, mapping))
                 if ("query" in mapping or "query/1" in mapping) and any(
                         not r.disabled and r.ast_type == clingo.ast.ASTType.External and
                         str(r).startswith("#external query(") for r in template.program):
@@ -683,6 +693,7 @@ class Template(TemplateTesting, TemplateCatalogue):
             else:
                 if rule.head_atom.predicate_name == "__debug__":
                     rule = rule.with_extended_body(SymbolicAtom.parse("__debug_off__"), Sign.Negation)
+                written[0].append(rule)
                 if template_under_read is not None:
                     template_under_read[1].append(rule)
                 else:
@@ -694,6 +705,7 @@ class Template(TemplateTesting, TemplateCatalogue):
                  help_msg="{message}", message=f"Missing __end__ for template "
                                                f"{template_under_read[0] if template_under_read else ''}")
         check_limit()
+        Template.__check_arities(*program_written)
         res = Template.__without_repeated_constants(res)
         expanded_program = SymbolicProgram.of(res)
         if return_theories:
@@ -708,6 +720,48 @@ class Template(TemplateTesting, TemplateCatalogue):
     __APPLICATION_PART_NAME = "__application_part__"
     __APPLICATION_PART = SymbolicRule.parse(f"#program {__APPLICATION_PART_NAME}.")
     __BASE_PART = SymbolicRule.parse("#program base.")
+
+    @staticmethod
+    def __check_arities(rules: list[SymbolicRule], applications: list, *, interface=(), where: str = "") -> None:
+        """Raise `ValueError` if an application reads an input from a predicate that the program has only with other
+        arities: `(link, road)` for `link/2`, in a program with `road/3` and no `road/2`.
+
+        The predicates of the program are those of its rules (anywhere, also in `#defined`), of the declared
+        `interface` (in a template), and those given by the applications: their outputs, or all their predicates if
+        the template declares no interface. A predicate that the program does not have at all is not an error: it may
+        come from another file. Nor is an optional input that is not in the mapping."""
+        def name_in_program(mapping: dict[str, Predicate], name: str, arity: int) -> str:
+            renamed = mapping.get(f"{name}/{arity}", mapping.get(name))
+            return name if renamed is None else renamed.name
+
+        if not any(template.metadata.interface for _, template, _ in applications):
+            return
+        known = {(predicate.name, predicate.arity) for rule in rules for predicate in rule.predicates}
+        known.update((predicate.name, predicate.arity) for predicate in interface)
+        for _, template, mapping in applications:
+            given = template.metadata.outputs if template.metadata.interface else template.predicates()
+            known.update((name_in_program(mapping, predicate.name, predicate.arity), predicate.arity)
+                         for predicate in given)
+        for template_name, template, mapping in applications:
+            declared = {(predicate.name, predicate.arity) for predicate in template.metadata.interface}
+            for key in mapping:
+                name, slash, arity = key.partition("/")
+                arities = sorted(a for n, a in declared if n == name)
+                if slash and arities and int(arity) not in arities:
+                    raise ValueError(f"{template_name}: the mapping renames {key}, but the template has "
+                                     f"{', '.join(f'{name}/{a}' for a in arities)}{where}")
+            for predicate in template.metadata.inputs:
+                name = name_in_program(mapping, predicate.name, predicate.arity)
+                mapped = predicate.name in mapping or str(predicate) in mapping
+                if (name, predicate.arity) in known or (not mapped and "optional" in predicate.description.lower()):
+                    continue
+                others = sorted(a for n, a in known if n == name)
+                if others:
+                    raise ValueError(
+                        f"{template_name}: the input {predicate} is read from {name}/{predicate.arity}, but the program "
+                        f"has {', '.join(f'{name}/{a}' for a in others)}{where}. A tuple is one argument: p((R,C)) is "
+                        f"p/1, p(R,C) is p/2. If {name}/{predicate.arity} comes from another file, declare it: "
+                        f"#defined {name}/{predicate.arity}.")
 
     @staticmethod
     def __is_program_part(rule: SymbolicRule, name: str | None = None) -> bool:

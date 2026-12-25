@@ -132,6 +132,9 @@ __end__.
 inputs are read, the outputs are derived (and possibly read). A predicate the template extends, with facts given by
 the program and more derived by the template, is declared by both; usually, it is clearer to keep them apart (an
 input `start/1` and an output `reach/1`) and let the user map both to one predicate, as in the test above.
+An application whose input is read from a predicate that the program has only with other arities is an error; if the
+right one comes from another file, declare it (`#defined road/2.`). Start the description of an input with `optional`
+if the template works without it.
 Names in metadata are constants, as `relation` in `__input__(relation, 2, "the relation")`; strings, as `"relation"`,
 are accepted too.
 
