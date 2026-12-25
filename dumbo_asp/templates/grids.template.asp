@@ -724,6 +724,7 @@ __template__("@dumbo/regions of grid cells").
     ).
     __topic__("grids").
     __input__(cell(Row,Col), "the cells").
+    __input__(wanted_size(Size), "the only sizes to report in region_size/2 (default: all). With guessed cells it makes the ground program much smaller; give it only if no rule needs the other sizes, e.g. the sizes in the clues when region_size/2 is just compared with the clues", optional).
     __output__(region(Row,Col,Id), "the cell belongs to region Id, a (Row,Col) pair").
     __output__(region_size(Id,Size), "Size is the number of cells of the region").
 
@@ -741,16 +742,32 @@ __template__("@dumbo/regions of grid cells").
             area_size((4,4),1)).
     __end_test__.
 
+    __test__("a cell that joins two searches, and a hole").
+        white(1,3). white(2,1). white(2,3). white(3,1..3). white(1,5). white(2,5).
+        __apply_template__("@dumbo/regions of grid cells", (cell, white), (region, area), (region_size, area_size)).
+        __project__(area_size).
+        __expect_model__(area_size((1,3),6), area_size((1,5),2)).
+    __end_test__.
+
+    __test__("only the wanted sizes").
+        white(1,1). white(1,2). white(3,1). hint(2). hint(5).
+        __apply_template__("@dumbo/regions of grid cells", (cell, white), (region, area), (region_size, area_size), (wanted_size, hint)).
+        __expect_model__(hint(2), hint(5), white(1,1), white(1,2), white(3,1), area(1,1,(1,1)), area(1,2,(1,1)), area(3,1,(3,1)), area_size((1,1),2)).
+    __end_test__.
+
     __node((R,C)) :- cell(R,C).
     __apply_template__("@dumbo/adjacent grid cells", (grid, cell), (adjacent, __adjacent)).
     __link((R,C),(R',C')) :- __adjacent(R,C,R',C').
-    % the smallest cell of a region has no smaller neighbour in it: searches start only from such cells
+    % a region is found by the search from its smallest cell, which has no smaller neighbour: a search stays on the
+    % cells after its start, and is beaten if it meets a smaller one
     __has_smaller(X) :- __link(X,Y), Y < X.
     __seed(X) :- __node(X), not __has_smaller(X).
     __reach(S,S) :- __seed(S).
-    __reach(S,Y) :- __reach(S,X), __link(X,Y).
-    region(R,C,Id) :- cell(R,C), Id = #min{S : __reach(S,(R,C))}.
-    region_size(Id,N) :- region(_,_,Id), N = #count{R,C : region(R,C,Id)}.
+    __reach(S,Y) :- __reach(S,X), __link(X,Y), S < Y.
+    __beaten(S) :- __reach(S,X), __link(X,Y), Y < S.
+    region(R,C,Id) :- __reach(Id,(R,C)), not __beaten(Id).
+    region_size(Id,N) :- region(_,_,Id), not wanted_size(_), N = #count{R,C : region(R,C,Id)}.
+    region_size(Id,N) :- region(_,_,Id), wanted_size(N), N = #count{R,C : region(R,C,Id)}.
 __end__.
 
 __template__("@dumbo/lines of grid").

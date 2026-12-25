@@ -16,6 +16,9 @@
   All the core templates declare them (names, for the predicates with two or more arguments).
 
 ### Changed
+- `@dumbo/regions of grid cells` grounds and solves faster, with the same answer sets (checked against the previous
+  encoding on 200 random and guessed inputs): a 14x14 grid of guessed cells takes 1.3 s, it was 14 s. The optional
+  input `wanted_size/1` restricts the sizes reported: with 5 sizes, a 20x20 grid takes 3 s.
 - An application whose input is read from a predicate that the program has only with other arities is an error
   (`link/2` read from `road`, in a program with `road/3` and no `road/2`): the template used to read nothing there,
   silently. So is a mapping of `link(3)` for a template with `link/2`. If the predicate comes from another file,

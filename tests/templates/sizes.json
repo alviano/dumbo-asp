@@ -123,7 +123,7 @@
  "@dumbo/rectangular regions of grid cells": 219,
  "@dumbo/neighbor count in grid": 780,
  "@dumbo/line of sight in grid": 452,
- "@dumbo/regions of grid cells": 14957,
+ "@dumbo/regions of grid cells": 3280,
  "@dumbo/lines of grid": 77,
  "@dumbo/single loop in grid": 1061,
  "@dumbo/visible count along line": 2352,
