@@ -40,7 +40,7 @@ __template__("@dumbo/debug relation is a function").
     __doc__("Derive `__debug__` atoms for every element of `domain/1` that is not mapped to exactly one value by `relation/2`.").
     __topic__("debugging").
     __input__(domain, 1, "the domain").
-    __input__(relation, 2, "(Element,Value)").
+    __input__(relation(Element,Value)).
 
     __example__.
         __apply_template__("@dumbo/debug relation is a function", (domain, person), (relation, born_in)).
@@ -108,7 +108,7 @@ __end__.
 __template__("@dumbo/debug relation within domains").
     __doc__("Derive `__debug__` atoms for every pair of `relation/2` whose first argument is not in `domain/1` or whose second argument is not in `codomain/1`.").
     __topic__("debugging").
-    __input__(relation, 2, "the relation to check").
+    __input__(relation(X,Y), "the relation to check").
     __input__(domain, 1, "allowed first arguments").
     __input__(codomain, 1, "allowed second arguments").
 
@@ -149,7 +149,7 @@ __template__("@dumbo/cartesian product").
     __topic__("utilities").
     __input__(left, 1, "the first components").
     __input__(right, 1, "the second components").
-    __output__(product, 2, "(Left,Right) for every pair").
+    __output__(product(Left,Right), "for every pair").
 
     __example__.
         nurse(ann). nurse(bob).
@@ -195,7 +195,7 @@ __template__("@dumbo/default value").
         "Handy for optional parameters of templates, e.g. a priority level that defaults to 0."
     ).
     __topic__("utilities").
-    __input__(input, 1, "optional given values").
+    __input__(input, 1, "given values", optional).
     __input__(default, 1, "the values to use if `input/1` is empty").
     __output__(output, 1, "`input/1` if not empty, `default/1` otherwise").
 
@@ -224,9 +224,9 @@ __template__("@dumbo/order-encoded integer guess").
         "Typical uses: start times, positions in an order, unit numbers."
     ).
     __topic__("utilities").
-    __input__(range, 3, "(Variable,Min,Max)").
-    __output__(geq, 2, "(Variable,V) if the value of Variable is at least V, for V in Min..Max").
-    __output__(value, 2, "(Variable,Value)").
+    __input__(range(Variable,Min,Max)).
+    __output__(geq(Variable,V), "if the value of Variable is at least V, for V in Min..Max").
+    __output__(value(Variable,Value)).
 
     __example__.
         start_range(a,1,3).

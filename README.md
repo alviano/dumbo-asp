@@ -110,8 +110,8 @@ Every core template declares its metadata next to its definition:
 __template__("@dumbo/transitive closure").
     __doc__("Compute the transitive closure (in `closure/2`) of the relation encoded by predicate `relation/2`.").
     __topic__("closures").
-    __input__(relation, 2, "the relation").
-    __output__(closure, 2, "X-Z if Z is reachable from X in one or more steps").
+    __input__(relation(X,Y), "the relation").
+    __output__(closure(X,Z), "X-Z if Z is reachable from X in one or more steps").
     __example__.
         parent(a,b). parent(b,c).
         __apply_template__("@dumbo/transitive closure", (relation, parent), (closure, ancestor)).
@@ -133,10 +133,14 @@ inputs are read, the outputs are derived (and possibly read). A predicate the te
 the program and more derived by the template, is declared by both; usually, it is clearer to keep them apart (an
 input `start/1` and an output `reach/1`) and let the user map both to one predicate, as in the test above.
 An application whose input is read from a predicate that the program has only with other arities is an error; if the
-right one comes from another file, declare it (`#defined road/2.`). Start the description of an input with `optional`
-if the template works without it.
-Names in metadata are constants, as `relation` in `__input__(relation, 2, "the relation")`; strings, as `"relation"`,
-are accepted too.
+right one comes from another file, declare it (`#defined road/2.`).
+
+The arguments of a declared predicate are variables, whose names tell what they are, or tuples of variables:
+`__input__(link(From,To,Weight), "directed edges")`, `__output__(assign((Row,Col),Value), "one value per cell")`. An
+input the template works without is marked by `optional` at the end: `__input__(level(Level), "the priority of the
+cost, default 0", optional)`. The name and the arity can be given instead of the arguments, as in
+`__input__(link, 3, "directed edges")`; the name is a constant, or a string. In Python, see the attributes
+`arguments`, `optional` and `signature` of `template.metadata.inputs`; `description` includes them all.
 
 The **example** `__example__. ... __end_example__.` is a concrete usage of the template: some input, the
 `__apply_template__` call, and possibly the expected result. It is run as a test too: it must have an answer set,

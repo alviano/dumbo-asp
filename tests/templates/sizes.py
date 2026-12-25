@@ -258,7 +258,7 @@ def program(name: str, n: int) -> tuple[str, tuple[str, ...]]:
     own = OWN.get(name.removeprefix("@dumbo/"))
     facts = own(n) if own else "\n".join(
         INPUTS[str(predicate)](n) for predicate in template.metadata.inputs
-        if "optional" not in predicate.description.lower())
+        if not predicate.optional)
     rules, options = expanded(name)
     return f"{facts}\n{rules}\n#show.\n", options
 

@@ -8,7 +8,7 @@ __template__("@dumbo/generate grid").
     __input__(cols, 1, "the number of columns").
     __output__(row, 1, "1..rows").
     __output__(col, 1, "1..cols").
-    __output__(grid, 2, "cells (Row,Col)").
+    __output__(grid(Row,Col), "cells").
 
     __example__.
         nrows(2).
@@ -35,9 +35,9 @@ __end__.
 __template__("@dumbo/guess grid values").
     __doc__("Guess an assignment (`assign/2`) of values (`value/1`) for cells of a grid (`grid/2`).").
     __topic__("grids").
-    __input__(grid, 2, "cells (Row,Col)").
+    __input__(grid(Row,Col), "cells").
     __input__(value, 1, "the values").
-    __output__(assign, 2, "guessed ((Row,Col),Value), exactly one value per cell").
+    __output__(assign((Row,Col),Value), "guessed values, exactly one value per cell").
 
     __example__.
         cell(1,1).
@@ -64,8 +64,8 @@ __end__.
 __template__("@dumbo/enforce clues in assign").
     __doc__("Verify that the given clues (`clue/2`) are assigned (`assign/2`) correctly.").
     __topic__("grids").
-    __input__(clue, 2, "given ((Row,Col),Value)").
-    __input__(assign, 2, "assignment ((Row,Col),Value), usually guessed").
+    __input__(clue((Row,Col),Value), "given values").
+    __input__(assign((Row,Col),Value), "assignment, usually guessed").
 
     __example__.
         given((1,1),3).
@@ -94,8 +94,8 @@ __template__("@dumbo/Latin Square").
     __topic__("Latin squares").
     __input__(size, 1, "the order N").
     __input__(value, 1, "the N values").
-    __input__(clue, 2, "optional given ((Row,Col),Value)").
-    __output__(assign, 2, "guessed ((Row,Col),Value), rows and columns 1..N").
+    __input__(clue((Row,Col),Value), "given values", optional).
+    __output__(assign((Row,Col),Value), "guessed values, rows and columns 1..N").
 
     __example__.
         size(2).
@@ -135,8 +135,8 @@ __template__("@dumbo/Sudoku").
     __topic__("Latin squares").
     __input__(size, 1, "the order N, a perfect square").
     __input__(value, 1, "the N values").
-    __input__(clue, 2, "optional given ((Row,Col),Value)").
-    __output__(assign, 2, "guessed ((Row,Col),Value), rows and columns 1..N").
+    __input__(clue((Row,Col),Value), "given values", optional).
+    __output__(assign((Row,Col),Value), "guessed values, rows and columns 1..N").
 
     __example__.
         size(4).
@@ -192,8 +192,8 @@ __template__("@dumbo/Diagonal Latin Square").
     __topic__("Latin squares").
     __input__(size, 1, "the order N").
     __input__(value, 1, "the N values").
-    __input__(clue, 2, "optional given ((Row,Col),Value)").
-    __output__(assign, 2, "guessed ((Row,Col),Value), rows and columns 1..N").
+    __input__(clue((Row,Col),Value), "given values", optional).
+    __output__(assign((Row,Col),Value), "guessed values, rows and columns 1..N").
 
     __example__.
         size(4).
@@ -230,10 +230,10 @@ __template__("@dumbo/Graeco-Latin squares").
     __input__(size, 1, "the order N").
     __input__(value, 1, "the N values of the first square").
     __input__(value', 1, "the N values of the second square").
-    __input__(clue, 2, "optional given ((Row,Col),Value) of the first square").
-    __input__(clue', 2, "optional given ((Row,Col),Value) of the second square").
-    __output__(assign, 2, "first square ((Row,Col),Value)").
-    __output__(assign', 2, "second square, orthogonal to the first").
+    __input__(clue((Row,Col),Value), "given values of the first square", optional).
+    __input__(clue'((Row,Col),Value), "given values of the second square", optional).
+    __output__(assign((Row,Col),Value), "first square").
+    __output__(assign'((Row,Col),Value), "second square, orthogonal to the first").
 
     __example__.
         size(3).
@@ -268,10 +268,10 @@ __template__("@dumbo/Diagonal Graeco-Latin squares").
     __input__(size, 1, "the order N").
     __input__(value, 1, "the N values of the first square").
     __input__(value', 1, "the N values of the second square").
-    __input__(clue, 2, "optional given ((Row,Col),Value) of the first square").
-    __input__(clue', 2, "optional given ((Row,Col),Value) of the second square").
-    __output__(assign, 2, "first diagonal square ((Row,Col),Value)").
-    __output__(assign', 2, "second diagonal square, orthogonal to the first").
+    __input__(clue((Row,Col),Value), "given values of the first square", optional).
+    __input__(clue'((Row,Col),Value), "given values of the second square", optional).
+    __output__(assign((Row,Col),Value), "first diagonal square").
+    __output__(assign'((Row,Col),Value), "second diagonal square, orthogonal to the first").
 
     __example__.
         size(4).
@@ -303,8 +303,8 @@ __template__("@dumbo/transpose grid").
         "Cells are packed as in the other grid templates: `assign((Row,Col),Value)`. For a plain `cell(R,C)` use `@dumbo/inverse relation`."
     ).
     __topic__("grids").
-    __input__(assign, 2, "((Row,Col),Value)").
-    __output__(transposed, 2, "((Col,Row),Value)").
+    __input__(assign((Row,Col),Value)).
+    __output__(transposed((Col,Row),Value)).
 
     __example__.
         square((1,2),5). square((3,1),4).
@@ -333,8 +333,8 @@ __template__("@dumbo/cells between in line").
         "Typical use: a straight segment drawn between two cells must not pass over an occupied cell, e.g. `:- segment(A,B), between(A,B,X), occupied(X).`"
     ).
     __topic__("grids").
-    __input__(pair, 2, "pairs of cells ((R1,C1),(R2,C2))").
-    __output__(between, 3, "(A,B,X) for every cell X strictly between the cells A and B of a pair").
+    __input__(pair((R1,C1),(R2,C2)), "pairs of cells").
+    __output__(between(A,B,X), "for every cell X strictly between the cells A and B of a pair").
 
     __example__.
         segment((1,1),(1,4)). segment((3,2),(1,2)). segment((1,1),(2,2)). segment((5,5),(5,6)).
@@ -369,8 +369,8 @@ __template__("@dumbo/runs in line").
         "Typical use (Nonogram): `:- hint(L,I,N), not run(L,I,_,N).` and `:- run(L,I,_,_), not hint(L,I,_).`; `on/2` can be guessed."
     ).
     __topic__("grids").
-    __input__(on, 2, "(Line,Pos): position Pos of Line is filled").
-    __output__(run, 4, "(Line,Index,Start,Length) for the Index-th run of Line").
+    __input__(on(Line,Pos), "position Pos of Line is filled").
+    __output__(run(Line,Index,Start,Length), "for the Index-th run of Line").
 
     __example__.
         filled(1,1). filled(1,2). filled(1,4).
@@ -416,7 +416,7 @@ __template__("@dumbo/connected grid cells").
         "Typical uses: all sea of Nurikabe connected, a single region of shaded cells. For connectivity through arbitrary links see `@dumbo/connected undirected graph`."
     ).
     __topic__("grids").
-    __input__(cell, 2, "(Row,Col) of the cells that must form one region").
+    __input__(cell(Row,Col), "the cells that must form one region").
 
     __example__.
         sea(1,1). sea(1,2). sea(2,2).
@@ -457,9 +457,9 @@ __template__("@dumbo/grid moves by offsets").
         "Give symmetric offsets for symmetric moves, e.g. the 8 knight moves `offset((1;-1),(2;-2)). offset((2;-2),(1;-1)).`. See also `@dumbo/adjacent grid cells` and `@dumbo/king adjacent grid cells`."
     ).
     __topic__("grids").
-    __input__(grid, 2, "(Row,Col) of the cells of the grid").
-    __input__(offset, 2, "(DR,DC) of the allowed moves").
-    __output__(move, 4, "(R1,C1,R2,C2) if (R2,C2) = (R1+DR,C1+DC) for some offset").
+    __input__(grid(Row,Col), "the cells of the grid").
+    __input__(offset(DR,DC), "the allowed moves").
+    __output__(move(R1,C1,R2,C2), "if (R2,C2) = (R1+DR,C1+DC) for some offset").
 
     __example__.
         square(1..3,1..3).
@@ -485,8 +485,8 @@ __template__("@dumbo/adjacent grid cells").
         "For diagonal neighbours too, see `@dumbo/king adjacent grid cells`."
     ).
     __topic__("grids").
-    __input__(grid, 2, "(Row,Col) of the cells of the grid").
-    __output__(adjacent, 4, "(R1,C1,R2,C2) for orthogonally adjacent cells").
+    __input__(grid(Row,Col), "the cells of the grid").
+    __output__(adjacent(R1,C1,R2,C2), "for orthogonally adjacent cells").
 
     __example__.
         cell(1,1). cell(1,2). cell(2,1).
@@ -508,8 +508,8 @@ __end__.
 __template__("@dumbo/king adjacent grid cells").
     __doc__("Compute the cells touching each other orthogonally or diagonally (`adjacent(R1,C1,R2,C2)`, in both orders) in the grid `grid/2`.").
     __topic__("grids").
-    __input__(grid, 2, "(Row,Col) of the cells of the grid").
-    __output__(adjacent, 4, "(R1,C1,R2,C2) for cells at king-move distance").
+    __input__(grid(Row,Col), "the cells of the grid").
+    __output__(adjacent(R1,C1,R2,C2), "for cells at king-move distance").
 
     __example__.
         cell(1,1). cell(2,2). cell(3,3).
@@ -533,10 +533,10 @@ __template__("@dumbo/cells enclosed in grid").
         "`barrier/2` comes from the input or from other rules. A border cell is a cell of `grid/2` with fewer than 4 orthogonal neighbours in it, so the grid need not be a rectangle; barriers outside the grid are ignored."
     ).
     __topic__("grids").
-    __input__(grid, 2, "(Row,Col) of the cells of the grid").
-    __input__(barrier, 2, "(Row,Col) of the cells that block").
-    __output__(outside, 2, "(Row,Col) of the open cells connected to the border").
-    __output__(enclosed, 2, "(Row,Col) of the open cells enclosed by barriers").
+    __input__(grid(Row,Col), "the cells of the grid").
+    __input__(barrier(Row,Col), "the cells that block").
+    __output__(outside(Row,Col), "the open cells connected to the border").
+    __output__(enclosed(Row,Col), "the open cells enclosed by barriers").
 
     __example__.
         field(1..4,1..4).
@@ -572,7 +572,7 @@ __template__("@dumbo/no adjacent grid cells").
         "Typical use: Hitori (shaded cells do not touch). To forbid diagonal contact too, use `@dumbo/king adjacent grid cells`."
     ).
     __topic__("grids").
-    __input__(cell, 2, "(Row,Col) of the cells").
+    __input__(cell(Row,Col), "the cells").
 
     __example__.
         shaded(1,1). shaded(2,2).
@@ -602,7 +602,7 @@ __template__("@dumbo/no 2x2 block").
         "Typical uses: Nurikabe (no 2x2 sea), Yin-Yang, Tapa."
     ).
     __topic__("grids").
-    __input__(cell, 2, "(Row,Col) of the cells").
+    __input__(cell(Row,Col), "the cells").
 
     __example__.
         sea(1,1). sea(1,2). sea(2,1).
@@ -625,7 +625,7 @@ __template__("@dumbo/rectangular regions of grid cells").
         "`cell/2` can be guessed. The check is local: a region is a rectangle exactly when no 2x2 window of the plane holds 3 of its cells, so it grounds a constraint per window. Apply it once for each set of cells that must form rectangles."
     ).
     __topic__("grids").
-    __input__(cell, 2, "(Row,Col) of the cells whose regions must be rectangles").
+    __input__(cell(Row,Col), "the cells whose regions must be rectangles").
 
     __example__.
         cell(1..2,1..3).
@@ -665,9 +665,9 @@ __template__("@dumbo/neighbor count in grid").
         "Typical use (Minesweeper): `:- hint(R,C,N), not count(R,C,N).`."
     ).
     __topic__("grids").
-    __input__(grid, 2, "(Row,Col) of the cells of the grid").
-    __input__(on, 2, "(Row,Col) of the cells to count").
-    __output__(count, 3, "(Row,Col,Number of neighbours in on/2)").
+    __input__(grid(Row,Col), "the cells of the grid").
+    __input__(on(Row,Col), "the cells to count").
+    __output__(count(Row,Col,Count), "Count is the number of neighbours in on/2").
 
     __example__.
         grid(1,1). grid(1,2). grid(2,1). grid(2,2).
@@ -693,9 +693,9 @@ __template__("@dumbo/line of sight in grid").
         "Typical uses: Akari (`lit(R,C) :- lamp(R',C'), visible(R',C',R,C).`), Kuromasu, Skyscrapers-like counts."
     ).
     __topic__("grids").
-    __input__(grid, 2, "(Row,Col) of the cells of the grid").
-    __input__(blocker, 2, "optional (Row,Col) of the cells that block the view").
-    __output__(visible, 4, "(R1,C1,R2,C2) if (R2,C2) is seen from (R1,C1)").
+    __input__(grid(Row,Col), "the cells of the grid").
+    __input__(blocker(Row,Col), "the cells that block the view", optional).
+    __output__(visible(R1,C1,R2,C2), "if (R2,C2) is seen from (R1,C1)").
 
     __example__.
         cell(1,1..4).
@@ -723,9 +723,9 @@ __template__("@dumbo/regions of grid cells").
         "`cell/2` can be guessed. Typical uses: Nurikabe and Fillomino (`:- hint(R,C,N), region(R,C,Id), not region_size(Id,N).`)."
     ).
     __topic__("grids").
-    __input__(cell, 2, "(Row,Col) of the cells").
-    __output__(region, 3, "(Row,Col,Id): the cell belongs to region Id, a (Row,Col) pair").
-    __output__(region_size, 2, "(Id,Number of cells of the region)").
+    __input__(cell(Row,Col), "the cells").
+    __output__(region(Row,Col,Id), "the cell belongs to region Id, a (Row,Col) pair").
+    __output__(region_size(Id,Size), "Size is the number of cells of the region").
 
     __example__.
         white(1,1). white(1,2). white(2,4). white(3,4).
@@ -759,8 +759,8 @@ __template__("@dumbo/lines of grid").
         "Handy to treat rows and columns uniformly, e.g. `on(L,P) :- line(L,P,R,C), filled(R,C).` before `@dumbo/runs in line`."
     ).
     __topic__("grids").
-    __input__(grid, 2, "(Row,Col) of the cells of the grid").
-    __output__(line, 4, "(Line,Pos,Row,Col)").
+    __input__(grid(Row,Col), "the cells of the grid").
+    __output__(line(Line,Pos,Row,Col)).
 
     __example__.
         cell(1,1). cell(1,2).
@@ -785,9 +785,9 @@ __template__("@dumbo/single loop in grid").
         "Each visited cell has exactly two loop neighbours and the loop is connected. Cells can be the centres of a grid (Masyu) or its dots (Slitherlink: then the loop runs along the edges of the grid)."
     ).
     __topic__("grids").
-    __input__(cell, 2, "(Row,Col) of the cells the loop can visit").
-    __output__(loop, 4, "(R1,C1,R2,C2) for each step of the loop").
-    __output__(on_loop, 2, "(Row,Col) of the visited cells").
+    __input__(cell(Row,Col), "the cells the loop can visit").
+    __output__(loop(R1,C1,R2,C2), "for each step of the loop").
+    __output__(on_loop(Row,Col), "the visited cells").
 
     __example__.
         dot(1..2,1..2).
@@ -831,8 +831,8 @@ __template__("@dumbo/visible count along line").
         "Typical use: Skyscrapers clues (V is the height of a building)."
     ).
     __topic__("grids").
-    __input__(value, 3, "(Line,Pos,Value)").
-    __output__(visible_count, 2, "(Line,Number of visible positions)").
+    __input__(value(Line,Pos,Value)).
+    __output__(visible_count(Line,Count), "Count is the number of visible positions").
 
     __example__.
         building((row,1),1,2). building((row,1),2,1). building((row,1),3,3). building((row,1),4,3).
@@ -858,11 +858,11 @@ __template__("@dumbo/polyomino placement").
         "Typical uses: pentomino and tetromino tiling puzzles. To tile the grid, add `:- grid(R,C), not covered(R,C,_).`; for several copies of a shape, give each copy its own Shape id."
     ).
     __topic__("grids").
-    __input__(grid, 2, "(Row,Col) of the cells of the grid").
-    __input__(shape, 3, "(Shape,DR,DC) for each cell of a shape").
-    __input__(with_reflections, 0, "optional: allow mirrored shapes").
-    __output__(place, 4, "(Shape,Orientation,Row,Col)").
-    __output__(covered, 3, "(Row,Col,Shape)").
+    __input__(grid(Row,Col), "the cells of the grid").
+    __input__(shape(Shape,DR,DC), "for each cell of a shape").
+    __input__(with_reflections, 0, "allow mirrored shapes", optional).
+    __output__(place(Shape,Orientation,Row,Col)).
+    __output__(covered(Row,Col,Shape)).
 
     __example__.
         board(1..2,1..3).
@@ -920,8 +920,8 @@ __template__("@dumbo/toroidal adjacent grid cells").
         "Rows and columns can be any integers; wrapping uses the smallest and largest ones."
     ).
     __topic__("grids").
-    __input__(grid, 2, "(Row,Col) of the cells of a rectangular grid").
-    __output__(adjacent, 4, "(R1,C1,R2,C2) for adjacent cells, with wrap-around").
+    __input__(grid(Row,Col), "the cells of a rectangular grid").
+    __output__(adjacent(R1,C1,R2,C2), "for adjacent cells, with wrap-around").
 
     __example__.
         cell(1,1..3).
@@ -956,9 +956,9 @@ __template__("@dumbo/sliding moves in grid").
         "No atom is reported if the piece cannot move in that direction; `blocker/2` can be guessed. Typical uses: ice-sliding puzzles and the barriers of Ricochet Robots; blockers that change over time (e.g. other robots) are not handled by a single application."
     ).
     __topic__("grids").
-    __input__(grid, 2, "(Row,Col) of the cells of the grid").
-    __input__(blocker, 2, "optional (Row,Col) of the cells that stop a slide").
-    __output__(slide, 6, "(R1,C1,DR,DC,R2,C2)").
+    __input__(grid(Row,Col), "the cells of the grid").
+    __input__(blocker(Row,Col), "the cells that stop a slide", optional).
+    __output__(slide(R1,C1,DR,DC,R2,C2)).
 
     __example__.
         cell(1,1..4).

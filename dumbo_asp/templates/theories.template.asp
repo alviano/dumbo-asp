@@ -6,7 +6,7 @@ __template__("@dumbo/dl task times").
     __topic__("scheduling").
     __theory__(dl).
     __input__(task, 1, "the tasks").
-    __input__(duration, 2, "(Task,Duration)").
+    __input__(duration(Task,Duration)).
     __variable__(start, 1, "the start time of a task").
     __variable__(end, 1, "the end time of a task").
 
@@ -47,7 +47,7 @@ __template__("@dumbo/dl task precedences").
     ).
     __topic__("scheduling").
     __theory__(dl).
-    __input__(before, 2, "(T1,T2): T1 ends before T2 starts").
+    __input__(before(T1,T2), "T1 ends before T2 starts").
     __variable__(start, 1, "the start time of a task").
     __variable__(end, 1, "the end time of a task").
 
@@ -85,8 +85,8 @@ __template__("@dumbo/dl no overlapping tasks").
     ).
     __topic__("scheduling").
     __theory__(dl).
-    __input__(uses, 2, "(Task,Resource)").
-    __output__(ordered, 2, "(T1,T2): T1 and T2 share a resource, and T1 ends before T2 starts").
+    __input__(uses(Task,Resource)).
+    __output__(ordered(T1,T2), "T1 and T2 share a resource, and T1 ends before T2 starts").
     __variable__(start, 1, "the start time of a task").
     __variable__(end, 1, "the end time of a task").
 
@@ -199,7 +199,7 @@ __template__("@dumbo/csp variable domain").
     ).
     __topic__("logic and constraints").
     __theory__(clingcon).
-    __input__(domain, 3, "(Variable,Min,Max)").
+    __input__(domain(Variable,Min,Max)).
 
     __example__.
         range(x,1,3).
@@ -226,7 +226,7 @@ __template__("@dumbo/csp all different").
     ).
     __topic__("logic and constraints").
     __theory__(clingcon).
-    __input__(in_group, 2, "(Variable,Group)").
+    __input__(in_group(Variable,Group)).
 
     __example__.
         range(x,1,2).
@@ -262,8 +262,8 @@ __template__("@dumbo/csp linear inequalities").
     ).
     __topic__("logic and constraints").
     __theory__(clingcon).
-    __input__(coefficient, 3, "(Constraint,Variable,Coefficient): integers").
-    __input__(bound, 2, "(Constraint,Bound): an integer").
+    __input__(coefficient(Constraint,Variable,Coefficient), "integers").
+    __input__(bound(Constraint,Bound), "an integer").
 
     __example__.
         range(x,0,3).
@@ -297,8 +297,8 @@ __template__("@dumbo/lpx linear inequalities").
     ).
     __topic__("logic and constraints").
     __theory__(lpx).
-    __input__(coefficient, 3, "(Constraint,Variable,Coefficient): integers").
-    __input__(bound, 2, "(Constraint,Bound): an integer").
+    __input__(coefficient(Constraint,Variable,Coefficient), "integers").
+    __input__(bound(Constraint,Bound), "an integer").
 
     __example__.
         coef(c,x,3).
@@ -328,7 +328,7 @@ __template__("@dumbo/lpx maximize").
     ).
     __topic__("optimization").
     __theory__(lpx).
-    __input__(objective, 2, "(Variable,Coefficient): an integer").
+    __input__(objective(Variable,Coefficient), "an integer").
 
     __example__.
         coef(c,x,1).

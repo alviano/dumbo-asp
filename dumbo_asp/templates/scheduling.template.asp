@@ -3,7 +3,7 @@ __template__("@dumbo/guess start times").
     __topic__("scheduling").
     __input__(task, 1, "the tasks").
     __input__(time, 1, "the possible start times").
-    __output__(start, 2, "(Task,Start time)").
+    __output__(start(Task,Start), "the start time").
 
     __example__.
         job(a).
@@ -30,9 +30,9 @@ __template__("@dumbo/no overlapping tasks").
         "Typical uses: one machine, room or person at a time; `start/2` is usually guessed (see `@dumbo/guess start times`)."
     ).
     __topic__("scheduling").
-    __input__(start, 2, "(Task,Start time)").
-    __input__(duration, 2, "(Task,Duration)").
-    __input__(uses, 2, "(Task,Resource)").
+    __input__(start(Task,Start), "the start time").
+    __input__(duration(Task,Duration)).
+    __input__(uses(Task,Resource)).
 
     __example__.
         begins(a,0). begins(b,2).
@@ -77,10 +77,10 @@ __template__("@dumbo/task precedences").
         "Give the possible start times in `time/1` (all of them, as for `@dumbo/guess start times`) when start times are guessed over a long horizon: grounding is then linear in the time points for each precedence instead of quadratic."
     ).
     __topic__("scheduling").
-    __input__(start, 2, "(Task,Start time)").
-    __input__(duration, 2, "(Task,Duration)").
-    __input__(before, 2, "(T1,T2): T1 must end before T2 starts").
-    __input__(time, 1, "optional, all the possible start times (as for `@dumbo/guess start times`): makes grounding linear in the time points for each precedence (otherwise quadratic)").
+    __input__(start(Task,Start), "the start time").
+    __input__(duration(Task,Duration)).
+    __input__(before(T1,T2), "T1 must end before T2 starts").
+    __input__(time, 1, "all the possible start times (as for `@dumbo/guess start times`): makes grounding linear in the time points for each precedence (otherwise quadratic)", optional).
 
     __example__.
         begins(a,0). begins(b,2).
@@ -152,10 +152,10 @@ __template__("@dumbo/resource usage over time").
     ).
     __topic__("scheduling").
     __input__(time, 1, "the time points to report").
-    __input__(start, 2, "(Task,Start time)").
-    __input__(duration, 2, "(Task,Duration)").
-    __input__(demand, 3, "(Task,Resource,Amount)").
-    __output__(usage, 3, "(Resource,Time,Total amount in use)").
+    __input__(start(Task,Start), "the start time").
+    __input__(duration(Task,Duration)).
+    __input__(demand(Task,Resource,Amount)).
+    __output__(usage(Resource,Time,Amount), "the total amount in use").
 
     __example__.
         hour(0..2).
@@ -184,9 +184,9 @@ __end__.
 __template__("@dumbo/task end times").
     __doc__("Compute the end time (`end(Task,S+D)`) of every task from `start(Task,S)` and `duration(Task,D)`; combine with `@dumbo/minimize the maximum` to minimize the makespan.").
     __topic__("scheduling").
-    __input__(start, 2, "(Task,Start time)").
-    __input__(duration, 2, "(Task,Duration)").
-    __output__(end, 2, "(Task,End time)").
+    __input__(start(Task,Start), "the start time").
+    __input__(duration(Task,Duration)).
+    __output__(end(Task,End), "the end time").
 
     __example__.
         begins(a,2).
@@ -208,10 +208,10 @@ __end__.
 __template__("@dumbo/time windows").
     __doc__("Require every task to start no earlier than its release time (`release(Task,R)`) and to end no later than its deadline (`deadline(Task,D)`); tasks without one of them are not constrained by it.").
     __topic__("scheduling").
-    __input__(start, 2, "(Task,Start time)").
-    __input__(duration, 2, "(Task,Duration)").
-    __input__(release, 2, "optional (Task,Earliest start)").
-    __input__(deadline, 2, "optional (Task,Latest end)").
+    __input__(start(Task,Start), "the start time").
+    __input__(duration(Task,Duration)).
+    __input__(release(Task,Earliest), "the earliest start", optional).
+    __input__(deadline(Task,Latest), "the latest end", optional).
 
     __example__.
         begins(a,2).
@@ -249,10 +249,10 @@ __template__("@dumbo/task lateness").
         "Combine with `@dumbo/minimize the maximum` (maximum lateness) or `@dumbo/minimize selected` on `late/1` (number of late tasks)."
     ).
     __topic__("scheduling").
-    __input__(start, 2, "(Task,Start time)").
-    __input__(duration, 2, "(Task,Duration)").
-    __input__(due, 2, "(Task,Due date)").
-    __output__(lateness, 2, "(Task,Time units after the due date, or 0)").
+    __input__(start(Task,Start), "the start time").
+    __input__(duration(Task,Duration)).
+    __input__(due(Task,Due), "the due date").
+    __output__(lateness(Task,Lateness), "time units after the due date, or 0").
     __output__(late, 1, "the tasks ending after their due date").
 
     __example__.
@@ -284,8 +284,8 @@ __template__("@dumbo/tasks end by the horizon").
         "Typical uses: with `@dumbo/guess start times`, so that guessed start times leave room for the whole task."
     ).
     __topic__("scheduling").
-    __input__(start, 2, "(Task,Start time)").
-    __input__(duration, 2, "(Task,Duration)").
+    __input__(start(Task,Start), "the start time").
+    __input__(duration(Task,Duration)).
     __input__(time, 1, "the time steps").
 
     __example__.

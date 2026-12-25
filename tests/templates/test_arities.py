@@ -18,12 +18,12 @@ def expand(program: str) -> SymbolicProgram:
     f"hub(a). {{ road(X,Y,W) : way(X,Y,W) }}. {REACH}",
 ])
 def test_input_with_another_arity(program):
-    with pytest.raises(ValueError, match=r"reachable nodes: the input link/2 is read from road/2, but the program has"):
+    with pytest.raises(ValueError, match=r"reachable nodes: the input link\(From,To\) is read from road/2, but the program has"):
         expand(program)
 
 
 def test_input_not_mapped():
-    with pytest.raises(ValueError, match="the input link/2 is read from link/2, but the program has link/3"):
+    with pytest.raises(ValueError, match=r"the input link\(From,To\) is read from link/2, but the program has link/3"):
         expand('start(a). link(a,b,3). __apply_template__("@dumbo/reachable nodes").')
 
 

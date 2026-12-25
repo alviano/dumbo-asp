@@ -6,8 +6,8 @@ __template__("@dumbo/value precedence").
     ).
     __topic__("symmetry breaking").
     __input__(value, 1, "the interchangeable values").
-    __input__(assign, 2, "(Element,Value), one value per element").
-    __input__(element, 1, "optional, all the elements of `assign/2`: makes grounding linear in elements x values (otherwise quadratic in the elements)").
+    __input__(assign(Element,Value), "one value per element").
+    __input__(element, 1, "all the elements of `assign/2`: makes grounding linear in elements x values (otherwise quadratic in the elements)", optional).
 
     __example__.
         color(r). color(g).
@@ -87,7 +87,7 @@ __template__("@dumbo/ordered interchangeable groups").
     ).
     __topic__("symmetry breaking").
     __input__(group, 1, "the group numbers").
-    __input__(in_group, 2, "(Element,Group)").
+    __input__(in_group(Element,Group)).
 
     __example__.
         bin(1..2).
@@ -141,7 +141,7 @@ __template__("@dumbo/guess partition").
     __topic__("sets and counting").
     __input__(element, 1, "the elements").
     __input__(max_groups, 1, "the maximum number of groups").
-    __output__(in_group, 2, "(Element,Group), Group in 1..max_groups").
+    __output__(in_group(Element,Group), "Group in 1..max_groups").
 
     __example__.
         guest(a). guest(b).
@@ -187,7 +187,7 @@ __template__("@dumbo/lexicographically ordered rows").
     __topic__("symmetry breaking").
     __input__(row, 1, "the interchangeable rows").
     __input__(position, 1, "the positions compared, in natural order").
-    __input__(value, 3, "(Row,Pos,Value), one per row and position").
+    __input__(value(Row,Pos,Value), "one per row and position").
 
     __example__.
         machine(1..2).

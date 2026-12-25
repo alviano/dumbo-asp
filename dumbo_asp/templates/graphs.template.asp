@@ -5,7 +5,7 @@ __template__("@dumbo/reachable nodes").
     ).
     __topic__("graphs").
     __input__(start, 1, "the source nodes").
-    __input__(link, 2, "directed edges").
+    __input__(link(From,To), "directed edges").
     __output__(reach, 1, "nodes reachable from some start node (start nodes included)").
 
     __example__.
@@ -33,7 +33,7 @@ __template__("@dumbo/unique start node").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(next, 2, "(From,To): the chosen links").
+    __input__(next(From,To), "the chosen links").
     __output__(first, 1, "the node no chosen link enters").
 
     __example__.
@@ -84,7 +84,7 @@ __template__("@dumbo/connected graph").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "directed edges").
+    __input__(link(From,To), "directed edges").
 
     __example__.
         room(1). room(2). room(3).
@@ -142,7 +142,7 @@ __template__("@dumbo/connected undirected graph").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "edges, in either or both directions").
+    __input__(link(X,Y), "edges, in either or both directions").
 
     __example__.
         tower(1,1,north). tower(1,3,east). tower(3,3,south).
@@ -180,8 +180,8 @@ __template__("@dumbo/spanning tree of undirected graph").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "edges; only links X-Y with X < Y are used, so give them in that direction or in both").
-    __output__(tree, 2, "guessed edges X-Y (X < Y) of a spanning tree").
+    __input__(link(X,Y), "edges; only links X-Y with X < Y are used, so give them in that direction or in both").
+    __output__(tree(X,Y), "guessed edges X-Y (X < Y) of a spanning tree").
 
     __example__.
         room(1). room(2). room(3).
@@ -217,11 +217,11 @@ __template__("@dumbo/all simple directed paths and their length").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "directed edges").
-    __input__(max_length, 1, "optional bound on the number of links of a path").
+    __input__(link(From,To), "directed edges").
+    __input__(max_length, 1, "bound on the number of links of a path", optional).
     __output__(path, 1, "paths, as reversed lists (Last,(...,(First,nil)))").
-    __output__(in_path, 2, "Node occurs in Path").
-    __output__(path_length, 2, "Path has Length links").
+    __output__(in_path(Node,Path), "Node occurs in Path").
+    __output__(path_length(Path,Length), "Path has Length links").
 
     __example__.
         stop(1). stop(2).
@@ -266,10 +266,10 @@ __template__("@dumbo/all simple directed paths").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "directed edges").
-    __input__(max_length, 1, "optional bound on the number of links of a path").
+    __input__(link(From,To), "directed edges").
+    __input__(max_length, 1, "bound on the number of links of a path", optional).
     __output__(path, 1, "paths, as reversed lists (Last,(...,(First,nil)))").
-    __output__(in_path, 2, "Node occurs in Path").
+    __output__(in_path(Node,Path), "Node occurs in Path").
 
     __example__.
         stop(1). stop(2). stop(3).
@@ -317,10 +317,10 @@ __template__("@dumbo/all simple directed paths of given length").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "directed edges").
+    __input__(link(From,To), "directed edges").
     __input__(length, 1, "the number of links of the paths").
     __output__(path, 1, "paths, as reversed lists (Last,(...,(First,nil)))").
-    __output__(in_path, 2, "Node occurs in Path").
+    __output__(in_path(Node,Path), "Node occurs in Path").
 
     __example__.
         stop(1). stop(2). stop(3).
@@ -356,7 +356,7 @@ __template__("@dumbo/cycle detection").
         "Nodes involved in the detected cycles are stored in predicate `cycle/1`."
     ).
     __topic__("graphs").
-    __input__(link, 2, "directed edges").
+    __input__(link(From,To), "directed edges").
     __output__(cycle, 1, "nodes on some directed cycle (including self-loops)").
 
     __example__.
@@ -384,9 +384,9 @@ __template__("@dumbo/strongly connected components").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "directed edges").
+    __input__(link(From,To), "directed edges").
     __output__(scc, 1, "SCC IDs (smallest node of the SCC)").
-    __output__(in_scc, 2, "Node belongs to SCC ID").
+    __output__(in_scc(Node,SCC), "Node belongs to SCC ID").
 
     __example__.
         page(1). page(2). page(3).
@@ -418,10 +418,10 @@ __template__("@dumbo/condensation graph").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "directed edges").
+    __input__(link(From,To), "directed edges").
     __output__(scc, 1, "SCC IDs (smallest node of the SCC)").
-    __output__(in_scc, 2, "Node belongs to SCC ID").
-    __output__(scc_link, 2, "links between different SCCs").
+    __output__(in_scc(Node,SCC), "Node belongs to SCC ID").
+    __output__(scc_link(From,To), "links between different SCCs").
 
     __example__.
         module(1). module(2). module(3).
@@ -449,8 +449,8 @@ __template__("@dumbo/hamiltonian cycle").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "directed edges").
-    __output__(cycle, 2, "guessed edges of the cycle").
+    __input__(link(From,To), "directed edges").
+    __output__(cycle(From,To), "guessed edges of the cycle").
 
     __example__.
         venue(1). venue(2). venue(3).
@@ -479,8 +479,8 @@ __template__("@dumbo/hamiltonian path").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "directed edges").
-    __output__(path, 2, "guessed edges of the path").
+    __input__(link(From,To), "directed edges").
+    __output__(path(From,To), "guessed edges of the path").
 
     __example__.
         exhibit(1). exhibit(2). exhibit(3).
@@ -517,9 +517,9 @@ __template__("@dumbo/graph coloring").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "edges, in either or both directions").
+    __input__(link(X,Y), "edges, in either or both directions").
     __input__(color, 1, "the available colors").
-    __output__(assign, 2, "(Node,Color) for each node").
+    __output__(assign(Node,Color), "for each node").
 
     __example__.
         country(a). country(b).
@@ -548,7 +548,7 @@ __template__("@dumbo/independent set").
         "`selected/1` is usually guessed, e.g. `{selected(X) : node(X)}.`, possibly with `#maximize`."
     ).
     __topic__("graphs").
-    __input__(link, 2, "edges, in either or both directions").
+    __input__(link(X,Y), "edges, in either or both directions").
     __input__(selected, 1, "the selected nodes").
 
     __example__.
@@ -574,7 +574,7 @@ __template__("@dumbo/clique").
         "`selected/1` is usually guessed, possibly with `#maximize`."
     ).
     __topic__("graphs").
-    __input__(link, 2, "edges, in either or both directions").
+    __input__(link(X,Y), "edges, in either or both directions").
     __input__(selected, 1, "the selected nodes").
 
     __example__.
@@ -600,7 +600,7 @@ __template__("@dumbo/vertex cover").
         "`selected/1` is usually guessed, possibly with `#minimize`."
     ).
     __topic__("graphs").
-    __input__(link, 2, "edges, in either or both directions").
+    __input__(link(X,Y), "edges, in either or both directions").
     __input__(selected, 1, "the selected nodes").
 
     __example__.
@@ -627,7 +627,7 @@ __template__("@dumbo/dominating set").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "edges, in either or both directions").
+    __input__(link(X,Y), "edges, in either or both directions").
     __input__(selected, 1, "the selected nodes").
 
     __example__.
@@ -659,8 +659,8 @@ __template__("@dumbo/perfect matching").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "edges, in either or both directions").
-    __output__(matching, 2, "(X,Y) with X < Y for each matched pair").
+    __input__(link(X,Y), "edges, in either or both directions").
+    __output__(matching(X,Y), "with X < Y for each matched pair").
 
     __example__.
         dancer(1..4).
@@ -688,7 +688,7 @@ __template__("@dumbo/bipartite graph").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "edges, in either or both directions").
+    __input__(link(X,Y), "edges, in either or both directions").
     __output__(part, 1, "the nodes of one of the two parts").
 
     __example__.
@@ -725,9 +725,9 @@ __template__("@dumbo/node degrees").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "directed edges").
-    __output__(in_degree, 2, "(Node,Number of incoming links)").
-    __output__(out_degree, 2, "(Node,Number of outgoing links)").
+    __input__(link(From,To), "directed edges").
+    __output__(in_degree(Node,Degree), "Degree is the number of incoming links").
+    __output__(out_degree(Node,Degree), "Degree is the number of outgoing links").
 
     __example__.
         page(a). page(b). page(c).
@@ -754,8 +754,8 @@ __template__("@dumbo/shortest distance").
     ).
     __topic__("graphs").
     __input__(start, 1, "the source nodes").
-    __input__(link, 2, "directed edges").
-    __output__(distance, 2, "(Node,Length of a shortest path from some start node)").
+    __input__(link(From,To), "directed edges").
+    __output__(distance(Node,Length), "Length of a shortest path from some start node").
 
     __example__.
         hub(a).
@@ -785,8 +785,8 @@ __template__("@dumbo/weighted shortest distance").
     ).
     __topic__("graphs").
     __input__(start, 1, "the source nodes").
-    __input__(link, 3, "(From,To,Weight) directed edges with positive integer weight").
-    __output__(distance, 2, "(Node,Length of a shortest path from some start node)").
+    __input__(link(From,To,Weight), "directed edges with positive integer weight").
+    __output__(distance(Node,Length), "Length of a shortest path from some start node").
 
     __example__.
         terminal(a).
@@ -819,7 +819,7 @@ __template__("@dumbo/acyclic graph").
         "Require the directed graph encoded by `link/2` to have no cycles; `link/2` can be guessed (e.g. to guess a DAG or a precedence order)."
     ).
     __topic__("graphs").
-    __input__(link, 2, "directed edges").
+    __input__(link(From,To), "directed edges").
 
     __example__.
         before(a,b). before(b,c). before(a,c).
@@ -852,7 +852,7 @@ __template__("@dumbo/undirected forest").
         "Each edge is given once (in either direction); a self-loop is a cycle, and the same edge in both directions counts once. The check orients each edge with at most one parent per node and no directed cycle: the orientation is a local guess, so one forest has an answer set for each choice of roots (project on the edges to count forests). For directed graphs see `@dumbo/acyclic graph`."
     ).
     __topic__("graphs").
-    __input__(edge, 2, "the edges, (A,B) for an edge between A and B").
+    __input__(edge(A,B), "an edge between A and B").
 
     __example__.
         shelf(1..4).
@@ -902,8 +902,8 @@ __template__("@dumbo/tree centroids").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes of the tree").
-    __input__(link, 2, "the edges of the tree, in one direction or both").
-    __output__(largest_piece, 2, "(Node,Size): the largest piece left when Node is removed has Size nodes").
+    __input__(link(X,Y), "the edges of the tree, in one direction or both").
+    __output__(largest_piece(Node,Size), "the largest piece left when Node is removed has Size nodes").
     __output__(centroid, 1, "the nodes whose largest piece has at most half of the nodes").
 
     __example__.
@@ -957,8 +957,8 @@ __template__("@dumbo/topological levels").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "directed edges, without cycles").
-    __output__(level, 2, "(Node,Level)").
+    __input__(link(From,To), "directed edges, without cycles").
+    __output__(level(Node,Level)).
 
     __example__.
         course(a). course(b). course(c). course(d).
@@ -987,9 +987,9 @@ __template__("@dumbo/rooted spanning tree").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "directed edges").
+    __input__(link(From,To), "directed edges").
     __input__(root, 1, "the root of the tree").
-    __output__(parent, 2, "(Child,Parent)").
+    __output__(parent(Child,Parent)).
 
     __example__.
         pc(s). pc(a). pc(b).
@@ -1020,10 +1020,10 @@ __template__("@dumbo/guess path between two nodes").
         "Typical uses: routing, Numberlink/Flow (one application per color, plus `@dumbo/at most one per group` on the cells)."
     ).
     __topic__("graphs").
-    __input__(link, 2, "directed edges").
+    __input__(link(From,To), "directed edges").
     __input__(source, 1, "the start of the path").
     __input__(target, 1, "the end of the path").
-    __output__(path, 2, "guessed edges of the path").
+    __output__(path(From,To), "guessed edges of the path").
 
     __example__.
         trail(a,b). trail(b,c). trail(a,c). trail(c,a).
@@ -1068,8 +1068,8 @@ __template__("@dumbo/eulerian path").
         "With `closed/0` true, require an Eulerian circuit (no node of odd degree). Links can be given in either or both directions; self-loops are allowed."
     ).
     __topic__("graphs").
-    __input__(link, 2, "edges, in either or both directions").
-    __input__(closed, 0, "optional: require a circuit").
+    __input__(link(X,Y), "edges, in either or both directions").
+    __input__(closed, 0, "require a circuit", optional).
 
     __example__.
         stroke(a,b). stroke(b,c). stroke(c,a). stroke(c,d).
@@ -1125,7 +1125,7 @@ __template__("@dumbo/articulation points").
         "Links can be given in either or both directions. Grounding is quadratic in the size of the graph."
     ).
     __topic__("graphs").
-    __input__(link, 2, "edges, in either or both directions").
+    __input__(link(X,Y), "edges, in either or both directions").
     __output__(articulation, 1, "the articulation points").
 
     __example__.
@@ -1155,8 +1155,8 @@ __template__("@dumbo/bridges").
         "Links can be given in either or both directions. Grounding is quadratic in the number of links."
     ).
     __topic__("graphs").
-    __input__(link, 2, "edges, in either or both directions").
-    __output__(bridge, 2, "(X,Y) with X < Y for each bridge").
+    __input__(link(X,Y), "edges, in either or both directions").
+    __output__(bridge(X,Y), "with X < Y for each bridge").
 
     __example__.
         cable(a,b). cable(b,c). cable(c,a). cable(c,d).
@@ -1185,9 +1185,9 @@ __template__("@dumbo/path positions").
         "Typical uses: Hidato and Numbrix (`:- hint(R,C,N), not position((R,C),N).`), turning a guessed path into a sequence."
     ).
     __topic__("graphs").
-    __input__(path, 2, "the edges of a simple path or loop").
-    __input__(start, 1, "optional first node (required for loops)").
-    __output__(position, 2, "(Node,Position), from 1").
+    __input__(path(From,To), "the edges of a simple path or loop").
+    __input__(start, 1, "first node (required for loops)", optional).
+    __output__(position(Node,Position), "from 1").
 
     __example__.
         route(b,c). route(a,b). route(c,d).
@@ -1219,8 +1219,8 @@ __template__("@dumbo/guess connected subset").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "edges, in either or both directions").
-    __input__(terminal, 1, "optional nodes that must be selected").
+    __input__(link(X,Y), "edges, in either or both directions").
+    __input__(terminal, 1, "nodes that must be selected", optional).
     __output__(selected, 1, "the guessed connected set").
 
     __example__.
@@ -1254,11 +1254,11 @@ __template__("@dumbo/subgraph isomorphism").
     ).
     __topic__("graphs").
     __input__(pattern_node, 1, "the nodes of the pattern").
-    __input__(pattern_link, 2, "the links of the pattern").
+    __input__(pattern_link(X,Y), "the links of the pattern").
     __input__(node, 1, "the nodes of the graph").
-    __input__(link, 2, "the links of the graph").
-    __input__(induced, 0, "optional: require an induced subgraph").
-    __output__(map, 2, "(PatternNode,Node)").
+    __input__(link(X,Y), "the links of the graph").
+    __input__(induced, 0, "require an induced subgraph", optional).
+    __output__(map(PatternNode,Node)).
 
     __example__.
         p(1). p(2).
@@ -1310,9 +1310,9 @@ __template__("@dumbo/degree-constrained subgraph").
         "Nodes without bounds are not constrained, and self-loops are ignored. Typical uses: b-matchings (bounds 0..b), 2-factors (2..2), selecting exactly half of the edges of each node."
     ).
     __topic__("graphs").
-    __input__(link, 2, "edges, in either or both directions").
-    __input__(degree_bounds, 3, "(Node,Min,Max)").
-    __output__(subgraph, 2, "(X,Y) with X < Y for each chosen edge").
+    __input__(link(X,Y), "edges, in either or both directions").
+    __input__(degree_bounds(Node,Min,Max)).
+    __output__(subgraph(X,Y), "with X < Y for each chosen edge").
 
     __example__.
         possible_link(a,b). possible_link(b,c). possible_link(c,a).
@@ -1341,8 +1341,8 @@ __template__("@dumbo/connected per group").
         "Groups can be guessed. Typical uses: connected colour classes, districts, Fillomino-like regions (with grid cells as `(R,C)` nodes)."
     ).
     __topic__("graphs").
-    __input__(in_group, 2, "(Node,Group)").
-    __input__(link, 2, "edges, in either or both directions").
+    __input__(in_group(Node,Group)).
+    __input__(link(X,Y), "edges, in either or both directions").
 
     __example__.
         district(a,1). district(b,1). district(c,2).
@@ -1371,10 +1371,10 @@ __template__("@dumbo/routing tree to targets").
         "The tree is not required to be minimal: combine with `@dumbo/minimize selected` (e.g. on the routed links) for a minimum Steiner arborescence. For undirected graphs, give links in both directions."
     ).
     __topic__("graphs").
-    __input__(link, 2, "directed edges").
+    __input__(link(From,To), "directed edges").
     __input__(root, 1, "the source(s)").
     __input__(target, 1, "the nodes to reach").
-    __output__(route, 2, "the guessed links").
+    __output__(route(From,To), "the guessed links").
 
     __example__.
         cable(s,a). cable(a,b). cable(a,c). cable(s,c).
@@ -1406,10 +1406,10 @@ __template__("@dumbo/reachable nodes per scenario").
         "Typical uses: what still works when a component fails, reachability for each agent or commodity."
     ).
     __topic__("graphs").
-    __input__(start, 2, "(Scenario,Node)").
-    __input__(link, 2, "directed edges").
-    __input__(blocked, 2, "optional (Scenario,Node) that cannot be entered, not even as a start node").
-    __output__(reach, 2, "(Scenario,Node)").
+    __input__(start(Scenario,Node)).
+    __input__(link(From,To), "directed edges").
+    __input__(blocked(Scenario,Node), "that cannot be entered, not even as a start node", optional).
+    __output__(reach(Scenario,Node)).
 
     __example__.
         origin(s1,t). origin(s2,t).
@@ -1437,10 +1437,10 @@ __template__("@dumbo/edge crossings between layers").
         "Each crossing is reported once, with X1 before X2. Typical use: layered graph drawing, minimizing crossings with `@dumbo/minimize selected` and positions from `@dumbo/guess permutation per group`."
     ).
     __topic__("graphs").
-    __input__(link, 2, "(X,Y) links between nodes of two layers").
-    __input__(in_layer, 2, "(Node,Layer)").
-    __input__(position, 2, "(Node,Position in its layer)").
-    __output__(crossing, 4, "(X1,Y1,X2,Y2) for crossing links X1-Y1 and X2-Y2").
+    __input__(link(X,Y), "links between nodes of two layers").
+    __input__(in_layer(Node,Layer)).
+    __input__(position(Node,Position), "Position in the layer of Node").
+    __output__(crossing(X1,Y1,X2,Y2), "for crossing links X1-Y1 and X2-Y2").
 
     __example__.
         edge(a,x). edge(b,y).
@@ -1472,10 +1472,10 @@ __template__("@dumbo/stable matching").
         "Every left element is matched to a distinct right element, and no unmatched pair prefers each other to their partners. With `strong/0` true, a pair also blocks when the right element is indifferent (strong stability)."
     ).
     __topic__("graphs").
-    __input__(left_pref, 3, "(Left,Right,Score)").
-    __input__(right_pref, 3, "(Right,Left,Score)").
-    __input__(strong, 0, "optional: require strong stability").
-    __output__(match, 2, "(Left,Right)").
+    __input__(left_pref(Left,Right,Score)).
+    __input__(right_pref(Right,Left,Score)).
+    __input__(strong, 0, "require strong stability", optional).
+    __output__(match(Left,Right)).
 
     __example__.
         student_likes(ann,s1,2). student_likes(ann,s2,1). student_likes(bob,s1,2). student_likes(bob,s2,1).
@@ -1518,8 +1518,8 @@ __template__("@dumbo/guess non-branching links").
     ).
     __topic__("graphs").
     __input__(node, 1, "the nodes").
-    __input__(link, 2, "(From,To)").
-    __output__(next, 2, "(From,To): the chosen links").
+    __input__(link(From,To)).
+    __output__(next(From,To), "the chosen links").
 
     __example__.
         n(1). n(2). n(3).

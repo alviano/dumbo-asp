@@ -82,15 +82,28 @@ class Template(TemplateTesting, TemplateCatalogue):
 
     @dataclasses.dataclass(frozen=True)
     class PredicateInfo:
-        """A predicate of the interface of a template, declared by `__input__` or `__output__`."""
+        """A predicate of the interface of a template, declared by `__input__` or `__output__`.
+
+        The description is the text for the reader: it starts with `optional` for an optional input, and with the
+        names of the arguments, if they are declared."""
         name: str
         arity: int
         role: str
         description: str = ""
+        arguments: tuple[str, ...] = ()  # names, or tuples of names as "(Row,Col)"; empty if not declared
+        optional: bool = False  # an input the template works without
 
         def __post_init__(self):
             validate("role", self.role, is_in=["input", "output", "variable"])
             validate("arity", self.arity, min_value=0)
+            validate("arguments", len(self.arguments), is_in=[0, self.arity])
+            validate("optional", self.optional and self.role != "input", equals=False,
+                     help_msg="Only an input can be optional.")
+
+        @property
+        def signature(self) -> str:
+            """The predicate with the names of its arguments, as `link(From,To)`; `link/2` if they are not declared."""
+            return f"{self.name}({','.join(self.arguments)})" if self.arguments else str(self)
 
         def __str__(self):
             return f"{self.name}/{self.arity}"
@@ -308,17 +321,7 @@ class Template(TemplateTesting, TemplateCatalogue):
             validate("one __topic__", metadata["topic"], equals="")
             metadata["topic"] = arguments[0].string_value()
         elif name in ("__input__", "__output__", "__variable__"):
-            validate(f"{name} arity", len(arguments), min_value=2, max_value=3,
-                     help_msg="{message}", message=f'Expected {name}(name, arity, "description").')
-            validate(f"{name} arity", arguments[1].is_int(), equals=True)
-            if len(arguments) == 3:
-                validate(f"{name} description", arguments[2].is_string(), equals=True)
-            metadata["interface"].append(Template.PredicateInfo(
-                name=Template.__name_of(name, arguments[0]),
-                arity=arguments[1].int_value(),
-                role=name.strip('_'),
-                description=arguments[2].string_value() if len(arguments) == 3 else "",
-            ))
+            metadata["interface"].append(Template.__predicate_info_of(name, arguments))
         elif name == "__clingo_option__":
             metadata["clingo_options"].append(Template.__clingo_option_of(arguments))
         elif name == "__theory__":
@@ -331,6 +334,40 @@ class Template(TemplateTesting, TemplateCatalogue):
                              f'{name} is a block of rules: {name}("name"). ... __end_{name.strip("_")}__.')
         else:
             raise ValueError(f"Unknown metadata predicate: {name}")
+
+    @staticmethod
+    def __predicate_info_of(metadata: str, arguments) -> "Template.PredicateInfo":
+        """The predicate declared by `__input__(link(From,To), "description", optional)`, or, without names for the
+        arguments, `__input__(link, 2, "description", optional)`; the description and `optional` can be omitted."""
+        def check(condition: bool) -> None:
+            validate(metadata, condition, equals=True, help_msg="{message}",
+                     message=f'Expected {metadata}(name(Argument,...), "description") or {metadata}(name, arity, '
+                             f'"description"){", possibly with optional at the end" if metadata == "__input__" else ""}')
+
+        check(len(arguments) >= 1)
+        first, rest = arguments[0], list(arguments[1:])
+        names: tuple[str, ...] = ()
+        if first.is_function() and first.arguments and first.function_name:
+            names = tuple(str(argument) for argument in first.arguments)
+            for argument in names:
+                validate(f"{metadata} arguments", re.fullmatch(r"[A-Z(][A-Za-z0-9_',()]*", argument) is not None and
+                         all(re.fullmatch(r"[A-Z][A-Za-z0-9_']*", name) for name in re.split(r"[(),]+", argument)
+                             if name), equals=True, help_msg="{message}",
+                         message=f"Expected a name, and variables (or tuples of variables) for its arguments, in "
+                                 f"{metadata}: {first}")
+            name, arity = Template.__name_of(metadata, SymbolicTerm.parse(first.function_name)), len(names)
+        else:
+            check(len(rest) >= 1 and rest[0].is_int())
+            name, arity = Template.__name_of(metadata, first), rest.pop(0).int_value()
+        description = rest.pop(0).string_value() if rest and rest[0].is_string() else ""
+        optional = metadata == "__input__" and bool(rest) and str(rest[0]) == "optional"
+        check(len(rest) == int(optional))
+        if metadata == "__input__" and re.match(r"optional\b", description):  # said in the text only
+            return Template.PredicateInfo(name, arity, "input", description, names, True)
+        text = f"({','.join(names)})" if names else ""
+        text = f"{text}: {description}" if text and description else text or description
+        return Template.PredicateInfo(name, arity, metadata.strip('_'), f"optional {text}".strip() if optional else text,
+                                      names, optional)
 
     @staticmethod
     def __clingo_option_of(arguments) -> Suggestion:
@@ -753,12 +790,12 @@ class Template(TemplateTesting, TemplateCatalogue):
             for predicate in template.metadata.inputs:
                 name = name_in_program(mapping, predicate.name, predicate.arity)
                 mapped = predicate.name in mapping or str(predicate) in mapping
-                if (name, predicate.arity) in known or (not mapped and "optional" in predicate.description.lower()):
+                if (name, predicate.arity) in known or (not mapped and predicate.optional):
                     continue
                 others = sorted(a for n, a in known if n == name)
                 if others:
                     raise ValueError(
-                        f"{template_name}: the input {predicate} is read from {name}/{predicate.arity}, but the program "
+                        f"{template_name}: the input {predicate.signature} is read from {name}/{predicate.arity}, but the program "
                         f"has {', '.join(f'{name}/{a}' for a in others)}{where}. A tuple is one argument: p((R,C)) is "
                         f"p/1, p(R,C) is p/2. If {name}/{predicate.arity} comes from another file, declare it: "
                         f"#defined {name}/{predicate.arity}.")

@@ -9,7 +9,7 @@ import clingo
 
 from dumbo_asp.primitives.programs import SymbolicProgram
 
-CACHE_FORMAT = 3
+CACHE_FORMAT = 4
 
 
 def cache_file(sources: list[Path]) -> Path | None:
@@ -49,7 +49,8 @@ def load(path: Path | None) -> dict | None:
                 entry["documentation"],
                 Template.Metadata(
                     topic=metadata["topic"],
-                    interface=tuple(Template.PredicateInfo(*predicate) for predicate in metadata["interface"]),
+                    interface=tuple(Template.PredicateInfo(*predicate[:4], tuple(predicate[4]), predicate[5])
+                                    for predicate in metadata["interface"]),
                     example=metadata["example"],
                     tests=tuple(Template.TestCase(*test) for test in metadata["tests"]),
                     theories=tuple(metadata["theories"]),
@@ -78,7 +79,8 @@ def save(path: Path | None, templates: dict) -> None:
             "documentation": template.documentation,
             "metadata": {
                 "topic": template.metadata.topic,
-                "interface": [[predicate.name, predicate.arity, predicate.role, predicate.description]
+                "interface": [[predicate.name, predicate.arity, predicate.role, predicate.description,
+                               list(predicate.arguments), predicate.optional]
                               for predicate in template.metadata.interface],
                 "example": template.metadata.example,
                 "tests": [[test.program, test.name] for test in template.metadata.tests],

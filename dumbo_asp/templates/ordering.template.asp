@@ -5,7 +5,7 @@ __template__("@dumbo/successor in natural order").
     ).
     __topic__("ordering").
     __input__(element, 1, "the elements").
-    __output__(next, 2, "(X,Y) if Y is the smallest element greater than X").
+    __output__(next(X,Y), "if Y is the smallest element greater than X").
     __output__(first, 1, "the smallest element").
     __output__(last, 1, "the largest element").
 
@@ -34,7 +34,7 @@ __template__("@dumbo/rank in natural order").
     ).
     __topic__("ordering").
     __input__(element, 1, "the elements").
-    __output__(rank, 2, "(Element,Position)").
+    __output__(rank(Element,Position)).
 
     __example__.
         runner(c). runner(a). runner(b).
@@ -57,7 +57,7 @@ __template__("@dumbo/guess permutation").
     ).
     __topic__("ordering").
     __input__(element, 1, "the elements to order").
-    __output__(position, 2, "(Element,Position)").
+    __output__(position(Element,Position)).
 
     __example__.
         task(a). task(b).
@@ -86,7 +86,7 @@ __template__("@dumbo/at most k in sliding window").
         "Positions must be integers; `on/2` is usually guessed. Typical uses: at most 5 work days in any 7, at most 2 night shifts in any 3."
     ).
     __topic__("ordering").
-    __input__(on, 2, "(Sequence,Pos)").
+    __input__(on(Sequence,Pos)).
     __input__(window, 1, "the length of the window").
     __input__(max_in_window, 1, "the maximum number of on positions in a window").
 
@@ -115,9 +115,9 @@ __template__("@dumbo/value changes along sequence").
         "`value(Sequence,Pos,V)` gives one value per position; the previous position is the largest smaller one. Typical uses: minimize shift changes, count colour changes."
     ).
     __topic__("ordering").
-    __input__(value, 3, "(Sequence,Pos,Value)").
-    __output__(change, 2, "(Sequence,Pos) where the value changes").
-    __output__(changes, 2, "(Sequence,Number of changes)").
+    __input__(value(Sequence,Pos,Value)).
+    __output__(change(Sequence,Pos), "where the value changes").
+    __output__(changes(Sequence,Count), "Count is the number of changes").
 
     __example__.
         shift(ann,1,day). shift(ann,2,day). shift(ann,3,night). shift(ann,5,day).
@@ -145,8 +145,8 @@ __template__("@dumbo/running total along sequence").
     ).
     __topic__("ordering").
     __input__(stage, 1, "the stages, integers in order").
-    __input__(value, 3, "(Sequence,Stage,Value), integer values").
-    __output__(total, 3, "(Sequence,Stage,Sum of the values at stages up to Stage)").
+    __input__(value(Sequence,Stage,Value), "integer values").
+    __output__(total(Sequence,Stage,Sum), "Sum of the values at stages up to Stage").
 
     __example__.
         month(1..3).
@@ -173,10 +173,10 @@ __template__("@dumbo/successor in natural order per group").
         "See `@dumbo/successor in natural order` for a single set of elements."
     ).
     __topic__("ordering").
-    __input__(in_group, 2, "Element belongs to Group").
-    __output__(next, 3, "(Group,X,Y) if Y is the smallest element of Group greater than X").
-    __output__(first, 2, "(Group,Smallest element)").
-    __output__(last, 2, "(Group,Largest element)").
+    __input__(in_group(Element,Group), "Element belongs to Group").
+    __output__(next(Group,X,Y), "if Y is the smallest element of Group greater than X").
+    __output__(first(Group,Element), "the smallest element").
+    __output__(last(Group,Element), "the largest element").
 
     __example__.
         scheduled_on(9,mon). scheduled_on(14,mon). scheduled_on(10,tue).
@@ -204,7 +204,7 @@ __template__("@dumbo/guess increasing mapping").
     __topic__("ordering").
     __input__(source, 1, "the elements to map").
     __input__(target, 1, "the possible images").
-    __output__(map, 2, "(Source,Target)").
+    __output__(map(Source,Target)).
 
     __example__.
         pattern_pos(1..2).
@@ -242,8 +242,8 @@ __template__("@dumbo/guess permutation per group").
         "Every element must belong to a single group: an element in two groups makes the program unsatisfiable. Typical uses: orders of nodes within layers, of jobs on each machine. See `@dumbo/guess permutation` for a single set."
     ).
     __topic__("ordering").
-    __input__(in_group, 2, "(Element,Group)").
-    __output__(position, 2, "(Element,Position within its group)").
+    __input__(in_group(Element,Group)).
+    __output__(position(Element,Position), "Position within the group of Element").
 
     __example__.
         in_layer(a,1). in_layer(b,1). in_layer(c,2).
@@ -285,8 +285,8 @@ __template__("@dumbo/precedences in positions").
         "Typical uses: an order with precedences, with `position/2` guessed by `@dumbo/guess permutation`. See `@dumbo/task precedences` for start times and durations."
     ).
     __topic__("ordering").
-    __input__(before, 2, "(X,Y): X comes before Y").
-    __input__(position, 2, "(Element,Position)").
+    __input__(before(X,Y), "X comes before Y").
+    __input__(position(Element,Position)).
 
     __example__.
         first(a,b).
@@ -312,8 +312,8 @@ __template__("@dumbo/guess permutation respecting precedences").
     ).
     __topic__("ordering").
     __input__(element, 1, "the elements to order").
-    __input__(before, 2, "(X,Y): X comes before Y").
-    __output__(position, 2, "(Element,Position)").
+    __input__(before(X,Y), "X comes before Y").
+    __output__(position(Element,Position)).
 
     __example__.
         job(a). job(b). job(c).

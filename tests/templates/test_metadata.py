@@ -182,7 +182,7 @@ def test_search_grid_connected():
     assert len(text) <= 2000
     assert "@dumbo/connected undirected graph" in text
     assert '__apply_template__("@dumbo/connected grid cells", (cell, sea)).' in text
-    assert "in cell/2; out -" in text
+    assert "in cell(Row,Col); out -" in text
 
 
 @pytest.mark.parametrize("query,expected", [

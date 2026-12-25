@@ -44,6 +44,10 @@ class CatalogueEntry:
             text = f"{predicate.name}/{arity}"
             if with_descriptions and predicate.description:
                 text += f" ({predicate.description})"
+            elif predicate.arguments:
+                text = predicate.signature
+            if predicate.optional and not with_descriptions:
+                text += " (optional)"
             res.append(text)
         return ', '.join(res) if res else "-"
 

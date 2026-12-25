@@ -5,8 +5,8 @@ __template__("@dumbo/minimize selected").
     ).
     __topic__("optimization").
     __input__(selected, 1, "the selected elements, usually guessed").
-    __input__(weight, 2, "optional (Element,Weight); elements without weight cost 1").
-    __input__(level, 1, "optional priority of the cost (default 0)").
+    __input__(weight(Element,Weight), "elements without weight cost 1", optional).
+    __input__(level, 1, "priority of the cost (default 0)", optional).
 
     __example__.
         {hire(a); hire(b)} >= 1.
@@ -47,8 +47,8 @@ __template__("@dumbo/maximize selected").
     ).
     __topic__("optimization").
     __input__(selected, 1, "the selected elements, usually guessed").
-    __input__(weight, 2, "optional (Element,Weight); elements without weight are worth 1").
-    __input__(level, 1, "optional priority of the objective (default 0)").
+    __input__(weight(Element,Weight), "elements without weight are worth 1", optional).
+    __input__(level, 1, "priority of the objective (default 0)", optional).
 
     __example__.
         {invited(a); invited(b)} <= 1.
@@ -80,8 +80,8 @@ __template__("@dumbo/minimize the maximum").
         "The cost is paid at priority `level/1` (default 0). Values must be integers."
     ).
     __topic__("optimization").
-    __input__(value, 2, "(Element,Value), usually depending on a guess").
-    __input__(level, 1, "optional priority of the cost (default 0)").
+    __input__(value(Element,Value), "usually depending on a guess").
+    __input__(level, 1, "priority of the cost (default 0)", optional).
     __output__(maximum, 1, "the largest value").
 
     __example__.
@@ -120,9 +120,9 @@ __template__("@dumbo/minimum spanning tree").
     __topic__("optimization").
     __clingo_option__("--opt-strategy", "usc,oll,stratify").
     __input__(node, 1, "the nodes").
-    __input__(link, 3, "(X,Y,Weight) undirected edges").
-    __input__(level, 1, "optional priority of the cost (default 0)").
-    __output__(tree, 2, "edges X-Y (X < Y) of a minimum spanning tree").
+    __input__(link(X,Y,Weight), "undirected edges").
+    __input__(level, 1, "priority of the cost (default 0)", optional).
+    __output__(tree(X,Y), "edges X-Y (X < Y) of a minimum spanning tree").
 
     __example__.
         site(a). site(b). site(c).
@@ -157,8 +157,8 @@ __template__("@dumbo/computed minimum spanning tree").
     ).
     __topic__("optimization").
     __input__(node, 1, "the nodes").
-    __input__(link, 3, "(X,Y,Weight) undirected edges").
-    __output__(tree, 2, "edges X-Y (X < Y) of the minimum spanning tree").
+    __input__(link(X,Y,Weight), "undirected edges").
+    __output__(tree(X,Y), "edges X-Y (X < Y) of the minimum spanning tree").
 
     __example__.
         site(a). site(b). site(c).
@@ -208,10 +208,10 @@ __template__("@dumbo/soft exactly k per group").
         "The soft version of `@dumbo/exactly k per group`, for preferences such as rostering wishes. The cost is paid at priority `level/1` (default 0)."
     ).
     __topic__("optimization").
-    __input__(quota, 2, "(Group,K)").
-    __input__(in_group, 2, "Element belongs to Group").
+    __input__(quota(Group,K)).
+    __input__(in_group(Element,Group), "Element belongs to Group").
     __input__(selected, 1, "the selected elements, usually guessed").
-    __input__(level, 1, "optional priority of the cost (default 0)").
+    __input__(level, 1, "priority of the cost (default 0)", optional).
 
     __example__.
         wished_shifts(ann,2).
@@ -253,9 +253,9 @@ __template__("@dumbo/minimize chosen option cost").
         "Costs are paid incrementally along the sorted costs of each group (the smallest cost, plus one difference per more expensive cost reached), which usually helps the solver more than one weight per option. The cost is paid at priority `level/1` (default 0). Typical uses: choosing parent sets or configurations with scores, as in structure learning."
     ).
     __topic__("optimization").
-    __input__(option, 3, "(Group,Option,Cost), integer costs").
-    __input__(level, 1, "optional priority of the cost (default 0)").
-    __output__(chosen, 2, "(Group,Option)").
+    __input__(option(Group,Option,Cost), "integer costs").
+    __input__(level, 1, "priority of the cost (default 0)", optional).
+    __output__(chosen(Group,Option)).
 
     __example__.
         plan_for(a,p1,5). plan_for(a,p2,3). plan_for(a,p3,9). plan_for(b,q1,2).
@@ -300,10 +300,10 @@ __template__("@dumbo/knapsack").
     __topic__("optimization").
     __clingo_option__("--configuration", "crafty").
     __clingo_option__("--opt-strategy", "bb").
-    __input__(weight, 2, "(Item,Weight)").
-    __input__(value, 2, "(Item,Value)").
+    __input__(weight(Item,Weight)).
+    __input__(value(Item,Value)).
     __input__(capacity, 1, "the largest total weight").
-    __input__(level, 1, "optional priority of the objective (default 0)").
+    __input__(level, 1, "priority of the objective (default 0)", optional).
     __output__(selected, 1, "the selected items").
 
     __example__.
@@ -346,11 +346,11 @@ __template__("@dumbo/bin packing").
     ).
     __topic__("optimization").
     __clingo_option__("--opt-strategy", "bb").
-    __input__(size, 2, "(Item,Size), integer sizes").
+    __input__(size(Item,Size), "integer sizes").
     __input__(bin, 1, "the bins, numbered by integers").
     __input__(capacity, 1, "the capacity of every bin").
-    __input__(level, 1, "optional priority of the cost (default 0)").
-    __output__(packed, 2, "(Item,Bin)").
+    __input__(level, 1, "priority of the cost (default 0)", optional).
+    __output__(packed(Item,Bin)).
     __output__(used, 1, "the bins with some item").
 
     __example__.
@@ -397,9 +397,9 @@ __template__("@dumbo/traveling salesperson").
     __topic__("optimization").
     __clingo_option__("--opt-strategy", "usc,oll,stratify").
     __input__(node, 1, "the nodes").
-    __input__(link, 3, "(From,To,Cost)").
-    __input__(level, 1, "optional priority of the cost (default 0)").
-    __output__(cycle, 2, "the edges of the tour").
+    __input__(link(From,To,Cost)).
+    __input__(level, 1, "priority of the cost (default 0)", optional).
+    __output__(cycle(From,To), "the edges of the tour").
 
     __example__.
         city(rome). city(milan). city(naples).

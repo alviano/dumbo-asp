@@ -9,6 +9,12 @@
 - `python -m tests.templates.sizes` measures how large an input each core template takes, and
   `tests/templates/test_sizes.py` checks that their ground programs do not grow.
 
+- Names for the arguments of the predicates of a template, and optional inputs: `__input__(link(From,To,Weight),
+  "directed edges")`, `__input__(level(Level), "the priority of the cost", optional)`. `PredicateInfo` has
+  `arguments`, `optional` and `signature`; the search of templates shows them, and `description` starts with them.
+  `__input__(link, 3, "...")` is still accepted, and a description starting with `optional` marks an optional input.
+  All the core templates declare them (names, for the predicates with two or more arguments).
+
 ### Changed
 - An application whose input is read from a predicate that the program has only with other arities is an error
   (`link/2` read from `road`, in a program with `road/3` and no `road/2`): the template used to read nothing there,

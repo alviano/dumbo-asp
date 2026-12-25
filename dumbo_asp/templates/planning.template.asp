@@ -5,10 +5,10 @@ __template__("@dumbo/inertia").
     ).
     __topic__("planning").
     __input__(time, 1, "the time steps, consecutive integers starting from 0").
-    __input__(init, 1, "optional fluents true at time 0").
-    __input__(initiated, 2, "optional (Fluent,T): Fluent becomes true at T").
-    __input__(terminated, 2, "optional (Fluent,T): Fluent becomes false at T").
-    __output__(holds, 2, "(Fluent,T): Fluent is true at T").
+    __input__(init, 1, "fluents true at time 0", optional).
+    __input__(initiated(Fluent,T), "Fluent becomes true at T", optional).
+    __input__(terminated(Fluent,T), "Fluent becomes false at T", optional).
+    __output__(holds(Fluent,T), "Fluent is true at T").
 
     __example__.
         step(0..3).
@@ -50,7 +50,7 @@ __template__("@dumbo/one action per step").
     __topic__("planning").
     __input__(time, 1, "the time steps, starting from 0").
     __input__(action, 1, "the actions").
-    __output__(occurs, 2, "(Action,T)").
+    __output__(occurs(Action,T)).
 
     __example__.
         step(0..1).
@@ -76,9 +76,9 @@ __template__("@dumbo/action preconditions").
         "Require that an action occurring at T (`occurs(Action,T)`) has all its preconditions (`precondition(Action,Fluent)`) true at T-1 (`holds(Fluent,T-1)`)."
     ).
     __topic__("planning").
-    __input__(occurs, 2, "(Action,T)").
-    __input__(precondition, 2, "(Action,Fluent)").
-    __input__(holds, 2, "(Fluent,T)").
+    __input__(occurs(Action,T)).
+    __input__(precondition(Action,Fluent)).
+    __input__(holds(Fluent,T)).
 
     __example__.
         do(open,1).
@@ -104,7 +104,7 @@ __template__("@dumbo/goal at horizon").
     __topic__("planning").
     __input__(time, 1, "the time steps").
     __input__(goal, 1, "the fluents to achieve").
-    __input__(holds, 2, "(Fluent,T)").
+    __input__(holds(Fluent,T)).
 
     __example__.
         step(0..2).
@@ -131,7 +131,7 @@ __template__("@dumbo/fluent always holds").
     __topic__("planning").
     __input__(time, 1, "the time steps").
     __input__(always, 1, "the fluents that must always hold").
-    __input__(holds, 2, "(Fluent,T)").
+    __input__(holds(Fluent,T)).
 
     __example__.
         step(0..1).
@@ -157,7 +157,7 @@ __template__("@dumbo/fluent eventually holds").
     __topic__("planning").
     __input__(time, 1, "the time steps").
     __input__(eventually, 1, "the fluents that must hold at some time").
-    __input__(holds, 2, "(Fluent,T)").
+    __input__(holds(Fluent,T)).
 
     __example__.
         step(0..2).
@@ -184,7 +184,7 @@ __template__("@dumbo/fluent never holds").
     __topic__("planning").
     __input__(time, 1, "the time steps").
     __input__(never, 1, "the fluents that must never hold").
-    __input__(holds, 2, "(Fluent,T)").
+    __input__(holds(Fluent,T)).
 
     __example__.
         step(0..1).
@@ -213,7 +213,7 @@ __template__("@dumbo/actions without gaps").
     __topic__("planning").
     __input__(time, 1, "the time steps, starting from 0").
     __input__(action, 1, "the actions").
-    __output__(occurs, 2, "(Action,T)").
+    __output__(occurs(Action,T)).
 
     __example__.
         step(0..2).
@@ -260,11 +260,11 @@ __template__("@dumbo/action effects").
         "A fluent both added and deleted at T is added."
     ).
     __topic__("planning").
-    __input__(occurs, 2, "(Action,T)").
-    __input__(adds, 2, "(Action,Fluent)").
-    __input__(deletes, 2, "optional (Action,Fluent)").
-    __output__(initiated, 2, "(Fluent,T): Fluent becomes true at T").
-    __output__(terminated, 2, "(Fluent,T): Fluent becomes false at T").
+    __input__(occurs(Action,T)).
+    __input__(adds(Action,Fluent)).
+    __input__(deletes(Action,Fluent), optional).
+    __output__(initiated(Fluent,T), "Fluent becomes true at T").
+    __output__(terminated(Fluent,T), "Fluent becomes false at T").
 
     __example__.
         step(0..2).
@@ -297,11 +297,11 @@ __template__("@dumbo/parallel actions").
     __topic__("planning").
     __input__(time, 1, "the time steps, starting from 0").
     __input__(action, 1, "the actions").
-    __input__(mutex, 2, "optional (Action,Action): actions that cannot occur together").
-    __input__(adds, 2, "optional (Action,Fluent)").
-    __input__(deletes, 2, "optional (Action,Fluent)").
-    __input__(precondition, 2, "optional (Action,Fluent)").
-    __output__(occurs, 2, "(Action,T)").
+    __input__(mutex(Action,Action), "actions that cannot occur together", optional).
+    __input__(adds(Action,Fluent), optional).
+    __input__(deletes(Action,Fluent), optional).
+    __input__(precondition(Action,Fluent), optional).
+    __output__(occurs(Action,T)).
 
     __example__.
         step(0..1).
@@ -337,9 +337,9 @@ __template__("@dumbo/minimize plan length").
         "The cost has priority `level/1` (default 0). Use it with `@dumbo/actions without gaps` or `@dumbo/parallel actions`."
     ).
     __topic__("planning").
-    __input__(occurs, 2, "(Action,T)").
-    __input__(idle, 1, "optional actions that are not counted").
-    __input__(level, 1, "optional priority of the cost (default 0)").
+    __input__(occurs(Action,T)).
+    __input__(idle, 1, "actions that are not counted", optional).
+    __input__(level, 1, "priority of the cost (default 0)", optional).
     __output__(plan_length, 1, "the last time step with an action").
 
     __example__.
@@ -382,7 +382,7 @@ __template__("@dumbo/earliest goal time").
     __topic__("planning").
     __input__(time, 1, "the time steps").
     __input__(goal, 1, "the fluents to achieve").
-    __input__(holds, 2, "(Fluent,T)").
+    __input__(holds(Fluent,T)).
     __output__(goal_time, 1, "the earliest time at which every goal holds").
 
     __example__.
@@ -420,12 +420,12 @@ __template__("@dumbo/STRIPS state transition").
     ).
     __topic__("planning").
     __input__(time, 1, "the time steps, consecutive integers starting from 0").
-    __input__(init, 1, "optional fluents true at time 0").
-    __input__(occurs, 2, "(Action,T)").
-    __input__(precondition, 2, "optional (Action,Fluent)").
-    __input__(adds, 2, "(Action,Fluent)").
-    __input__(deletes, 2, "optional (Action,Fluent)").
-    __output__(holds, 2, "(Fluent,T)").
+    __input__(init, 1, "fluents true at time 0", optional).
+    __input__(occurs(Action,T)).
+    __input__(precondition(Action,Fluent), optional).
+    __input__(adds(Action,Fluent)).
+    __input__(deletes(Action,Fluent), optional).
+    __output__(holds(Fluent,T)).
 
     __example__.
         t(0..1).
@@ -492,9 +492,9 @@ __template__("@dumbo/inertia of multi-valued fluents").
     ).
     __topic__("planning").
     __input__(time, 1, "the time steps, consecutive integers starting from 0").
-    __input__(init, 2, "optional (Fluent,Value): the value of Fluent at time 0").
-    __input__(assigned, 3, "optional (Fluent,Value,T): Fluent takes Value at T").
-    __output__(value, 3, "(Fluent,Value,T): the value of Fluent at T").
+    __input__(init(Fluent,Value), "the value of Fluent at time 0", optional).
+    __input__(assigned(Fluent,Value,T), "Fluent takes Value at T", optional).
+    __output__(value(Fluent,Value,T), "the value of Fluent at T").
 
     __example__.
         step(0..3).
@@ -566,9 +566,9 @@ __template__("@dumbo/multi-valued action effects").
         "For fluents that are just true or false see `@dumbo/action effects`."
     ).
     __topic__("planning").
-    __input__(occurs, 2, "(Action,T)").
-    __input__(sets, 3, "(Action,Fluent,Value)").
-    __output__(assigned, 3, "(Fluent,Value,T): Fluent takes Value at T").
+    __input__(occurs(Action,T)).
+    __input__(sets(Action,Fluent,Value)).
+    __output__(assigned(Fluent,Value,T), "Fluent takes Value at T").
 
     __example__.
         step(0..2).
@@ -623,7 +623,7 @@ __template__("@dumbo/no repeated state").
     ).
     __topic__("planning").
     __input__(time, 1, "the time steps").
-    __input__(value, 3, "(Fluent,Value,T): the value of Fluent at T").
+    __input__(value(Fluent,Value,T), "the value of Fluent at T").
 
     __example__.
         time(0..2).
@@ -661,10 +661,10 @@ __template__("@dumbo/incremental inertia").
         "Its rules go to the parts `base` and `step(t)`; see `@dumbo/inertia` for a fixed horizon. Tests of incremental programs stop at the first horizon with an answer set (see `__expect_horizon__`)."
     ).
     __topic__("planning").
-    __input__(init, 1, "optional fluents true at time 0").
-    __input__(initiated, 2, "(Fluent,T): Fluent becomes true at T").
-    __input__(terminated, 2, "optional (Fluent,T): Fluent becomes false at T").
-    __output__(holds, 2, "(Fluent,T): Fluent is true at T").
+    __input__(init, 1, "fluents true at time 0", optional).
+    __input__(initiated(Fluent,T), "Fluent becomes true at T").
+    __input__(terminated(Fluent,T), "Fluent becomes false at T", optional).
+    __output__(holds(Fluent,T), "Fluent is true at T").
 
     __example__.
         initially(dry).
@@ -708,7 +708,7 @@ __template__("@dumbo/incremental one action per step").
     ).
     __topic__("planning").
     __input__(action, 1, "the actions").
-    __output__(occurs, 2, "(Action,T)").
+    __output__(occurs(Action,T)).
 
     __example__.
         move(left).
@@ -740,11 +740,11 @@ __template__("@dumbo/incremental action effects").
         "A fluent both added and deleted at t is added. Its rules go to the part `step(t)`; see `@dumbo/action effects` for a fixed horizon."
     ).
     __topic__("planning").
-    __input__(occurs, 2, "(Action,T)").
-    __input__(adds, 2, "(Action,Fluent)").
-    __input__(deletes, 2, "optional (Action,Fluent)").
-    __output__(initiated, 2, "(Fluent,T): Fluent becomes true at T").
-    __output__(terminated, 2, "(Fluent,T): Fluent becomes false at T").
+    __input__(occurs(Action,T)).
+    __input__(adds(Action,Fluent)).
+    __input__(deletes(Action,Fluent), optional).
+    __output__(initiated(Fluent,T), "Fluent becomes true at T").
+    __output__(terminated(Fluent,T), "Fluent becomes false at T").
 
     __example__.
         switches_on(spray,wet).
@@ -783,9 +783,9 @@ __template__("@dumbo/incremental action preconditions").
         "Its rule goes to the part `step(t)`; see `@dumbo/action preconditions` for a fixed horizon."
     ).
     __topic__("planning").
-    __input__(occurs, 2, "(Action,T)").
-    __input__(precondition, 2, "(Action,Fluent)").
-    __input__(holds, 2, "(Fluent,T)").
+    __input__(occurs(Action,T)).
+    __input__(precondition(Action,Fluent)).
+    __input__(holds(Fluent,T)).
 
     __example__.
         requires(open,unlocked).
@@ -822,7 +822,7 @@ __template__("@dumbo/incremental goal").
     ).
     __topic__("planning").
     __input__(goal, 1, "the fluents to achieve").
-    __input__(holds, 2, "(Fluent,T)").
+    __input__(holds(Fluent,T)).
 
     __example__.
         wanted(gate_open).
@@ -850,12 +850,12 @@ __template__("@dumbo/incremental STRIPS state transition").
         "It combines `@dumbo/incremental action effects`, `@dumbo/incremental inertia` and `@dumbo/incremental action preconditions`; see `@dumbo/STRIPS state transition` for a fixed horizon."
     ).
     __topic__("planning").
-    __input__(init, 1, "optional fluents true at time 0").
-    __input__(occurs, 2, "(Action,T)").
-    __input__(precondition, 2, "optional (Action,Fluent)").
-    __input__(adds, 2, "(Action,Fluent)").
-    __input__(deletes, 2, "optional (Action,Fluent)").
-    __output__(holds, 2, "(Fluent,T)").
+    __input__(init, 1, "fluents true at time 0", optional).
+    __input__(occurs(Action,T)).
+    __input__(precondition(Action,Fluent), optional).
+    __input__(adds(Action,Fluent)).
+    __input__(deletes(Action,Fluent), optional).
+    __output__(holds(Fluent,T)).
 
     __example__.
         start(p).
@@ -897,13 +897,13 @@ __template__("@dumbo/incremental STRIPS planning").
     ).
     __topic__("planning").
     __input__(action, 1, "the actions").
-    __input__(init, 1, "optional fluents true at time 0").
-    __input__(precondition, 2, "optional (Action,Fluent)").
-    __input__(adds, 2, "(Action,Fluent)").
-    __input__(deletes, 2, "optional (Action,Fluent)").
+    __input__(init, 1, "fluents true at time 0", optional).
+    __input__(precondition(Action,Fluent), optional).
+    __input__(adds(Action,Fluent)).
+    __input__(deletes(Action,Fluent), optional).
     __input__(goal, 1, "the fluents to achieve").
-    __output__(occurs, 2, "(Action,T): the plan").
-    __output__(holds, 2, "(Fluent,T)").
+    __output__(occurs(Action,T), "the plan").
+    __output__(holds(Fluent,T)).
 
     __example__.
         block(a).

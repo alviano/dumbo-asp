@@ -5,10 +5,10 @@ __template__("@dumbo/satisfy clauses").
     ).
     __topic__("logic and constraints").
     __clingo_option__("--opt-strategy", "usc,oll,stratify").
-    __input__(positive, 2, "(Clause,Var): Var occurs positively in Clause").
-    __input__(negative, 2, "(Clause,Var): Var occurs negatively in Clause").
-    __input__(weight, 2, "optional (Clause,W) for soft clauses").
-    __input__(level, 1, "optional priority of the cost (default 0)").
+    __input__(positive(Clause,Var), "Var occurs positively in Clause").
+    __input__(negative(Clause,Var), "Var occurs negatively in Clause").
+    __input__(weight(Clause,W), "for soft clauses", optional).
+    __input__(level, 1, "priority of the cost (default 0)", optional).
     __output__(true, 1, "the variables assigned true").
 
     __example__.
@@ -64,10 +64,10 @@ __template__("@dumbo/qualitative constraint network").
     __topic__("logic and constraints").
     __input__(entity, 1, "the entities").
     __input__(base, 1, "the base relations").
-    __input__(converse, 2, "(R,Converse of R)").
-    __input__(composition, 3, "(R1,R2,R3): R3 is possible for the composition of R1 and R2").
-    __input__(allowed, 3, "optional (X,Y,R): the relations allowed between X and Y").
-    __output__(label, 3, "(X,Y,R) for every ordered pair of distinct entities").
+    __input__(converse(R,Converse)).
+    __input__(composition(R1,R2,R3), "R3 is possible for the composition of R1 and R2").
+    __input__(allowed(X,Y,R), "the relations allowed between X and Y", optional).
+    __output__(label(X,Y,R), "for every ordered pair of distinct entities").
 
     __example__.
         point(a;b;c).
