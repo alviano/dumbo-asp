@@ -1,4 +1,4 @@
-"""Command line of dumbo-asp: `dumbo-asp test|expand|search|describe ...` (also `python -m dumbo_asp ...`)."""
+"""Command line of dumbo-asp: `dumbo-asp test|expand|search|describe|mcp ...` (also `python -m dumbo_asp ...`)."""
 import argparse
 import os
 import sys
@@ -62,6 +62,17 @@ def _describe(args) -> int:
     return 0
 
 
+def _mcp(args) -> int:
+    try:
+        from dumbo_asp.mcp_server import server
+    except ModuleNotFoundError as error:
+        if (error.name or "").split(".")[0] not in ("mcp", "pydantic"):
+            raise
+        raise ValueError('the MCP server needs the extra "mcp": install dumbo-asp[mcp]') from None
+    server.run()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="dumbo-asp", description="Utilities for Answer Set Programming.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -96,6 +107,10 @@ def main(argv: list[str] | None = None) -> int:
     command = commands.add_parser("describe", help="print the full metadata of a core template")
     command.add_argument("name", help='e.g. "@dumbo/transitive closure"')
     command.set_defaults(run=_describe)
+
+    command = commands.add_parser("mcp", help="run a server of the Model Context Protocol, for AI assistants (it needs "
+                                              "the extra `mcp`)")
+    command.set_defaults(run=_mcp)
 
     args = parser.parse_args(argv)
     try:

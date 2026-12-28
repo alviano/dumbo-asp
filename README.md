@@ -61,6 +61,20 @@ The same is available as `python -m dumbo_asp ...`. Files given together are rea
 starts with comments saying what the program needs to run with clingo: its theory, and the suggested clingo options
 (see below).
 
+## For AI assistants (MCP)
+
+`dumbo-asp mcp` is a server of the [Model Context Protocol](https://modelcontextprotocol.io), with the extra `mcp`: an
+assistant, as Claude, searches the core templates, and expands, tests, solves and explains the programs it writes. The
+assistant starts it. With Claude Code, and [uv](https://docs.astral.sh/uv/) to install it:
+
+```bash
+$ claude mcp add dumbo-asp -- uvx --from "dumbo-asp[mcp]" dumbo-asp mcp
+```
+
+Each program runs in its own process, which is stopped if it takes too long. Programs cannot read files, and scripts run
+only in tests, if harmless (see [Tests](#tests)). To let an assistant work on the recipes of
+[ASP Chef](https://asp-chef.alviano.net), use the server of the npm package `asp-chef`: the two can be used together.
+
 ## Templates
 
 A template is defined by `__template__("name"). ... __end__.` and applied by
