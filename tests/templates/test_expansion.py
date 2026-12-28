@@ -294,3 +294,29 @@ def test_application_ids_follow_the_prefix():
 __apply_template__("penalize", (bad, a)).
     """, prefix="p")
     assert str(program) == ':~ a(X). [1@1,X,"__application_p_2"]'
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# applications are facts
+# ---------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("rule, name", [
+    ('{__apply_template__("t")} = 1.', "__apply_template__"),
+    ('{b; __apply_template__("t") : a}.', "__apply_template__"),
+    ('b; __apply_template__("t").', "__apply_template__"),
+    ('__apply_template__("t") : a.', "__apply_template__"),
+    ('__apply_template__("t";"u").', "__apply_template__"),
+    ('-__apply_template__("t").', "__apply_template__"),
+    ('__template__("u"). {__apply_template__("t")}. __end__.', "__apply_template__"),
+    ('{__template__("u")}.', "__template__"),
+    ('__template__("u"). {__end__}. __end__.', "__end__"),
+])
+def test_applications_cannot_be_alternatives(rule, name):
+    with pytest.raises(ValueError, match=f"{name} must be a fact, without alternatives"):
+        expand(f'__template__("t"). q(X) :- p(X). __end__. a. {rule}')
+
+
+def test_other_alternatives_are_unchanged():
+    source = '{ __x(X) : p(X) } = 1. a; -b(1;2). c(1;2). &sum{ x } <= 1. b :- not __apply_template__("t").'
+    program = SymbolicProgram.parse(source)
+    assert [str(rule) for rule in Template.expand_program(program)] == [str(rule) for rule in program]

@@ -6,6 +6,11 @@
 - `dumbo-asp mcp`: a server of the Model Context Protocol, for AI assistants (with the extra `mcp`). Its tools search and
   describe the core templates, and expand, test, solve and explain programs.
 
+### Changed
+- `__apply_template__`, `__template__` and `__end__` in a choice, a disjunction or a pool, as in
+  `{__apply_template__("t")}.`, are an error: they used to be atoms like the others, and the template was not applied,
+  silently.
+
 ## 0.28.0 (2026-12-25)
 
 ### Added

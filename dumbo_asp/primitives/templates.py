@@ -536,6 +536,28 @@ class Template(TemplateTesting, TemplateCatalogue):
                      for slot in slots)
 
     @staticmethod
+    def __check_head(rule: SymbolicRule) -> None:
+        """In a choice, a disjunction or a pool, `__apply_template__` would be an atom like the others: the template
+        would not be applied, silently."""
+        class Transformer(clingo.ast.Transformer):
+            def visit_Rule(self, node):
+                self.visit(node.head)
+                return node
+
+            def visit_SymbolicAtom(self, node):
+                symbol = node.symbol
+                while symbol.ast_type == clingo.ast.ASTType.UnaryOperation:
+                    symbol = symbol.argument
+                functions = symbol.arguments if symbol.ast_type == clingo.ast.ASTType.Pool else [symbol]
+                for name in (function.name for function in functions):
+                    if name in ("__apply_template__", "__template__", "__end__"):
+                        raise ValueError(f"{name} must be a fact, without alternatives: {rule}")
+                return node
+
+        if rule.is_rule:
+            rule.transform(Transformer())
+
+    @staticmethod
     def __expand_program(program: SymbolicProgram, *, ids: ApplicationIds, limit: int = 100_000,
                          register_templates: bool = False, trace: bool = False, return_templates: bool = False,
                          return_tests: bool = False, return_theories: bool = False):
@@ -603,6 +625,7 @@ class Template(TemplateTesting, TemplateCatalogue):
             written = program_written if template_under_read is None else template_written
             if rule.disabled or not rule.is_normal_rule:
                 if not rule.disabled:
+                    Template.__check_head(rule)
                     written[0].append(rule)
                 if template_under_read is not None:
                     template_under_read[1].append(rule)
