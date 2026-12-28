@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.29.0 (2026-12-28)
 
 ### Added
 - `dumbo-asp mcp`: a server of the Model Context Protocol, for AI assistants (with the extra `mcp`). Its tools search and
