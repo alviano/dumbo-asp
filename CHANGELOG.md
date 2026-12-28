@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- `__apply_template__`, `__template__` and `__end__` in a choice, a disjunction or a pool, as in
+  `{__apply_template__("t")}.`, are an error: they used to be atoms like the others, and the template was not applied,
+  silently.
+
 ## 0.28.0 (2026-12-25)
 
 ### Added
